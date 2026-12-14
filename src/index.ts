@@ -168,3 +168,4 @@ export {
   type MarketBar, type MarketHistoryInput, type MarketQuotes, type UnifiedQuote, type MarketQuoteRow,
 } from './markets';
 export type { QualityResult, QualityMeta } from './quality';
+export type { CompareOptions, ScreenOptions, PageOptions } from './services/agentService';

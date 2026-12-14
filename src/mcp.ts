@@ -41,3 +41,4 @@ export function startMcpServer(options: NodeMcpServerOptions = {}): void {
 }
 
 export { dispatchMessage, type DispatchContext, type McpServerOptions };
+export { TOOL_PROFILES, profileTools, type ToolProfile } from './mcp/profiles';

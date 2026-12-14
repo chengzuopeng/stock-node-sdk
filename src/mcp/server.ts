@@ -22,6 +22,8 @@ import {
 import { listTools } from './tools';
 import { listPrompts } from './prompts';
 import type { PromptDef } from '../spec/derive-prompt';
+import { resolveToolFilter, type ToolProfile } from './profiles';
+import { AGENT_METHODS } from '../spec/agentMethods';
 import { resolveTierFilter, type JsonSchemaProp, type ToolDef, type ToolTier } from './types';
 import { parseHistoryWindow, toQualityToolResult, toolErrorResult } from './result';
 
@@ -192,7 +194,8 @@ export async function dispatchMessage(
       try {
         const window = tool.output === 'fundHistory' ? parseHistoryWindow(args) : undefined;
         const response = await ctx.sdk.withQuality(async () => tool.invoke(ctx.sdk, args));
-        const structured = ctx.quality || name === 'get_quotes' || name === 'get_kline_history';
+        const structured = ctx.quality || name === 'get_quotes' || name === 'get_kline_history' ||
+          AGENT_METHODS.some(s => s.toolName === name);
         return ok(toQualityToolResult(response, structured, tool.output, window));
       } catch (e) {
         // 工具执行失败 → isError result（非 JSON-RPC error），让 LLM 可见并处理
@@ -248,9 +251,10 @@ export async function dispatchMessage(
 }
 
 export interface McpServerOptions {
-  /** 工具集范围：'core'(默认) / 'full' / 指定 name 列表 */
+  /** Return a data/meta envelope for legacy tools as well. */
   quality?: boolean;
-  tools?: ToolTier | string[];
+  /** A task profile, core (default), full or an explicit allowlist. */
+  tools?: ToolTier | ToolProfile | string[];
   /** 技能集范围：'core'(默认) / 'full' / 指定 name 列表。只提供工具齐全的技能。 */
   prompts?: PromptTier | string[];
   /**
@@ -268,11 +272,6 @@ export interface McpServerOptions {
   serverInfo?: { name: string; version: string };
   /** stdin 关闭退出时的资源释放回调（如关闭代理连接池） */
   onClose?: () => Promise<void> | void;
-}
-
-/** 工具集范围：显式 > STOCK_SDK_MCP_TOOLS 环境变量 > core。 */
-function resolveFilter(explicit?: ToolTier | string[]): ToolTier | string[] {
-  return resolveTierFilter(explicit, 'STOCK_SDK_MCP_TOOLS');
 }
 
 /** 技能集范围：显式 > STOCK_SDK_MCP_PROMPTS 环境变量 > core。 */
@@ -301,7 +300,7 @@ export function startMcpServer(options: McpServerOptions = {}): void {
   const sdk = options.sdkInstance ?? new StockNodeSDK(resolveSdkOptions(options.sdk));
   const label = options.serverLabel ?? 'stock-node-sdk';
   const info = options.serverInfo ?? SERVER_INFO;
-  const toolFilter = resolveFilter(options.tools);
+  const toolFilter = resolveToolFilter(options.tools);
   const promptFilter = resolvePromptFilter(options.prompts);
   const tools = listTools(toolFilter, options.allTools);
   const prompts = listPrompts(promptFilter);

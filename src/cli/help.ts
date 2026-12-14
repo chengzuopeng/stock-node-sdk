@@ -72,7 +72,7 @@ export function renderMcpHelp(binName = 'stock-node-sdk', extraFlagsHint?: strin
     `用法  ${binName} mcp ${usageFlags}`,
     '',
     '环境变量',
-    '  STOCK_SDK_MCP_TOOLS     core (默认) / full / 逗号分隔的工具名',
+    '  STOCK_SDK_MCP_TOOLS     core (默认) / market / research / technical / screening / macro / full / 逗号分隔的工具名',
     '  STOCK_SDK_MCP_PROMPTS   core (默认) / full / 逗号分隔的技能名',
     '  STOCK_SDK_MCP_QUALITY   设为 1 启用 data 和 meta，或传 --quality',
     '  STOCK_SDK_MCP_TIMEOUT   请求超时毫秒数，--timeout 优先',
