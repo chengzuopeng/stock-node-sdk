@@ -23,12 +23,13 @@ import { listTools } from './tools';
 import { listPrompts } from './prompts';
 import type { PromptDef } from '../spec/derive-prompt';
 import { resolveTierFilter, type JsonSchemaProp, type ToolDef, type ToolTier } from './types';
-import { parseHistoryWindow, toToolResult, toolErrorResult } from './result';
+import { parseHistoryWindow, toQualityToolResult, toolErrorResult } from './result';
 
 /** 技能集范围：'core'(默认) / 'full' / 指定 name 列表。 */
 export type PromptTier = 'core' | 'full';
 
 export interface DispatchContext {
+  quality?: boolean;
   sdk: StockNodeSDK;
   tools: ToolDef[];
   toolMap: Map<string, ToolDef>;
@@ -190,8 +191,9 @@ export async function dispatchMessage(
       }
       try {
         const window = tool.output === 'fundHistory' ? parseHistoryWindow(args) : undefined;
-        const out = await tool.invoke(ctx.sdk, args);
-        return ok(toToolResult(out, tool.output, window));
+        const response = await ctx.sdk.withQuality(async () => tool.invoke(ctx.sdk, args));
+        const structured = ctx.quality || name === 'get_quotes' || name === 'get_kline_history';
+        return ok(toQualityToolResult(response, structured, tool.output, window));
       } catch (e) {
         // 工具执行失败 → isError result（非 JSON-RPC error），让 LLM 可见并处理
         return ok(toolErrorResult(e));
@@ -247,6 +249,7 @@ export async function dispatchMessage(
 
 export interface McpServerOptions {
   /** 工具集范围：'core'(默认) / 'full' / 指定 name 列表 */
+  quality?: boolean;
   tools?: ToolTier | string[];
   /** 技能集范围：'core'(默认) / 'full' / 指定 name 列表。只提供工具齐全的技能。 */
   prompts?: PromptTier | string[];
@@ -304,6 +307,7 @@ export function startMcpServer(options: McpServerOptions = {}): void {
   const prompts = listPrompts(promptFilter);
   const ctx: DispatchContext = {
     sdk,
+    quality: options.quality ?? process.env.STOCK_SDK_MCP_QUALITY === '1',
     tools,
     toolMap: new Map(tools.map((t) => [t.name, t])),
     prompts,

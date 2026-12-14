@@ -62,3 +62,9 @@ try {
 `sdk.markets.list()` 列出当前实例的市场、时区、默认币种、交易所和可查询能力。`A` 是 `CN` 的别名。报价按请求顺序返回，重复输入只取数一次，缺失项在 `missing` 中。无法消除的同码歧义要求指定市场或交易所。日历对已公布范围外的年份返回 `undefined`。
 
 扩展时用 `sdk.markets.register(definition)` 注册市场，再用 `sdk.registerAdapter()` 注册对应能力。以测试中的 JP 为例，`quotes.jp` 接受 `{ codes }` 并返回 `MarketQuoteRow[]`，`kline.jp.history` 接受 `{ symbol, options, security }` 并返回 `MarketBar[]`。详见[第四市场的离线样本](test/contract/markets.test.ts)。目前仅内置 CN、HK、US。
+
+## 识别部分结果
+
+`await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。
+
+新 MCP 统一查询工具默认输出上述结构。已有工具保持首段数据格式，缺失时追加可读提示，路由摘要放在 `_meta`。设置 `STOCK_SDK_MCP_QUALITY=1` 可让已有工具也使用结构化输出。

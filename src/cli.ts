@@ -14,10 +14,11 @@ import { startMcpServer } from './mcp';
 
 const EXTRA_NODE_COMMANDS = NODE_METHOD_SPECS.map((spec) => toCommandSpec(spec));
 
-const NODE_GLOBAL_FLAGS = ['source', 'proxy', 'cache-dir', 'overseas'] as const;
-const NODE_BOOLEAN_FLAGS = ['overseas'] as const;
+const NODE_GLOBAL_FLAGS = ['source', 'proxy', 'cache-dir', 'overseas', 'quality'] as const;
+const NODE_BOOLEAN_FLAGS = ['overseas', 'quality'] as const;
 
 const NODE_GLOBAL_HELP_LINES = [
+  '      --quality                输出 JSON data 和 meta，含来源、缺失与裁剪信息',
   '      --source <id[,id]>        强制指定数据源（如 tencent / sina / eastmoney / cnbc / nasdaq / sec / hkexnews）',
   '      --proxy <url[,url]>       HTTP/HTTPS 代理 URL（多个用逗号分隔或重复传参）',
   '      --cache-dir <dir>         启用本地磁盘持久化缓存目录',
@@ -138,7 +139,11 @@ executeCliProcess(process.argv.slice(2), {
   },
   startMcp: async (ctx) => {
     const sdkOptions = buildNodeSdkOptions(ctx);
-    startMcpServer(Object.keys(sdkOptions).length > 0 ? { sdk: sdkOptions } : undefined);
+    startMcpServer({
+      sdk: sdkOptions,
+      quality: ctx.rawOptions.quality === undefined ? undefined :
+        parseBooleanOption('quality', lastOf(ctx.rawOptions.quality)),
+    });
     return 0;
   },
 });

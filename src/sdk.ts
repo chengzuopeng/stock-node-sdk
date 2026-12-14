@@ -1,3 +1,4 @@
+import { describeQuality, type QualityResult } from './quality';
 import { MarketRegistry, MarketService } from './markets';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { clearClientScopedCaches } from './core';
@@ -227,6 +228,12 @@ export class StockNodeSDK {
       trace: traces[traces.length - 1],
       traces,
     };
+  }
+
+  /** Opt in to coverage, timing and provenance without changing legacy responses. */
+  async withQuality<T>(fn: () => Promise<T>): Promise<QualityResult<T>> {
+    const { data, traces } = await this.withMeta(fn);
+    return { data, meta: describeQuality(data, traces) };
   }
 
   /**
