@@ -233,7 +233,9 @@ export class SourceRouter {
     input: TInput,
     options: RouteOptions = {},
     onTrace?: (trace: RouteTrace) => void,
-    batch?: BatchCollector<TInput, TOutput>
+    batch?: BatchCollector<TInput, TOutput>,
+    /** Run related pages as one provider attempt. A failed attempt discards all its pages. */
+    operation?: (fetchPage:(page:TInput)=>Promise<TOutput>,provider:ProviderId)=>Promise<TOutput>
   ): Promise<TOutput> {
     const startedAt = Date.now();
     const registered = this.adaptersByCapability.get(capability) ?? [];
@@ -345,12 +347,13 @@ export class SourceRouter {
       const attemptStart = Date.now();
       try {
         throwIfAborted(signal);
-        const output = await raceWithAbort(signal, adapter.fetch(batch?.pendingInput() ?? input, {
-          hasFallback,
-          attemptIndex: i,
-          signal,
-          strictCapabilities: strict,
-        }));
+        const fetchPage = (page:TInput) => {
+          throwIfAborted(signal);
+          return adapter.fetch(page,{hasFallback,attemptIndex:i,signal,strictCapabilities:strict});
+        };
+        const output = await raceWithAbort(signal, operation
+          ? operation(fetchPage,adapter.provider)
+          : fetchPage(batch?.pendingInput() ?? input));
         throwIfAborted(signal);
         let complete = false;
         if (batch) {

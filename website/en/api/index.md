@@ -1,6 +1,6 @@
 # API reference
 
-126 SDK methods and CLI commands · 125 MCP tools · 32 enabled by default
+131 SDK methods and CLI commands · 130 MCP tools · 32 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -100,18 +100,23 @@ SDK | Purpose | CLI | MCP
 `sdk.reference.dividendDetail` | dividend detail | `reference dividendDetail <symbol>` | `get_dividend_detail`
 `sdk.reference.tradingCalendar` | trading calendar | `reference tradingCalendar` | `get_trading_calendar`
 `sdk.search` | search | `search <keyword>` | `search`
+`sdk.market.snapshot` | create market snapshot | `market snapshot --market --ttlMs` | `create_market_snapshot`
 `sdk.agent.stockOverview` | stock overview | `agent stockOverview <symbol>` | `get_stock_overview`
 `sdk.agent.compareStocks` | compare stocks | `agent compareStocks <codes...> --fields --sortBy --order --page --pageSize` | `compare_stocks`
-`sdk.agent.marketOverview` | market overview | `agent marketOverview --market --pageSize` | `get_market_overview`
+`sdk.agent.marketOverview` | market overview | `agent marketOverview --market --snapshotId --pageSize` | `get_market_overview`
 `sdk.agent.financialSummary` | financial summary | `agent financialSummary <symbol> --page --pageSize` | `get_financial_summary`
 `sdk.agent.recentAnnouncements` | recent announcements | `agent recentAnnouncements <symbol> --page --pageSize` | `get_recent_announcements`
 `sdk.agent.sectorPerformance` | sector performance | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
-`sdk.agent.screenStocks` | screen stocks | `agent screenStocks --market --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
+`sdk.agent.screenStocks` | screen stocks | `agent screenStocks --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
+`sdk.screener.query` | query screener | `screener query --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `query_screener`
 `sdk.capabilities.list` | list capabilities | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate` | `describe_capability`
-`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate` | `check_capability`
-`sdk.quotes.get` | quotes | `quotes get <codes...> --freshness --maxAge --allowStale` | `get_quotes`
+`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended` | `describe_capability`
+`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended` | `check_capability`
+`sdk.quotes.get` | quotes | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | kline history | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
+`sdk.kline.minute` | kline minute | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
+`sdk.kline.intraday` | kline intraday | `kline intraday --symbol* --market --startDate --endDate --ndays --extended` | `get_kline_intraday`
+`sdk.kline.batch` | kline batch | `kline batch <codes...> --period --adjust --startDate --endDate --concurrency` | `get_kline_batch`
 `sdk.financial.indicators` | financial indicators | `financial indicators <symbol> --page --pageSize` | `get_financial_indicators`
 `sdk.financial.income` | income statement | `financial income <symbol> --page --pageSize --asOf --period` | `get_income_statement`
 `sdk.financial.balance` | balance sheet | `financial balance <symbol> --page --pageSize --asOf` | `get_balance_sheet`

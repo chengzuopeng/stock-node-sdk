@@ -1,6 +1,7 @@
 /**
  * 东方财富 - 港股 K 线
  */
+import type { EmKlineRequestOptions } from './utils';
 import {
   RequestClient,
   EM_HK_KLINE_URL,
@@ -120,7 +121,8 @@ const getHKMinuteKlineByFactory = createMinuteKlineProvider<
 export async function getHKMinuteKline(
   client: RequestClient,
   symbol: string,
-  options: HKMinuteKlineOptions = {}
+  options: HKMinuteKlineOptions = {},
+  transport?:EmKlineRequestOptions
 ): Promise<HKMinuteTimeline[] | HKMinuteKline[]> {
-  return getHKMinuteKlineByFactory(client, symbol, options);
+  return getHKMinuteKlineByFactory(client, symbol, options, transport);
 }

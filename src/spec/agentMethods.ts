@@ -1,3 +1,4 @@
+import { numericFields } from '../markets/fields';
 import type { MethodSpec, ParamSpec } from './methods';
 
 const symbol = [{ name: 'symbol', required: true, desc: '证券代码，如 600519、00700、AAPL' }];
@@ -5,7 +6,6 @@ const market: ParamSpec = {
   flag: 'market',
   type: 'enum',
   enum: ['CN', 'A', 'HK', 'US'],
-  default: 'CN',
   upper: true,
   desc: '市场',
 };
@@ -28,18 +28,30 @@ const projection: ParamSpec[] = [
   {
     flag: 'fields',
     type: 'string',
-    desc: '逗号分隔 name,price,currency,changePercent,source,timestamp,timezone,assetType,exchange，始终保留市场和代码',
+    desc: '逗号分隔，如 name,price,changePercent,volume,amount,marketCap,peTTM,pb,source,timestamp，始终保留市场和代码',
   },
   {
     flag: 'sortBy',
     type: 'enum',
-    enum: ['price', 'changePercent'],
+    enum: ['price', 'changePercent', ...numericFields],
     desc: '排序字段，跨币种不可按价格排序',
   },
   order,
   ...page,
 ];
+const snapshotId: ParamSpec = {
+  flag: 'snapshotId',
+  type: 'string',
+  desc: '同一 SDK 实例或 MCP 会话内的快照 ID，分页时复用。CLI 单次运行有效',
+};
 const methods: MethodSpec[] = [
+  {
+    path: ['market', 'snapshot'],
+    toolName: 'create_market_snapshot',
+    argShape: 'options',
+    summary: '获取市场快照 ID、已观测数量、行情时间和过期时间，默认保存 60 秒',
+    params: [market, { flag: 'ttlMs', type: 'number', desc: '保留毫秒数，最大 300000' }],
+  },
   {
     path: ['agent', 'stockOverview'],
     toolName: 'get_stock_overview',
@@ -59,7 +71,7 @@ const methods: MethodSpec[] = [
     path: ['agent', 'marketOverview'],
     toolName: 'get_market_overview',
     argShape: 'options',
-    params: [market, limit],
+    params: [market, snapshotId, limit],
     summary: '当前市场已获取报价的涨跌家数与涨跌榜，两侧各返回至多 limit 条',
   },
   {
@@ -102,6 +114,7 @@ const methods: MethodSpec[] = [
     summary: '在已获取的有效报价中筛选、去重和分页排名，默认按涨跌幅降序',
     params: [
       market,
+      snapshotId,
       ...projection,
       { flag: 'minPrice', type: 'number', decimal: true, desc: '最低价，含边界' },
       { flag: 'maxPrice', type: 'number', decimal: true, desc: '最高价，含边界' },
@@ -110,6 +123,13 @@ const methods: MethodSpec[] = [
     ],
   },
 ];
+
+methods.push({
+  ...methods.find((m) => m.toolName === 'screen_stocks')!,
+  path: ['screener', 'query'],
+  toolName: 'query_screener',
+  summary: '在同一快照内筛选和分页，使用 snapshotId 可复现排名',
+});
 
 export const AGENT_METHODS = methods.map((spec) => ({
   ...spec,

@@ -5,7 +5,7 @@
  * - `stock-node-sdk` CLI / MCP / 文档同时消费 `METHOD_SPECS` + `NODE_METHOD_SPECS`。
  */
 import { AGENT_METHODS } from './agentMethods';
-import { ADJUST, PERIOD_DWM, METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
+import { ADJUST, PERIOD_MIN, PERIOD_DWM, METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
 
 const NODE_PAGE: ParamSpec = {
   flag: 'page',
@@ -32,35 +32,132 @@ const CN_EXCHANGE: ParamSpec = { flag: 'exchange', type: 'enum', enum: ['SSE', '
 
 export const NODE_METHOD_SPECS: MethodSpec[] = [
   ...AGENT_METHODS,
-  { path:['capabilities','list'],toolName:'list_capabilities',tier:'full',runtime:'node',argShape:'none',
-    summary:'离线列出已注册能力、启用的来源和缺少凭据的可选来源' },
-  ...(['describe','check'] as const).map((method):MethodSpec=>({
-    path:['capabilities',method],toolName:method+'_capability',tier:'full',runtime:'node',argShape:'symbol+options',
-    positional:[{name:'capability',required:true,desc:'能力名，如 kline.history、quotes.get 或 reference.indexWeights'}],
-    summary:method==='describe'?'查询能力的源、字段、复权和周期组合、凭据状态与本地健康度':'按市场、周期、复权等条件判断本地能否路由，不请求上游',
-    params:[{flag:'market',type:'string',desc:'市场，如 CN / HK / US'},
-      {flag:'period',type:'string',desc:'周期，如 daily 或 5'},
-      {...ADJUST,default:undefined},START_DATE,END_DATE],
-  })),
   {
-    path: ['quotes', 'get'], toolName: 'get_quotes', tier: 'full', runtime: 'node',
+    path: ['capabilities', 'list'],
+    toolName: 'list_capabilities',
+    tier: 'full',
+    runtime: 'node',
+    argShape: 'none',
+    summary: '离线列出已注册能力、启用的来源和缺少凭据的可选来源',
+  },
+  ...(['describe', 'check'] as const).map(
+    (method): MethodSpec => ({
+      path: ['capabilities', method],
+      toolName: method + '_capability',
+      tier: 'full',
+      runtime: 'node',
+      argShape: 'symbol+options',
+      positional: [
+        {
+          name: 'capability',
+          required: true,
+          desc: '能力名，如 kline.history、quotes.get 或 reference.indexWeights',
+        },
+      ],
+      summary:
+        method === 'describe'
+          ? '查询能力的源、字段、复权和周期组合、凭据状态与本地健康度'
+          : '按市场、周期、复权等条件判断本地能否路由，不请求上游',
+      params: [
+        { flag: 'market', type: 'string', desc: '市场，如 CN / HK / US' },
+        { flag: 'period', type: 'string', desc: '周期，如 daily 或 5' },
+        { ...ADJUST, default: undefined, desc: '查询指定复权口径', mcpDesc: '查询指定复权口径' },
+        START_DATE,
+        END_DATE,
+        { flag: 'extended', type: 'boolean', desc: '需要美股盘前盘后时段' },
+      ],
+    })
+  ),
+  {
+    path: ['quotes', 'get'],
+    toolName: 'get_quotes',
+    tier: 'full',
+    runtime: 'node',
     summary: '跨市场批量行情，按请求顺序返回报价和缺失标的',
-    argShape: 'codes+options', codesDesc: '代码数组，建议指定市场，如 CN:600519、HK:00700、US:AAPL',
-    params:[
-      {flag:'freshness',type:'enum',enum:['any','latest'],desc:'any 采用首个有效报价，latest 按交易时段补查过期或未知时间的报价'},
-      {flag:'maxAge',type:'number',desc:'比最近应有行情时刻最多落后多少毫秒，默认 60000'},
-      {flag:'allowStale',type:'boolean',desc:'用尽来源后允许返回旧报价并标明原因'},
+    argShape: 'codes+options',
+    codesDesc: '代码数组，建议指定市场，如 CN:600519、HK:00700、US:AAPL',
+    params: [
+      {
+        flag: 'fields',
+        type: 'string',
+        desc: '附加字段，逗号分隔，如 volume,amount,marketCap,peTTM,pb。量为股，金额和市值为原币，缺失为 null',
+      },
+      {
+        flag: 'freshness',
+        type: 'enum',
+        enum: ['any', 'latest'],
+        desc: 'any 采用首个有效报价，latest 按交易时段补查过期或未知时间的报价',
+      },
+      { flag: 'maxAge', type: 'number', desc: '比最近应有行情时刻最多落后多少毫秒，默认 60000' },
+      { flag: 'allowStale', type: 'boolean', desc: '用尽来源后允许返回旧报价并标明原因' },
     ],
   },
   {
-    path: ['kline', 'history'], toolName: 'get_kline_history', tier: 'full', runtime: 'node',
+    path: ['kline', 'history'],
+    toolName: 'get_kline_history',
+    tier: 'full',
+    runtime: 'node',
     summary: '按市场查询历史 K 线，默认严格前复权',
-    argShape: 'options', mcpOutput: 'recentSeries',
+    argShape: 'options',
+    mcpOutput: 'recentSeries',
     params: [
       { flag: 'symbol', type: 'string', required: true, desc: '证券代码，如 AAPL' },
       { flag: 'market', type: 'string', desc: '市场标识 CN / HK / US，A 等价于 CN' },
       { flag: 'exchange', type: 'string', desc: '交易所，如 NASDAQ' },
-      PERIOD_DWM, ADJUST, START_DATE, END_DATE,
+      PERIOD_DWM,
+      ADJUST,
+      START_DATE,
+      END_DATE,
+    ],
+  },
+  ...(['minute', 'intraday'] as const).map(
+    (method): MethodSpec => ({
+      path: ['kline', method],
+      toolName: 'get_kline_' + method,
+      tier: 'full',
+      runtime: 'node',
+      summary:
+        method === 'minute'
+          ? '三地 1/5/15/30/60 分钟线，默认不复权，量为股，金额为交易币种'
+          : '按交易所当地时间查询最近交易日的一分钟分时，量为股，金额为交易币种',
+      argShape: 'options',
+      mcpOutput: 'recentSeries',
+      params: [
+        { flag: 'symbol', type: 'string', required: true, desc: '证券代码，如 US:AAPL' },
+        { flag: 'market', type: 'string', desc: '市场 CN / HK / US' },
+        ...(method === 'minute'
+          ? [
+              PERIOD_MIN,
+              {
+                ...ADJUST,
+                default: '',
+                desc: '默认不复权，1 分钟仅支持不复权',
+                mcpDesc: '空字符串为不复权，1 分钟只支持空字符串',
+              },
+            ]
+          : []),
+        { flag: 'startDate', type: 'string', desc: '当地开始时间 YYYY-MM-DD HH:mm 或日期' },
+        { flag: 'endDate', type: 'string', desc: '当地结束时间 YYYY-MM-DD HH:mm 或日期' },
+        { flag: 'ndays', type: 'number', desc: '最近 1–5 个交易日，仅 1 分钟分时' },
+        { flag: 'extended', type: 'boolean', desc: '包含美股盘前盘后，仅不复权' },
+      ],
+    })
+  ),
+  {
+    path: ['kline', 'batch'],
+    toolName: 'get_kline_batch',
+    mcpOutput: 'batchSeries',
+    tier: 'full',
+    runtime: 'node',
+    argShape: 'codes+options',
+    summary: '按输入顺序获取多只股票的历史 K 线，逐个返回错误，最多 100 只。请限定日期以控制输出大小',
+    codesDesc: '证券代码数组，如 CN:600519、HK:00700、US:AAPL',
+    params: [
+      PERIOD_DWM,
+      ADJUST,
+      START_DATE,
+      END_DATE,
+      { flag: 'concurrency', type: 'number', desc: '并发 1–8，默认 4' },
     ],
   },
   // ---------- financial（财务与基本面，自动识别 A/HK/US 三市场） ----------

@@ -14,10 +14,10 @@ const DIST = join(PKG_DIR, 'dist');
 const hasDist = existsSync(join(DIST, 'index.cjs')) && existsSync(join(DIST, 'index.js'));
 
 describe('stock-node-sdk spec 一致性校验', () => {
-  it('126 个方法均可在 StockNodeSDK 实例上真实解析', () => {
-    expect(NODE_METHOD_SPECS.length).toBe(32);
-    expect(ALL_NODE_METHOD_SPECS.length).toBe(126);
-    expect(NODE_MCP_TOOLS.length).toBe(125); // 仅 batch.raw 为 CLI-only
+  it('131 个方法均可在 StockNodeSDK 实例上真实解析', () => {
+    expect(NODE_METHOD_SPECS.length).toBe(37);
+    expect(ALL_NODE_METHOD_SPECS.length).toBe(131);
+    expect(NODE_MCP_TOOLS.length).toBe(130); // 仅 batch.raw 为 CLI-only
 
     const sdk = new StockNodeSDK();
     for (const spec of ALL_NODE_METHOD_SPECS) {

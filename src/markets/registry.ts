@@ -18,7 +18,7 @@ export interface MarketDefinition {
   timezone: string;
   defaultCurrency: string;
   exchanges: readonly string[];
-  capabilities: readonly ('quotes' | 'history')[];
+  capabilities: readonly ('quotes' | 'history' | 'minute')[];
   /** Return undefined if this market does not recognize the input. */
   normalizeSymbol(code: string, hint: Partial<MarketSymbol>): Omit<MarketSymbol, 'market'> | undefined;
   /** Return undefined outside published calendar coverage. */
@@ -29,7 +29,7 @@ function builtin(id: 'CN' | 'HK' | 'US', name: string, defaultCurrency: string, 
   const legacy = id === 'CN' ? 'A' : id;
   return {
     id, name, defaultCurrency, exchanges, timezone: marketTimeZone(legacy),
-    capabilities: ['quotes', 'history'],
+    capabilities: ['quotes', 'history', 'minute'],
     normalizeSymbol(code, hint) {
       try {
         const s = normalizeSymbol(code, {

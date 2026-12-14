@@ -23,7 +23,7 @@ import {
 } from '../symbols';
 import type { SourceAdapter } from '../router';
 import type { FullQuote, HKQuote, SimpleQuote, USQuote } from '../types';
-import { canonicalUsQuoteCode, knownNoTradeQuotes } from '../quoteIdentity';
+import { canonicalUsQuoteCode, knownNoTradeQuotes, retainDetails } from '../quoteIdentity';
 import type { NodeHttpClient } from '../transport/nodeHttpClient';
 
 export interface QuoteBatchInput {
@@ -33,7 +33,7 @@ export interface QuoteBatchInput {
 const SINA_HQ_URL = 'https://hq.sinajs.cn/list=';
 const EM_ULIST_URL = 'https://push2.eastmoney.com/api/qt/ulist.np/get';
 const EM_ULIST_FIELDS =
-  'f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23,f38,f39,f124';
+  'f2,f3,f4,f5,f6,f7,f8,f9,f10,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23,f38,f39,f115,f124';
 const SINA_QUOTE_CHUNK_SIZE = 100;
 const EM_ULIST_CHUNK_SIZE = 100;
 const QUOTE_CHUNK_CONCURRENCY = 4;
@@ -105,7 +105,30 @@ interface EmUlistRow {
   f23?: unknown;
   f38?: unknown;
   f39?: unknown;
+  f115?: unknown;
   f124?: unknown;
+}
+
+function retainEmFields<T extends object>(row: T, r: EmUlistRow, cn = false) {
+  const volume = safeNumberOrNull(r.f5);
+  return retainDetails(row, {
+    volume: volume === null ? null : volume * (cn ? 100 : 1),
+    amount: safeNumberOrNull(r.f6),
+    marketCap: safeNumberOrNull(r.f20),
+    circulatingMarketCap: safeNumberOrNull(r.f21),
+    high: safeNumberOrNull(r.f15),
+    low: safeNumberOrNull(r.f16),
+    open: safeNumberOrNull(r.f17),
+    change: safeNumberOrNull(r.f4),
+    prevClose: safeNumberOrNull(r.f18),
+    peTTM: safeNumberOrNull(r.f115),
+    pe: safeNumberOrNull(r.f9),
+    pb: safeNumberOrNull(r.f23),
+    volumeRatio: safeNumberOrNull(r.f10),
+    totalShares: safeNumberOrNull(r.f38),
+    circulatingShares: safeNumberOrNull(r.f39),
+    turnoverRate: safeNumberOrNull(r.f8),
+  });
 }
 
 interface EmUlistResponse {
@@ -241,7 +264,7 @@ async function fetchSinaCnQuotes(client: NodeHttpClient, codes: string[]): Promi
     const fullTime = dateStr && timeStr ? `${dateStr} ${timeStr}` : dateStr;
     const meta = buildTimeMeta(fullTime, MARKET_TZ.CN);
 
-    result.push({
+    result.push(retainDetails<FullQuote>({
       marketId: prefix === 'sh' ? '1' : prefix === 'sz' ? '51' : '62',
       name: f[0] ?? '',
       code,
@@ -281,7 +304,8 @@ async function fetchSinaCnQuotes(client: NodeHttpClient, codes: string[]): Promi
       market: 'CN',
       assetType: 'stock',
       source: 'sina',
-    });
+    },{volume:safeNumberOrNull(f[8]),amount:safeNumberOrNull(f[9]),open:safeNumberOrNull(f[1]),
+      prevClose:safeNumberOrNull(f[2]),high:safeNumberOrNull(f[4]),low:safeNumberOrNull(f[5])}));
   }
 
   if (result.length === 0) {
@@ -381,7 +405,7 @@ async function fetchEmCnQuotes(client: NodeHttpClient, codes: string[]): Promise
     const totalCapYuan = safeNumberOrNull(r.f20);
     const circCapYuan = safeNumberOrNull(r.f21);
 
-    return {
+    return retainEmFields<FullQuote>({
       marketId: normalizeEastmoneyCnMarketId(r.f13, code),
       name: String(r.f14 ?? ''),
       code,
@@ -421,7 +445,7 @@ async function fetchEmCnQuotes(client: NodeHttpClient, codes: string[]): Promise
       market: 'CN',
       assetType: 'stock',
       source: 'eastmoney',
-    };
+    },r,true);
   });
 }
 
@@ -445,7 +469,7 @@ async function fetchEmHkQuotes(client: NodeHttpClient, codes: string[]): Promise
     const meta = emEpochToMeta(r.f124, MARKET_TZ.HK);
     const totalCap = safeNumberOrNull(r.f20);
     const circCap = safeNumberOrNull(r.f21);
-    return {
+    return retainEmFields<HKQuote>({
       marketId: String(r.f13 ?? '116'),
       name: String(r.f14 ?? ''),
       code: String(r.f12 ?? ''),
@@ -468,7 +492,7 @@ async function fetchEmHkQuotes(client: NodeHttpClient, codes: string[]): Promise
       market: 'HK',
       assetType: 'stock',
       source: 'eastmoney',
-    };
+    },r);
   });
 }
 
@@ -486,7 +510,7 @@ async function fetchSinaHkQuotes(client: NodeHttpClient, codes: string[]): Promi
     const dateNorm = (f[17] ?? '').replace(/\//g, '-');
     const timeStr = `${dateNorm} ${(f[18] ?? '').trim()}`.trim();
     const meta = buildTimeMeta(timeStr, MARKET_TZ.HK);
-    result.push({
+    result.push(retainDetails<HKQuote>({
       marketId: '100',
       name: f[1] || f[0] || '',
       code: key.slice(2),
@@ -509,7 +533,8 @@ async function fetchSinaHkQuotes(client: NodeHttpClient, codes: string[]): Promi
       market: 'HK',
       assetType: 'stock',
       source: 'sina',
-    });
+    },{volume:safeNumberOrNull(f[12]),amount:safeNumberOrNull(f[11]),open:safeNumberOrNull(f[2]),
+      prevClose:safeNumberOrNull(f[3]),high:safeNumberOrNull(f[4]),low:safeNumberOrNull(f[5])}));
   }
 
   if (result.length === 0) {
@@ -538,7 +563,7 @@ async function fetchSinaUsQuotes(client: NodeHttpClient, codes: string[]): Promi
     const timeStr = (f[3] ?? '').trim();
     const meta = buildTimeMeta(timeStr, MARKET_TZ.US);
 
-    result.push({
+    result.push(retainDetails<USQuote>({
       marketId: '200',
       name: f[0] ?? code,
       code,
@@ -564,7 +589,8 @@ async function fetchSinaUsQuotes(client: NodeHttpClient, codes: string[]): Promi
       market: 'US',
       assetType: 'stock',
       source: 'sina',
-    });
+    },{volume:safeNumberOrNull(f[10]),amount:safeNumberOrNull(f[30]),open:safeNumberOrNull(f[5]),
+      prevClose:safeNumberOrNull(f[26]),high:safeNumberOrNull(f[6]),low:safeNumberOrNull(f[7]),marketCap:totalCapDollar}));
   }
 
   if (result.length === 0) {
@@ -718,7 +744,7 @@ async function fetchEmUsQuotes(client: NodeHttpClient, codes: string[]): Promise
       source: 'eastmoney',
     };
     if (noTrade) knownNoTradeQuotes.add(quote);
-    out.push(quote);
+    out.push(retainEmFields(quote,r));
   }
 
   if (out.length === 0) {

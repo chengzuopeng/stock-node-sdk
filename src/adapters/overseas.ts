@@ -14,6 +14,7 @@ import {
   UpstreamEmptyError,
   UpstreamError,
 } from '../core';
+import { retainDetails } from '../quoteIdentity';
 import { normalizeSymbol } from '../symbols';
 import type { SourceAdapter } from '../router';
 import type {
@@ -39,7 +40,7 @@ import { createDividendActionAdapter } from './corporateActions';
  * 归属于海外增强包的数据源标识列表。
  * 在 `StockNodeSDK({ overseas: false })` 时会自动加入路由器 `disabledProviders`。
  */
-export const OVERSEAS_PROVIDERS = ['cnbc', 'nasdaq', 'sec', 'alpaca', 'ecb', 'fred'] as const;
+export const OVERSEAS_PROVIDERS = ['cnbc', 'nasdaq', 'sec', 'alpaca', 'ecb', 'fred','yahoo'] as const;
 
 export type OverseasProviderId = (typeof OVERSEAS_PROVIDERS)[number];
 
@@ -157,6 +158,14 @@ interface CnbcFormattedQuote {
   currencyCode?: string;
 }
 
+function cnbcFields(row:CnbcFormattedQuote){
+  return {
+    volume:parseFormattedNumber(row.volume),amount:null,open:parseFormattedNumber(row.open),
+    high:parseFormattedNumber(row.high),low:parseFormattedNumber(row.low),
+    prevClose:parseFormattedNumber(row.previous_day_closing),
+  };
+}
+
 interface CnbcQuoteResponse {
   FormattedQuoteResult?: {
     FormattedQuote?: CnbcFormattedQuote | CnbcFormattedQuote[];
@@ -239,7 +248,7 @@ async function fetchCnbcHkQuotes(client: NodeHttpClient, codes: string[]): Promi
       parseFormattedNumber(q.change_pct) ??
       (prevClose > 0 ? round2((change / prevClose) * 100) : 0);
     const ts = q.last_time ? Date.parse(q.last_time) : NaN;
-    out.push({
+    out.push(retainDetails<HKQuote>({
       marketId: '128',
       name: q.name ?? q.shortName ?? code5,
       code: code5,
@@ -262,7 +271,7 @@ async function fetchCnbcHkQuotes(client: NodeHttpClient, codes: string[]): Promi
       market: 'HK',
       assetType: 'stock',
       source: 'cnbc',
-    });
+    },cnbcFields(q)));
   }
   if (out.length === 0) {
     throw new UpstreamEmptyError('CNBC HK quotes matched 0 symbols', 'cnbc', CNBC_QUOTE_URL);
@@ -294,7 +303,7 @@ async function fetchCnbcUsQuotes(client: NodeHttpClient, codes: string[]): Promi
     const high = parseFormattedNumber(q.high) ?? price;
     const low = parseFormattedNumber(q.low) ?? price;
     const ts = q.last_time ? Date.parse(q.last_time) : NaN;
-    return {
+    return retainDetails<USQuote>({
       marketId: '105',
       name: q.name ?? q.shortName ?? code,
       code,
@@ -320,7 +329,7 @@ async function fetchCnbcUsQuotes(client: NodeHttpClient, codes: string[]): Promi
       market: 'US',
       assetType: 'stock',
       source: 'cnbc',
-    };
+    },cnbcFields(q));
   });
 }
 
@@ -490,6 +499,7 @@ async function fetchNasdaqSingleQuote(
   } catch {
     return null;
   }
+  let failure:unknown;
   const tryAssetClass = async (assetClass: 'stocks' | 'etf'): Promise<NasdaqQuoteInfoResponse | null> => {
     const url = `${NASDAQ_API_BASE}/quote/${encodeURIComponent(code)}/info?assetclass=${assetClass}`;
     try {
@@ -499,7 +509,8 @@ async function fetchNasdaqSingleQuote(
         hostFallback: false,
       });
       return json?.data?.primaryData ? json : null;
-    } catch {
+    } catch(error) {
+      failure??=error;
       return null;
     }
   };
@@ -507,6 +518,7 @@ async function fetchNasdaqSingleQuote(
   const json = (await tryAssetClass('stocks')) ?? (await tryAssetClass('etf'));
   const d = json?.data;
   const p = d?.primaryData;
+  if(!p && failure)throw failure;
   if (!d || !p) return null;
 
   const price = parseFormattedNumber(p.lastSalePrice) ?? 0;
@@ -520,7 +532,7 @@ async function fetchNasdaqSingleQuote(
   const high = dayRange.high ?? price;
   const low = dayRange.low ?? price;
 
-  return {
+  return retainDetails<USQuote>({
     marketId: nasdaqExchangeMarketId(d.exchange),
     name: d.companyName ?? code,
     code,
@@ -549,7 +561,7 @@ async function fetchNasdaqSingleQuote(
     market: 'US',
     assetType: 'stock',
     source: 'nasdaq',
-  };
+  },{volume:parseFormattedNumber(p.volume),amount:null,open:null,high:dayRange.high,low:dayRange.low});
 }
 
 async function fetchNasdaqUsKline(
@@ -915,13 +927,18 @@ export function createOverseasAdapters(
     providedFields: new Set(['price', 'change', 'changePercent', 'volume']),
     supports: (input) => input.codes.length > 0,
     fetch: async (input) => {
+      let failure:unknown;
       const settled = await asyncPool(
-        input.codes.map((c) => () => fetchNasdaqSingleQuote(client, c)),
+        input.codes.map((c) => () => fetchNasdaqSingleQuote(client, c).catch((error:unknown)=>{
+          failure??=error;
+          return null;
+        })),
         5,
         true
       );
       const valid = settled.filter((q): q is USQuote => q !== null);
       if (valid.length === 0) {
+        if(failure)throw failure;
         throw new UpstreamEmptyError('Nasdaq quotes matched 0 symbols', 'nasdaq', NASDAQ_API_BASE);
       }
       return valid;

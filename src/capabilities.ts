@@ -43,13 +43,19 @@ export function missingCredentials(id: string, providers: readonly SourceAdapter
 export class CapabilityService {
   constructor(
     private router: SourceRouter,
-    private markets: MarketRegistry
+    private markets: MarketRegistry,
+    private klineFallback = true
   ) {}
+  private scope(id: string, opts: CapabilityOptions = {}) {
+    if (!this.klineFallback && !opts.source && /^kline\.(cn|hk|us)\.(history|minute)$/.test(id))
+      return { ...opts, source: 'eastmoney' };
+    return opts;
+  }
   list() {
     const ids = new Set([...this.router.getCapabilityIds(), ...optional.flatMap((o) => o.ids)]);
     return [...ids].sort().map((id) => {
       const adapters = this.router.getAdapters(id);
-      const enabled = adapters.filter((a) => !this.router.skipReason(a, {}));
+      const enabled = adapters.filter((a) => !this.router.skipReason(a, this.scope(id)));
       return {
         id,
         providers: enabled.map((a) => a.provider),
@@ -64,6 +70,7 @@ export class CapabilityService {
     const alias = [
       'quotes.get',
       'kline.history',
+      'kline.batch',
       'kline.minute',
       'kline.intraday',
       'market.snapshot',
@@ -81,7 +88,7 @@ export class CapabilityService {
         ? 'quotes.' + tag
         : name === 'market.snapshot'
           ? 'batch.' + tag
-          : name === 'kline.history'
+          : name === 'kline.history' || name === 'kline.batch'
             ? 'kline.' + tag + '.history'
             : name === 'kline.minute' || name === 'kline.intraday'
               ? 'kline.' + tag + '.minute'
@@ -104,7 +111,7 @@ export class CapabilityService {
       (!implicit || implicit.id === market.id) &&
       (!alias ||
         market.capabilities.includes(
-          name === 'quotes.get' || name === 'market.snapshot' ? 'quotes' : 'history'
+          name === 'quotes.get' || name === 'market.snapshot' ? 'quotes' : minute ? 'minute' : 'history'
         ));
     const providers = adapters.map((adapter) => {
       const { provider } = adapter;
@@ -119,6 +126,7 @@ export class CapabilityService {
       const permits = (p = period, a = adjust, start = startDate) => {
         if (
           !belongs ||
+          (options.extended && (!minute || market.id !== 'US' || a !== '')) ||
           (auth?.market && auth.market !== market.id) ||
           (periods.length &&
             (!p ||
@@ -139,20 +147,50 @@ export class CapabilityService {
         }
       };
       const reason =
-        this.router.skipReason(adapter, options) ?? (permits() ? undefined : 'unsupported_input');
+        this.router.skipReason(adapter, this.scope(id, options)) ??
+        (permits() ? undefined : 'unsupported_input');
       const health = stats.find((s) => s.provider === provider);
       const count = health ? health.successCount + health.failureCount : 0;
-      const probeDate = startDate ?? endDate ?? '2026-01-02';
+      const probeDate = startDate ?? endDate ?? new Date().toISOString().slice(0, 10);
       const combinations = periods.flatMap((p) =>
         (['', 'qfq', 'hfq'] as const)
           .filter((a) => permits(p, a, probeDate))
           .map((a) => ({ period: p, adjust: a, requiresStart: !permits(p, a, '') }))
       );
+      const fields = new Set(adapter.providedFields);
+      if (name === 'quotes.get') {
+        if (fields.delete('totalMarketCap')) fields.add('marketCap');
+        if (provider === 'eastmoney' || (provider === 'tencent' && market.id === 'CN'))
+          fields.add('peTTM');
+        if (provider === 'eastmoney') {
+          for (const field of [
+            'pe',
+            'pb',
+            'volumeRatio',
+            'turnoverRate',
+            'totalShares',
+            'circulatingShares',
+          ])
+            fields.add(field);
+        }
+        if (provider === 'tencent' && market.id === 'CN') {
+          for (const field of [
+            'limitUp',
+            'limitDown',
+            'high52w',
+            'low52w',
+            'volumeRatio',
+            'totalShares',
+            'circulatingShares',
+          ])
+            fields.add(field);
+        }
+      }
       return {
         provider,
         available: !reason,
         reason,
-        fields: [...adapter.providedFields].sort(),
+        fields: [...fields].sort(),
         combinations,
         credentials: auth ? { configured: true, env: [...auth.env] } : undefined,
         health: health ? { ...health, successRate: count ? health.successCount / count : null } : null,

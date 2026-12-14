@@ -125,8 +125,65 @@ export function describeQuality(
   if (data && typeof data === 'object' && 'missing' in data && Array.isArray(data.missing)) {
     missingSymbols = data.missing.map((s) => (typeof s === 'string' ? s : s.market + ':' + s.code));
   }
+  const snapshot = data && typeof data === 'object' && 'snapshot' in data ? data.snapshot : data;
+  if (
+    snapshot &&
+    typeof snapshot === 'object' &&
+    'expiresAt' in snapshot &&
+    'asOf' in snapshot &&
+    'sources' in snapshot &&
+    Array.isArray(snapshot.sources)
+  ) {
+    for (const source of snapshot.sources) if (typeof source === 'string') sources.add(source);
+    const range = snapshot.asOf;
+    if (
+      range &&
+      typeof range === 'object' &&
+      'earliest' in range &&
+      'latest' in range &&
+      typeof range.earliest === 'string' &&
+      typeof range.latest === 'string'
+    ) {
+      min = Date.parse(range.earliest);
+      max = Date.parse(range.latest);
+    }
+    if (returned === null && 'observed' in snapshot && typeof snapshot.observed === 'number')
+      returned = snapshot.observed;
+  }
   if ('issues' in coverage && Array.isArray(coverage.issues)) issues.push(...coverage.issues);
   const trace = traces.at(-1);
+  // Parallel tasks finish in arbitrary order. Use the item's own security, never
+  // the last selected provider, to choose the calendar.
+  if (
+    markets &&
+    trace?.capability.endsWith('.history') &&
+    data &&
+    typeof data === 'object' &&
+    'items' in data &&
+    Array.isArray(data.items)
+  ) {
+    const inspected = new Set<string>();
+    for (const item of data.items) {
+      if (!item?.security || !Array.isArray(item.bars) || !item.bars.length) continue;
+      const identity = JSON.stringify([
+        item.security.market,
+        item.security.exchange,
+        item.security.assetType,
+        item.security.code,
+      ]);
+      if (inspected.has(identity)) continue;
+      const market = markets.list().find((m) => m.id === item.security.market);
+      if (!market) continue;
+      inspected.add(identity);
+      const query = traces.find(
+        (t) => t.capability === 'kline.' + market.id.toLowerCase() + '.history'
+      )?.query;
+      for (const finding of inspectHistory(item.bars, market, query, options)) {
+        const example = market.id + ':' + item.security.code;
+        issues.push({ ...finding, examples: [example, ...finding.examples].slice(0, 5) });
+      }
+    }
+  }
   if (Array.isArray(data) && trace) {
     const id = /^kline\.([a-z0-9_]+)\.history$/.exec(trace.capability)?.[1].toUpperCase();
     const market = id && markets?.list().find((m) => m.id === id);
@@ -150,7 +207,12 @@ export function describeQuality(
     partial,
     degraded: traces.some((t) => t.degraded),
     truncated: 'truncated' in coverage && coverage.truncated === true,
-    cacheHit: traces.length ? traces.some((t) => t.selectedAdapterId?.endsWith('#cache')) : null,
+    cacheHit:
+      'cacheHit' in coverage && typeof coverage.cacheHit === 'boolean'
+        ? coverage.cacheHit
+        : traces.length
+          ? traces.some((t) => t.selectedAdapterId?.endsWith('#cache'))
+          : null,
     sources: [...sources],
     fetchedAt: new Date().toISOString(),
     asOf: Number.isFinite(min)

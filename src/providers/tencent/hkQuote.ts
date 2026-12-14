@@ -1,6 +1,7 @@
 /**
  * 腾讯财经 - 港股行情
  */
+import { feedStatus } from '../../quoteIdentity';
 import { RequestClient } from '../../core';
 import type { HKQuote } from '../../types';
 import { tryToTencentSymbols } from '../../symbols';
@@ -57,5 +58,10 @@ export async function getHKQuotes(
       // A caller with more sources can continue filling the missing symbols.
     }
   }
-  return rows.map((d) => parseHKQuote(d.fields));
+  return rows.map((d) => {
+    const row=parseHKQuote(d.fields);
+    if(/^r_hk\d+$/.test(d.key)) feedStatus.set(row,'realtime');
+    else if(/^hk\d+$/.test(d.key)) feedStatus.set(row,'delayed');
+    return row;
+  });
 }
