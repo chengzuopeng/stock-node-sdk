@@ -41,3 +41,24 @@ node dist/cli.js mcp
 ```
 
 默认测试使用离线样本。单独运行 `pnpm test:integration` 会访问真实上游，部分接口需要用户自己的数据源授权。
+
+## 统一查询（开发版）
+
+```ts
+import { StockNodeSDK } from 'stock-node-sdk'
+
+const sdk = new StockNodeSDK()
+try {
+  const { quotes, missing } = await sdk.quotes.get([
+    { market: 'CN', code: '600519' }, 'HK:00700', 'US:AAPL'
+  ])
+  const bars = await sdk.kline.history({ market: 'US', symbol: 'AAPL', period: 'daily' })
+  console.log(quotes, missing, bars.at(-1))
+} finally {
+  await sdk.close()
+}
+```
+
+`sdk.markets.list()` 列出当前实例的市场、时区、默认币种、交易所和可查询能力。`A` 是 `CN` 的别名。报价按请求顺序返回，重复输入只取数一次，缺失项在 `missing` 中。无法消除的同码歧义要求指定市场或交易所。日历对已公布范围外的年份返回 `undefined`。
+
+扩展时用 `sdk.markets.register(definition)` 注册市场，再用 `sdk.registerAdapter()` 注册对应能力。以测试中的 JP 为例，`quotes.jp` 接受 `{ codes }` 并返回 `MarketQuoteRow[]`，`kline.jp.history` 接受 `{ symbol, options, security }` 并返回 `MarketBar[]`。详见[第四市场的离线样本](test/contract/markets.test.ts)。目前仅内置 CN、HK、US。

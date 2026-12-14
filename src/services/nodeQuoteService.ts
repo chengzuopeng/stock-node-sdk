@@ -10,7 +10,7 @@ import type { FullQuote, HKQuote, SimpleQuote, USQuote } from '../quoteTypes';
 
 type QuoteMarket = 'CN' | 'HK' | 'US';
 type QuoteRow = FullQuote | HKQuote | USQuote | SimpleQuote;
-const CN_EXCHANGES: Readonly<Record<string, string>> = { '1': 'SSE', '51': 'SZSE', '62': 'BSE' };
+export const CN_EXCHANGES: Readonly<Record<string, string>> = { '1': 'SSE', '51': 'SZSE', '62': 'BSE' };
 
 function symbolKey(symbol: NormalizedSymbol): string {
   if (symbol.market === 'CN') return `${symbol.exchange}:${symbol.code}`;
@@ -90,32 +90,40 @@ export class NodeQuoteService {
   private fetch<Q extends QuoteRow>(capability: string, market: QuoteMarket, codes: string[], route?: RouteOptions): Promise<Q[]> {
     if (codes.length === 0) return Promise.resolve([]);
     const requested = requestedSymbols(codes, market);
-    const pending = new Map(requested);
-    const answered = new Map<string, { row: Q; provider: ProviderId }>();
-    return this.router.execute<QuoteBatchInput, Q[]>(capability, { codes }, route, undefined, {
-      get size() { return answered.size; },
-      pendingInput: () => ({ codes: [...pending.values()] }),
-      collect: (rows, provider) => {
-        for (const row of rows) {
-          const key = quoteKey(row, market);
-          if (key === undefined || !pending.delete(key)) continue;
-          answered.set(key, { row, provider });
-        }
-        return pending.size === 0;
-      },
-      result: () => [...requested.keys()].flatMap((key) => {
-        const hit = answered.get(key);
-        return hit ? [hit.row] : [];
-      }),
-      coverage: () => ({
-        quotes: Array.from(requested).flatMap(([key, symbol]) => {
-          const hit = answered.get(key);
-          if (!hit) return [];
-          const timestamp = 'timestamp' in hit.row ? hit.row.timestamp : null;
-          return [{ symbol, provider: hit.provider, timestamp }];
-        }),
-        missingSymbols: [...pending.values()],
-      }),
-    });
+    return routeQuoteBatch(this.router, capability, requested, row => quoteKey(row, market), route, codes);
   }
+}
+
+/** One pending set for legacy queries and registered markets. */
+export function routeQuoteBatch<Q extends { code: string; timestamp?: number | null }>(
+  router: SourceRouter, capability: string, requested: Map<string, string>,
+  keyFor: (row: Q) => string | undefined, route?: RouteOptions, codes = [...requested.values()]
+): Promise<Q[]> {
+  const pending = new Map(requested);
+  const answered = new Map<string, { row: Q; provider: ProviderId }>();
+  return router.execute<QuoteBatchInput, Q[]>(capability, { codes }, route, undefined, {
+    get size() { return answered.size; },
+    pendingInput: () => ({ codes: [...pending.values()] }),
+    collect: (rows, provider) => {
+      for (const row of rows) {
+        const key = keyFor(row);
+        if (key === undefined || !pending.delete(key)) continue;
+        answered.set(key, { row, provider });
+      }
+      return pending.size === 0;
+    },
+    result: () => [...requested.keys()].flatMap((key) => {
+      const hit = answered.get(key);
+      return hit ? [hit.row] : [];
+    }),
+    coverage: () => ({
+      quotes: Array.from(requested).flatMap(([key, symbol]) => {
+        const hit = answered.get(key);
+        if (!hit) return [];
+        const timestamp = hit.row.timestamp ?? null;
+        return [{ symbol, provider: hit.provider, timestamp }];
+      }),
+      missingSymbols: [...pending.values()],
+    }),
+  });
 }

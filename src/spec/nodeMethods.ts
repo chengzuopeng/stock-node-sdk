@@ -4,7 +4,7 @@
  * 与 `methods.ts` 中的 `METHOD_SPECS`（基础 方法）严格分离：
  * - `stock-node-sdk` CLI / MCP / 文档同时消费 `METHOD_SPECS` + `NODE_METHOD_SPECS`。
  */
-import { METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
+import { ADJUST, PERIOD_DWM, METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
 
 const NODE_PAGE: ParamSpec = {
   flag: 'page',
@@ -30,6 +30,22 @@ const STATEMENT_PERIOD: ParamSpec = {
 const CN_EXCHANGE: ParamSpec = { flag: 'exchange', type: 'enum', enum: ['SSE', 'SZSE', 'BSE'], upper: true, desc: 'A 股交易所' };
 
 export const NODE_METHOD_SPECS: MethodSpec[] = [
+  {
+    path: ['quotes', 'get'], toolName: 'get_quotes', tier: 'full', runtime: 'node',
+    summary: '跨市场批量行情，按请求顺序返回报价和缺失标的',
+    argShape: 'codes[]', codesDesc: '代码数组，建议指定市场，如 CN:600519、HK:00700、US:AAPL',
+  },
+  {
+    path: ['kline', 'history'], toolName: 'get_kline_history', tier: 'full', runtime: 'node',
+    summary: '按市场查询历史 K 线，默认严格前复权',
+    argShape: 'options', mcpOutput: 'recentSeries',
+    params: [
+      { flag: 'symbol', type: 'string', required: true, desc: '证券代码，如 AAPL' },
+      { flag: 'market', type: 'string', desc: '市场标识 CN / HK / US，A 等价于 CN' },
+      { flag: 'exchange', type: 'string', desc: '交易所，如 NASDAQ' },
+      PERIOD_DWM, ADJUST, START_DATE, END_DATE,
+    ],
+  },
   // ---------- financial（财务与基本面，自动识别 A/HK/US 三市场） ----------
   {
     path: ['financial', 'indicators'],
