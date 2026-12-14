@@ -1,6 +1,7 @@
 import { getSdkErrorCode, InvalidArgumentError } from '../core';
 import { isFallbackableError } from '../router';
 import type { StockNodeSDK } from '../sdk';
+import { issue } from '../integrity';
 import type { MarketBar, UnifiedQuote } from '../markets';
 
 export interface PageOptions {
@@ -139,7 +140,7 @@ export class AgentService {
       historyError = getSdkErrorCode(error);
     }
     const recent = bars.slice(-20);
-    const closes = recent.flatMap((bar) => (bar.close == null ? [] : [bar.close]));
+    const closes = recent.flatMap((bar) => (bar.close == null || !Number.isFinite(bar.close) ? [] : [bar.close]));
     return {
       quote: quotes[0] ?? null,
       missing,
@@ -151,7 +152,9 @@ export class AgentService {
         meanClose20: closes.length === 20 ? closes.reduce((a, b) => a + b, 0) / 20 : null,
         error: historyError,
       },
-      coverage: { partial: !!missing.length || !recent.length, returned: quotes.length },
+      coverage: { partial: !!missing.length || closes.length < 20, returned: quotes.length,
+        issues: historyError ? [issue('upstream_error',1,[historyError])] :
+          closes.length < 20 ? [issue('insufficient_history',20-closes.length)] : [] },
     };
   }
 

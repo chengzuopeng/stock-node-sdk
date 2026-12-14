@@ -1,0 +1,39 @@
+name: Daily market data checks
+on:
+  schedule:
+    - cron: '23 9 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: source-health
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v5
+        with:
+          path: .health/history.json
+          key: quotes-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: quotes-${{ github.ref_name }}-
+      - run: pnpm health:check
+      - uses: actions/cache/save@v5
+        if: always() && hashFiles('.health/history.json') != ''
+        with:
+          path: .health/history.json
+          key: quotes-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: market-data-checks
+          path: .health/*.json
+          include-hidden-files: true
+          retention-days: 30

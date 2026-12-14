@@ -15,3 +15,5 @@ website/.vitepress/cache/
 website/public/playground/
 website/public/llms*.txt
 website/public/tools.json
+
+.health/

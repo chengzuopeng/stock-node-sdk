@@ -1,18 +1,18 @@
 # Tool directory
 
-123 SDK methods and CLI commands · 122 MCP tools · 32 enabled by default
+126 SDK methods and CLI commands · 125 MCP tools · 32 enabled by default
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 Profile | Tools
 --- | ---
 `core` | 32
-`market` | 33
-`research` | 22
-`technical` | 16
-`screening` | 25
-`macro` | 4
-`full` | 122
+`market` | 36
+`research` | 25
+`technical` | 19
+`screening` | 28
+`macro` | 7
+`full` | 125
 
 Required inputs are marked with an asterisk. All tools are in full.
 
@@ -118,7 +118,10 @@ Tool | SDK | Profiles | Inputs
 `get_recent_announcements` | `agent.recentAnnouncements` | research | `symbol*, page, limit`
 `get_sector_performance` | `agent.sectorPerformance` | screening | `kind, order, page, limit`
 `screen_stocks` | `agent.screenStocks` | screening | `market, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
-`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*`
+`list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
+`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_financial_indicators` | `financial.indicators` | core, research | `symbol*, page, pageSize`
 `get_income_statement` | `financial.income` | research | `symbol*, page, pageSize, asOf, period`

@@ -1,6 +1,6 @@
 # API 索引
 
-123 个 SDK 方法与 CLI 命令 · 122 个 MCP 工具 · 默认启用 32 个
+126 个 SDK 方法与 CLI 命令 · 125 个 MCP 工具 · 默认启用 32 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -107,7 +107,10 @@ SDK | 功能 | CLI | MCP
 `sdk.agent.recentAnnouncements` | 按页查询近期公告，在当前页内去重并按发布日期排序，保留原文链接 | `agent recentAnnouncements <symbol> --page --pageSize` | `get_recent_announcements`
 `sdk.agent.sectorPerformance` | A 股行业或概念涨跌幅排名及领涨股 | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
 `sdk.agent.screenStocks` | 在已获取的有效报价中筛选、去重和分页排名，默认按涨跌幅降序 | `agent screenStocks --market --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
-`sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...>` | `get_quotes`
+`sdk.capabilities.list` | 离线列出已注册能力、启用的来源和缺少凭据的可选来源 | `capabilities list` | `list_capabilities`
+`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate` | `describe_capability`
+`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate` | `check_capability`
+`sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | 按市场查询历史 K 线，默认严格前复权 | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.financial.indicators` | A/HK/US 个股核心财务指标（EPS/ROE/营收/净利/毛利率） | `financial indicators <symbol> --page --pageSize` | `get_financial_indicators`
 `sdk.financial.income` | A/HK/US 个股利润表（多报告期） | `financial income <symbol> --page --pageSize --asOf --period` | `get_income_statement`

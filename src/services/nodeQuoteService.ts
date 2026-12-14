@@ -95,11 +95,17 @@ export class NodeQuoteService {
 }
 
 /** One pending set for legacy queries and registered markets. */
+export interface BatchAcceptance<Q> {
+  assess(row: Q): 'accept' | 'stale' | 'unknown' | 'suspended';
+  allowStale: boolean;
+}
 export function routeQuoteBatch<Q extends { code: string; timestamp?: number | null }>(
   router: SourceRouter, capability: string, requested: Map<string, string>,
-  keyFor: (row: Q) => string | undefined, route?: RouteOptions, codes = [...requested.values()]
+  keyFor: (row: Q) => string | undefined, route?: RouteOptions, codes = [...requested.values()], policy?: BatchAcceptance<Q>
 ): Promise<Q[]> {
   const pending = new Map(requested);
+  const provisional = new Map<string, { row: Q; provider: ProviderId }>();
+  const rejected = new Map<string, string>();
   const answered = new Map<string, { row: Q; provider: ProviderId }>();
   return router.execute<QuoteBatchInput, Q[]>(capability, { codes }, route, undefined, {
     get size() { return answered.size; },
@@ -107,10 +113,26 @@ export function routeQuoteBatch<Q extends { code: string; timestamp?: number | n
     collect: (rows, provider) => {
       for (const row of rows) {
         const key = keyFor(row);
-        if (key === undefined || !pending.delete(key)) continue;
+        if (key === undefined || !pending.has(key)) continue;
+        const status = policy?.assess(row) ?? 'accept';
+        if (status !== 'accept') {
+          const prev = provisional.get(key);
+          if (!prev || (row.timestamp ?? 0) > (prev.row.timestamp ?? 0)) rejected.set(key,status);
+          if (policy?.allowStale && (!prev || (row.timestamp ?? 0) > (prev.row.timestamp ?? 0))) {
+            provisional.set(key,{row,provider});
+          }
+          continue;
+        }
+        pending.delete(key);
+        rejected.delete(key);
         answered.set(key, { row, provider });
       }
       return pending.size === 0;
+    },
+    finalize: !policy?.allowStale ? undefined : () => {
+      for (const [key, fallback] of provisional) {
+        if (pending.delete(key)) answered.set(key, fallback);
+      }
     },
     result: () => [...requested.keys()].flatMap((key) => {
       const hit = answered.get(key);
@@ -124,6 +146,9 @@ export function routeQuoteBatch<Q extends { code: string; timestamp?: number | n
         return [{ symbol, provider: hit.provider, timestamp }];
       }),
       missingSymbols: [...pending.values()],
+      ...(rejected.size ? { freshnessIssues: [...rejected].map(([key, reason]) => ({
+        symbol: requested.get(key)!, reason, returned: answered.has(key),
+      })) } : {}),
     }),
   });
 }

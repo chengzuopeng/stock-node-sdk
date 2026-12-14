@@ -5,6 +5,7 @@ import {
   getSdkErrorCode,
   type SdkErrorCode,
 } from '../core/errors';
+import { missingCredentials } from '../capabilities';
 import { raceWithAbort, throwIfAborted } from '../core/abort';
 import { SourceHealthTracker } from './healthTracker';
 import type {
@@ -84,6 +85,7 @@ interface BatchCollector<TInput, TOutput> {
   readonly size: number;
   pendingInput(): TInput;
   collect(output: TOutput, provider: ProviderId): boolean;
+  finalize?(): void;
   result(): TOutput;
   coverage(): QuoteCoverage;
 }
@@ -164,6 +166,22 @@ export class SourceRouter {
     );
   }
 
+  getCapabilityIds(): CapabilityId[] {
+    return [...this.adaptersByCapability.keys()];
+  }
+
+  /** Shared by routing and offline capability discovery. */
+  skipReason(adapter: SourceAdapter, options: RouteOptions, probe?: {input: unknown}): RouteAttempt['skipReason'] {
+    const source = options.source ?? this.forcedSource;
+    if (source !== undefined && !(typeof source === 'string' ? source === adapter.provider : source.includes(adapter.provider))) {
+      return 'not_in_allowlist';
+    }
+    if (source === undefined && this.disabledProviders.has(adapter.provider)) return 'disabled';
+    if (options.requiredFields?.some(field => !adapter.providedFields.has(field))) return 'missing_fields';
+    if (probe && options.strictCapabilities !== false && !adapter.supports(probe.input)) return 'unsupported_input';
+    return undefined;
+  }
+
   /**
    * 读取健康度统计快照。
    */
@@ -222,7 +240,22 @@ export class SourceRouter {
     const attempts: RouteAttempt[] = [];
     const strict = options.strictCapabilities !== false;
     const { signal } = options;
-    const notify = (trace: RouteTrace) => this.emitTrace(batch ? { ...trace, coverage: batch.coverage() } : trace, onTrace);
+    const notify = (trace: RouteTrace) => {
+      if (batch) trace.coverage = batch.coverage();
+      if (/^(kline[.].+[.](history|minute)|financial[.])/.test(capability)) {
+        const query = (input as {options?: RouteTrace['query']} | null)?.options;
+        if (query) {
+          trace.query = {};
+          for (const key of ['period','startDate','endDate'] as const) {
+            const value = query[key];
+            if (typeof value === 'string' && /^(?:daily|weekly|monthly|annual|quarterly|ytd|[0-9-]{1,10})$/.test(value)) {
+              trace.query[key] = value;
+            }
+          }
+        }
+      }
+      this.emitTrace(trace, onTrace);
+    };
     if (signal?.aborted) {
       notify({ capability, degraded: false, attempts, totalDurationMs: 0 });
       throw new AbortedError();
@@ -235,53 +268,15 @@ export class SourceRouter {
         : Array.isArray(effectiveSource)
           ? effectiveSource
           : [effectiveSource];
-    const explicitSet = explicitList ? new Set(explicitList) : undefined;
+
 
     // 1. 能力与约束过滤
     const qualified: SourceAdapter<TInput, TOutput>[] = [];
     for (const raw of registered) {
       const adapter = raw as SourceAdapter<TInput, TOutput>;
-      if (explicitSet && !explicitSet.has(adapter.provider)) {
-        attempts.push({
-          provider: adapter.provider,
-          adapterId: adapter.id,
-          durationMs: 0,
-          status: 'skipped',
-          skipReason: 'not_in_allowlist',
-        });
-        continue;
-      }
-      if (!explicitSet && this.disabledProviders.has(adapter.provider)) {
-        attempts.push({
-          provider: adapter.provider,
-          adapterId: adapter.id,
-          durationMs: 0,
-          status: 'skipped',
-          skipReason: 'disabled',
-        });
-        continue;
-      }
-      if (options.requiredFields && options.requiredFields.length > 0) {
-        const missing = options.requiredFields.some((f) => !adapter.providedFields.has(f));
-        if (missing) {
-          attempts.push({
-            provider: adapter.provider,
-            adapterId: adapter.id,
-            durationMs: 0,
-            status: 'skipped',
-            skipReason: 'missing_fields',
-          });
-          continue;
-        }
-      }
-      if (strict && !adapter.supports(input)) {
-        attempts.push({
-          provider: adapter.provider,
-          adapterId: adapter.id,
-          durationMs: 0,
-          status: 'skipped',
-          skipReason: 'unsupported_input',
-        });
+      const skipReason = this.skipReason(raw, options, {input});
+      if (skipReason) {
+        attempts.push({provider: adapter.provider, adapterId: adapter.id, durationMs: 0, status: 'skipped', skipReason});
         continue;
       }
       qualified.push(adapter);
@@ -300,6 +295,8 @@ export class SourceRouter {
         message: `No qualified data source available for capability "${capability}"`,
         details: {
           capability,
+          ...(!registered.length && missingCredentials(capability,registered).length
+            ? {reason:'missing_credentials', providers:missingCredentials(capability,registered).map(o=>o.provider)} : {}),
           source: options.source,
           requiredFields: options.requiredFields,
           attempts,
@@ -467,6 +464,14 @@ export class SourceRouter {
       }
     }
 
+    if (batch?.finalize) {
+      batch.finalize();
+      if (batch.size) {
+        const providers = new Set(batch.coverage().quotes.map(q=>q.provider));
+        firstContributor ??= ordered.find(a=>providers.has(a.provider));
+        supplemented ||= providers.size>1;
+      }
+    }
     if (batch && (firstContributor || (primaryError === undefined && attempts.some((a) => a.status === 'success')))) {
       notify({
         capability,

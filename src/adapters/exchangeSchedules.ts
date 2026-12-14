@@ -1,3 +1,4 @@
+import { SSE } from './sseCalendar';
 import { MARKET_TZ, parseMarketTime } from '../core';
 import type { SupportedMarket } from '../sdk/index';
 import type { TradingSession, TradingSessionKind } from '../dataTypes';
@@ -6,15 +7,6 @@ interface YearSchedule {
   closed: readonly string[];
   halfDays?: readonly string[];
 }
-
-const SSE: Readonly<Record<string, YearSchedule>> = {
-  // https://www.sse.com.cn/disclosure/announcement/general/c/c_20231226_5733939.shtml
-  '2024': { closed: ['01-01', '02-09/02-17', '04-04/04-06', '05-01/05-05', '06-10', '09-15/09-17', '10-01/10-07'] },
-  // https://www.sse.com.cn/disclosure/announcement/general/c/c_20241223_10767108.shtml
-  '2025': { closed: ['01-01', '01-28/02-04', '04-04/04-06', '05-01/05-05', '05-31/06-02', '10-01/10-08'] },
-  // https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml
-  '2026': { closed: ['01-01/01-03', '02-15/02-23', '04-04/04-06', '05-01/05-05', '06-19', '09-25', '10-01/10-07'] },
-};
 
 const HKEX: Readonly<Record<string, YearSchedule>> = {
   // HKEX CT/079/23
@@ -65,7 +57,7 @@ const NYSE: Readonly<Record<string, YearSchedule>> = {
 };
 
 const MARKET_INFO = {
-  A: { tz: MARKET_TZ.CN, schedule: SSE, source: 'sse', hours: [['09:30', '11:30'], ['13:00', '15:00']] },
+  A: { tz: MARKET_TZ.CN, schedule: SSE as Readonly<Record<string, YearSchedule>>, source: 'sse', hours: [['09:30', '11:30'], ['13:00', '15:00']] },
   HK: { tz: MARKET_TZ.HK, schedule: HKEX, source: 'hkex', hours: [['09:30', '12:00'], ['13:00', '16:00']] },
   US: { tz: MARKET_TZ.US, schedule: NYSE, source: 'nyse', hours: [['09:30', '16:00']] },
 } as const;

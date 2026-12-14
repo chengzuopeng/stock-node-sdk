@@ -1,7 +1,16 @@
 import type { RouteTrace } from './router';
-import type { MarketQuotes } from './markets';
+import {
+  inspectHistory,
+  inspectStatements,
+  issue,
+  type IntegrityIssue,
+  type QualityOptions,
+} from './integrity';
+import type { MarketRegistry, MarketQuotes } from './markets';
 
 export interface QualityMeta {
+  status: 'ok' | 'partial' | 'empty';
+  issues: IntegrityIssue[];
   /** Counts refer to input instruments when known. Array lengths otherwise count rows. */
   requested: number | null;
   returned: number | null;
@@ -40,7 +49,13 @@ function isMarketQuotes(data: unknown): data is MarketQuotes {
   );
 }
 
-export function describeQuality(data: unknown, traces: RouteTrace[]): QualityMeta {
+export function describeQuality(
+  data: unknown,
+  traces: RouteTrace[],
+  markets?: MarketRegistry,
+  options: QualityOptions = {}
+): QualityMeta {
+  const issues: IntegrityIssue[] = [];
   const sources = new Set<string>();
   let missingSymbols: string[] = [];
   let requested: number | null = null;
@@ -50,6 +65,20 @@ export function describeQuality(data: unknown, traces: RouteTrace[]): QualityMet
   for (const trace of traces) {
     if (trace.selectedProvider) sources.add(trace.selectedProvider);
     if (!trace.coverage) continue;
+    for (const detail of trace.coverage.freshnessIssues ?? []) {
+      const code =
+        detail.reason === 'unknown'
+          ? 'unknown_time'
+          : detail.reason === 'suspended'
+            ? 'suspended'
+            : 'stale';
+      const previous = issues.find((i) => i.code === code);
+      if (!previous) issues.push(issue(code, 1, [detail.symbol]));
+      else {
+        previous.count++;
+        if (previous.examples.length < 5) previous.examples.push(detail.symbol);
+      }
+    }
     const { quotes, missingSymbols: missing } = trace.coverage;
     requested = (requested ?? 0) + quotes.length + missing.length;
     missingSymbols.push(...missing);
@@ -67,6 +96,18 @@ export function describeQuality(data: unknown, traces: RouteTrace[]): QualityMet
     returned = data.quotes.length;
     missingSymbols = data.missing.map((s) => s.market + ':' + s.code);
     requested = returned + missingSymbols.length;
+    if (!traces.some((t) => t.coverage?.freshnessIssues)) {
+      const stale = data.quotes.filter((q) => q.stale);
+      if (stale.length)
+        issues.push(
+          issue(
+            'stale',
+            stale.length,
+            stale.map((q) => q.market + ':' + q.code),
+            'warning'
+          )
+        );
+    }
   }
   const coverage =
     data &&
@@ -84,11 +125,29 @@ export function describeQuality(data: unknown, traces: RouteTrace[]): QualityMet
   if (data && typeof data === 'object' && 'missing' in data && Array.isArray(data.missing)) {
     missingSymbols = data.missing.map((s) => (typeof s === 'string' ? s : s.market + ':' + s.code));
   }
+  if ('issues' in coverage && Array.isArray(coverage.issues)) issues.push(...coverage.issues);
+  const trace = traces.at(-1);
+  if (Array.isArray(data) && trace) {
+    const id = /^kline\.([a-z0-9_]+)\.history$/.exec(trace.capability)?.[1].toUpperCase();
+    const market = id && markets?.list().find((m) => m.id === id);
+    if (market) issues.push(...inspectHistory(data, market, trace.query, options));
+    if (trace.capability.startsWith('financial.')) issues.push(...inspectStatements(data, trace));
+  }
+  if (returned != null && options.expectedRows != null && returned < options.expectedRows) {
+    issues.push(issue('page_gap', options.expectedRows - returned));
+  }
+  if (returned === 0 && !missingSymbols.length) issues.push(issue('empty', 1, [], 'warning'));
+  const partial =
+    missingSymbols.length > 0 ||
+    ('partial' in coverage && coverage.partial === true) ||
+    issues.some((i) => i.severity === 'partial');
   return {
+    status: partial ? 'partial' : returned === 0 ? 'empty' : 'ok',
+    issues,
     requested,
     returned,
     missingSymbols,
-    partial: missingSymbols.length > 0 || ('partial' in coverage && coverage.partial === true),
+    partial,
     degraded: traces.some((t) => t.degraded),
     truncated: 'truncated' in coverage && coverage.truncated === true,
     cacheHit: traces.length ? traces.some((t) => t.selectedAdapterId?.endsWith('#cache')) : null,

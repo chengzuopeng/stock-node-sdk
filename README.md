@@ -69,6 +69,22 @@ try {
 
 新 MCP 统一查询工具默认输出上述结构。已有工具保持首段数据格式，缺失时追加可读提示，路由摘要放在 `_meta`。设置 `STOCK_SDK_MCP_QUALITY=1` 可让已有工具也使用结构化输出。
 
+### 时效与能力发现
+
+```ts
+const result = await sdk.withQuality(() => sdk.quotes.get(['CN:600519', 'US:AAPL'], {
+  freshness: 'latest', maxAge: 60_000, allowStale: false,
+}))
+const routes = sdk.capabilities.describe('kline.history', { market: 'US', adjust: 'qfq' })
+const access = sdk.capabilities.check('reference.indexWeights')
+```
+
+默认保留各标的第一条有效报价。`latest` 逐个补查过期和时间未知的报价。全部来源耗尽后，默认将它们列入 `missing`，设置 `allowStale: true` 可保留可取得的最近报价。交易期间从当前时刻计算延迟，午休及休市期间以最近收盘为准。盘前盘后行情依赖来源明示。`delaySeconds` 以秒计，`maxAge` 以毫秒计。缺时间或交易日历时，`stale` 为 `null`。报价新鲜不代表已获得实时行情授权。
+
+`withQuality(fn, { minBars, listedOn, suspendedDates, expectedRows })` 的可选参数用于说明所需样本数、已知上市日期、停牌日、当前页应有条数。`meta.issues` 区分日线缺口、异常 OHLC、重复、报表缺项和样本不足，不会自动填数。无数据时查看 `status`，调用失败仍保留原有异常。`capabilities.list()`、`describe()` 和 `check()` 只读本地配置与运行统计，具体日期是否有记录和账户是否获得权限仍需查询上游。
+
+`pnpm health:check` 独立检查三地各报价源，在 `.health/` 保存最近 30 次脱敏统计。工作日定时任务缺少下一年度日历时会提示续期。A 股日历更新时，按交易所公告在 `src/adapters/sseCalendar.ts` 添加全年休市区间和原文链接，运行单测校验日期、顺序与重叠。超出已公布范围时保持未知。
+
 ## 按任务选择工具
 
 MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。默认 `core` 保留 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。

@@ -49,7 +49,7 @@ export function profileTools(
   profile: ToolProfile,
   specs: MethodSpec[] = ALL_NODE_METHOD_SPECS
 ): string[] {
-  const paths = new Set<string>(groups[profile]);
+  const paths = new Set<string>([...groups[profile], 'capabilities']);
   return specs.flatMap((s) =>
     s.toolName && s.mcp !== false && (paths.has(s.path[0]) || paths.has(s.path.join('.')))
       ? [s.toolName]

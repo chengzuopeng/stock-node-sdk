@@ -169,3 +169,6 @@ export {
 } from './markets';
 export type { QualityResult, QualityMeta } from './quality';
 export type { CompareOptions, ScreenOptions, PageOptions } from './services/agentService';
+export { CapabilityService, type CapabilityOptions } from './capabilities';
+export type { IntegrityIssue, QualityOptions } from './integrity';
+export { quoteClock, type QuoteTiming, type FreshnessOptions, type TradingPhase } from './markets';

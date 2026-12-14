@@ -109,6 +109,8 @@ export interface RouteAttempt {
  * 完整路由追踪元数据（供 hooks / withMeta 溯源使用，不污染业务返回类型）。
  */
 export interface RouteTrace {
+  /** Sanitized time window for interpreting series, never the raw input. */
+  query?: { period?: string; startDate?: string; endDate?: string };
   capability: CapabilityId;
   selectedProvider?: ProviderId;
   selectedAdapterId?: string;
@@ -122,6 +124,7 @@ export interface RouteTrace {
 
 /** 批量报价的逐标的来源和数据时刻，按请求顺序排列。 */
 export interface QuoteCoverage {
+  freshnessIssues?: { symbol:string; reason:string; returned:boolean }[];
   quotes: { symbol: string; provider: ProviderId; timestamp: number | null }[];
   missingSymbols: string[];
 }

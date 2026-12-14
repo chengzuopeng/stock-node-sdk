@@ -1,4 +1,6 @@
+import { CapabilityService } from './capabilities';
 import { AgentService } from './services/agentService';
+import type { QualityOptions } from './integrity';
 import { describeQuality, type QualityResult } from './quality';
 import { MarketRegistry, MarketService } from './markets';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -114,6 +116,7 @@ export interface ResultWithMeta<T> {
  */
 export class StockNodeSDK {
   readonly agent = new AgentService(this);
+  readonly capabilities: CapabilityService;
   readonly markets = new MarketRegistry();
   private readonly marketService: MarketService;
   readonly client: NodeHttpClient;
@@ -189,6 +192,7 @@ export class StockNodeSDK {
       },
       this.router
     );
+    this.capabilities = new CapabilityService(this.router, this.markets);
     this.marketService = new MarketService(this.markets, this.router, this.klineService);
     this.futuresService = new FuturesService(this.client);
     this.optionsService = new OptionsService(this.client);
@@ -233,9 +237,9 @@ export class StockNodeSDK {
   }
 
   /** Opt in to coverage, timing and provenance without changing legacy responses. */
-  async withQuality<T>(fn: () => Promise<T>): Promise<QualityResult<T>> {
+  async withQuality<T>(fn: () => Promise<T>, options: QualityOptions = {}): Promise<QualityResult<T>> {
     const { data, traces } = await this.withMeta(fn);
-    return { data, meta: describeQuality(data, traces) };
+    return { data, meta: describeQuality(data, traces, this.markets, options) };
   }
 
   /**
