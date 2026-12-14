@@ -166,6 +166,16 @@ export function toolErrorResult(e: unknown): ToolResult {
   const meta: Record<string, unknown> = isSdkError(e)
     ? { code: e.code, provider: e.provider, status: e.status }
     : { code };
+  // Keep machine-readable fallback diagnostics, never raw upstream messages or request options.
+  const attempts = isSdkError(e) ? e.details?.routeAttempts : undefined;
+  if (Array.isArray(attempts)) {
+    meta.details = {
+      routeAttempts: attempts.filter(row => row && typeof row === 'object').map(
+        ({ provider, adapterId, durationMs, status, errorCode, skipReason, networkCode, httpStatus }) =>
+          ({ provider, adapterId, durationMs, status, errorCode, skipReason, networkCode, httpStatus })
+      ),
+    };
+  }
   return {
     content: [{ type: 'text', text: `Error[${code}]: ${message}` }],
     isError: true,
