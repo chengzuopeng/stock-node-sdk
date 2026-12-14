@@ -5,7 +5,8 @@
  * 覆盖场景：北向资金、龙虎榜、融资融券、大宗交易、股东分析等所有
  * 走 `https://datacenter-web.eastmoney.com/api/data/v1/get` 的接口。
  */
-import { type RequestClient, EM_DATACENTER_URL } from '../../core';
+import { createHash } from 'node:crypto';
+import { UpstreamError, type RequestClient, EM_DATACENTER_URL } from '../../core';
 import { fetchPagesInWaves } from './utils';
 
 /**
@@ -23,6 +24,8 @@ interface DatacenterApiResponse {
  * datacenter 查询参数
  */
 export interface DatacenterQuery {
+  /** Reject malformed and incomplete responses for complete-series consumers. */
+  strictPages?: boolean;
   /** 报表名称（如 RPT_MUTUAL_STOCK_NORTHSTA） */
   reportName: string;
   /** 返回字段，默认 'ALL' */
@@ -141,6 +144,11 @@ export async function fetchDatacenter<T>(
       responseType: 'json',
     });
     const result = json?.result;
+    if (query.strictPages && !Array.isArray(result?.data)) {
+      if (result === null && (json as { code?: number })?.code === 0 && page === 1)
+        return { data: [], pages: 1, count: 0 };
+      throw new UpstreamError('Invalid Eastmoney research response', 'eastmoney');
+    }
     if (!result || !Array.isArray(result.data)) {
       return null; // 坏页：与串行版 break 同语义（前缀截断）
     }
@@ -157,12 +165,25 @@ export async function fetchDatacenter<T>(
   }
   const totalPages = first.pages ?? 1;
   const totalCount = first.count ?? first.data.length;
+  const fingerprints = query.strictPages ? new Set<string>() : undefined;
   const appendPage = (rows: Record<string, unknown>[]) => {
+    if (fingerprints && totalPages > 1) {
+      const digest = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+      if (!rows.length || fingerprints.has(digest)) {
+        throw new UpstreamError('Empty or repeated Eastmoney page', 'eastmoney', undefined, {
+          reason: 'page_gap',
+        });
+      }
+      fingerprints.add(digest);
+    }
     allData.push(...rows.map((item, idx) => mapper(item, allData.length + idx)));
   };
   appendPage(first.data);
 
   if (!fetchAllPages || totalPages <= startPage) {
+    if (query.strictPages && allData.length !== totalCount) {
+      throw new UpstreamError('Incomplete Eastmoney research response', 'eastmoney');
+    }
     return { data: allData, total: totalCount, pages: totalPages };
   }
 
@@ -173,6 +194,13 @@ export async function fetchDatacenter<T>(
     concurrency,
     async (page) => {
       const result = await fetchPage(page);
+      if (query.strictPages && result &&
+          ((result.count != null && result.count !== totalCount) ||
+           (result.pages != null && result.pages !== totalPages))) {
+        throw new UpstreamError('Eastmoney pagination changed during query', 'eastmoney', undefined, {
+          reason: 'page_gap',
+        });
+      }
       return result === null ? null : { value: result.data };
     }
   );
@@ -191,6 +219,12 @@ export async function fetchDatacenter<T>(
     );
   }
 
+  if (
+    query.strictPages &&
+    (!fetchedAllRequested || lastPage < totalPages || allData.length !== totalCount)
+  ) {
+    throw new UpstreamError('Incomplete Eastmoney research response', 'eastmoney');
+  }
   return { data: allData, total: totalCount, pages: totalPages };
 }
 

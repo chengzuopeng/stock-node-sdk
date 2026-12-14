@@ -1,3 +1,4 @@
+import type { ResearchInput } from './research/types';
 import { resolveDateRange } from './dateRange';
 import type { MarketRegistry } from './markets';
 import type { RouteOptions, SourceAdapter, SourceRouter } from './router';
@@ -10,9 +11,64 @@ export interface CapabilityOptions extends RouteOptions {
   startDate?: string;
   endDate?: string;
   extended?: boolean;
+  indexId?: string;
+  on?: string;
+  weights?: ResearchInput['weights'];
+  match?: ResearchInput['match'];
+  mode?: string;
+  section?: ResearchInput['section'];
+  kind?: ResearchInput['kind'];
+  fields?: string[];
+  holderId?: string;
+  filingId?: string;
+  asOf?: string;
 }
 
+const researchAliases: Record<string, string> = {
+  'financial.metrics': 'financial.facts',
+  'valuation.percentiles': 'valuation.history',
+  'holdings.bySecurity': 'holdings.filings',
+};
+export const researchNames = new Set([
+  'company.profile',
+  'financial.facts',
+  'valuation.history',
+  'valuation.shares',
+  'calendar.events',
+  'indices.list',
+  'indices.constituents',
+  'indices.changes',
+  'holdings.filings',
+  'holdings.positions',
+  'news.stock',
+]);
 const optional = [
+  {
+    provider: 'fmp',
+    env: ['FMP_API_KEY'],
+    market: undefined,
+    ids: [
+      'company.profile',
+      'indices.constituents',
+      'indices.changes',
+      'news.stock',
+      'valuation.history',
+    ],
+  },
+  {
+    provider: 'tushare',
+    env: ['TUSHARE_TOKEN'],
+    market: 'CN',
+    ids: [
+      'company.profile',
+      'calendar.events',
+      'indices.list',
+      'indices.constituents',
+      'valuation.history',
+      'holdings.filings',
+      'holdings.positions',
+    ],
+  },
   {
     provider: 'tushare',
     env: ['TUSHARE_TOKEN'],
@@ -35,8 +91,17 @@ const optional = [
 ];
 const samples: Record<string, string> = { CN: '600519', HK: '00700', US: 'AAPL' };
 
-export function missingCredentials(id: string, providers: readonly SourceAdapter[]) {
-  return optional.filter((o) => o.ids.includes(id) && !providers.some((a) => a.provider === o.provider));
+export function missingCredentials(id: string, providers: readonly SourceAdapter[], market?: string) {
+  return optional.filter(
+    (o) =>
+      o.ids.includes(id) &&
+      !providers.some((a) => a.provider === o.provider) &&
+      (!market ||
+        ((!o.market || o.market === market) &&
+          (o.provider !== 'fmp' ||
+            market === 'US' ||
+            (market === 'HK' && ['news.stock', 'company.profile'].includes(id)))))
+  );
 }
 
 /** Offline introspection. Availability means eligible locally, not a guarantee of upstream access. */
@@ -52,15 +117,20 @@ export class CapabilityService {
     return opts;
   }
   list() {
-    const ids = new Set([...this.router.getCapabilityIds(), ...optional.flatMap((o) => o.ids)]);
+    const ids = new Set([
+      ...this.router.getCapabilityIds(),
+      ...Object.keys(researchAliases),
+      ...optional.flatMap((o) => o.ids),
+    ]);
     return [...ids].sort().map((id) => {
-      const adapters = this.router.getAdapters(id);
+      const target = Object.hasOwn(researchAliases, id) ? researchAliases[id] : id;
+      const adapters = this.router.getAdapters(target);
       const enabled = adapters.filter((a) => !this.router.skipReason(a, this.scope(id)));
       return {
         id,
         providers: enabled.map((a) => a.provider),
         available: enabled.length > 0,
-        missingCredentials: missingCredentials(id, adapters).map((o) => o.provider),
+        missingCredentials: missingCredentials(target, adapters).map((o) => o.provider),
       };
     });
   }
@@ -77,8 +147,17 @@ export class CapabilityService {
     ].includes(name);
     const implicit =
       !alias && inferred && this.markets.list().find((m) => m.id.toLowerCase() === inferred);
+    const researchId =
+      name === 'indices.changes' && options.mode === 'observed'
+        ? 'indices.constituents'
+        : Object.hasOwn(researchAliases, name)
+          ? researchAliases[name]
+          : name;
+    const research = researchNames.has(researchId);
+    const hint = options.indexId ?? options.holderId ?? options.filingId ?? options.symbol;
     const market = this.markets.get(
       options.market ??
+        (research && hint?.includes(':') ? hint.split(':')[0] : undefined) ??
         (implicit ? implicit.id : optional.find((o) => o.ids.includes(name))?.market) ??
         'CN'
     );
@@ -92,8 +171,8 @@ export class CapabilityService {
             ? 'kline.' + tag + '.history'
             : name === 'kline.minute' || name === 'kline.intraday'
               ? 'kline.' + tag + '.minute'
-              : name;
-    const isHistory = id.endsWith('.history'),
+              : researchId;
+    const isHistory = !research && id.endsWith('.history'),
       minute = id.endsWith('.minute');
     const period =
       name === 'kline.intraday'
@@ -135,6 +214,42 @@ export class CapabilityService {
               (minute && p === '1' && a !== '')))
         )
           return false;
+        if (research) {
+          const indexId =
+            options.indexId ??
+            ({ CN: 'CN:CSI:000300', HK: 'HK:HSI:HSI', US: 'US:SPDJI:SPX' } as Record<string, string>)[
+              market.id
+            ];
+          const holderId =
+            options.holderId ?? (market.id === 'US' ? 'US:CIK:0001067983' : 'CN:FUND:000001');
+          const filingId =
+            options.filingId ??
+            (market.id === 'US'
+              ? 'US:SEC:0001067983:0000000000-24-000001:primary_doc.xml'
+              : 'CN:TS:000001:20240331:20240430');
+          try {
+            const security =
+              options.symbol || samples[market.id]
+                ? this.markets.resolve({ market: market.id, code: options.symbol ?? samples[market.id] })
+                : undefined;
+            const q = {
+              ...options,
+              indexId,
+              holderId,
+              filingId,
+              market: market.id,
+              security,
+              fields: options.fields ?? ['peTTM', 'pb'],
+            };
+            if (id === 'calendar.events' && !q.kind)
+              return ['earnings', 'dividend', 'unlock', 'suspension', 'resumption'].some((kind) =>
+                adapter.supports({ ...q, kind })
+              );
+            return adapter.supports(q);
+          } catch {
+            return false;
+          }
+        }
         if (
           !symbol ||
           (!periods.length && !id.startsWith('quotes.') && !options.market && !options.symbol)
@@ -196,7 +311,7 @@ export class CapabilityService {
         health: health ? { ...health, successRate: count ? health.successCount / count : null } : null,
       };
     });
-    const missing = missingCredentials(id, adapters).map((o) => ({
+    const missing = missingCredentials(id, adapters, research ? market.id : undefined).map((o) => ({
       provider: o.provider,
       configured: false,
       env: [...o.env],
@@ -204,7 +319,7 @@ export class CapabilityService {
     return {
       id,
       name,
-      market: alias || implicit || options.market ? market.id : undefined,
+      market: research || alias || implicit || options.market ? market.id : undefined,
       available: providers.some((p) => p.available),
       providers,
       missingCredentials: missing,

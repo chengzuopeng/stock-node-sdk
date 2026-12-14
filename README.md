@@ -94,6 +94,21 @@ const breadth = await sdk.agent.marketOverview({ snapshotId: snapshot.id })
 
 首次 `screenStocks` 或 `screener.query` 也会返回 `snapshotId`。同一个 SDK 实例或常驻 MCP 会话内，分页可复用该 ID，跨 CLI 进程不可复用。每个实例最多保存 8 份快照，默认保留 60 秒，最长 5 分钟。到期、被淘汰或清理后查询会报错，需要从第一页重新开始。覆盖范围只包含实际取得、去重后的有效报价，`asOf` 给出观测时间范围。
 
+## 公司研究、指数和持仓
+
+[研究接口指南](docs/research.md) 包含公司资料、财务指标、历史估值与分位、事件日历、指数成分及变更、披露持仓和个股新闻的调用示例与覆盖限制。
+
+```ts
+const result = await sdk.withQuality(() =>
+  sdk.valuation.percentiles('CN:600519', {
+    years: 5, fields: ['peTTM', 'pb'], endDate: '2026-11-30'
+  })
+)
+console.log(result.data.items, result.meta.status)
+```
+
+查看 `validCount`、`coverageRatio` 和 `reason` 后再引用分位。未知的最新值、缺少的历史和无法确定的换算率都可能导致结果为空。
+
 ## 识别部分结果
 
 `await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。

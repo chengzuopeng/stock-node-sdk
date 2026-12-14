@@ -621,7 +621,7 @@ describe('阶段 B：海外源默认开启（CNBC / Nasdaq / SEC EDGAR）与 ove
       })
     );
 
-    expect(OVERSEAS_PROVIDERS).toEqual(['cnbc', 'nasdaq', 'sec', 'alpaca', 'ecb', 'fred','yahoo']);
+    expect(OVERSEAS_PROVIDERS).toEqual(['cnbc', 'nasdaq', 'sec', 'alpaca', 'ecb', 'fred','yahoo','fmp']);
 
     const traces: Array<{ attempts: Array<{ provider: string; status: string; skipReason?: string }> }> = [];
     const sdk = new StockNodeSDK({

@@ -209,7 +209,18 @@ export function toolErrorResult(e: unknown): ToolResult {
     ? { code: e.code, provider: e.provider, status: e.status }
     : { code };
   // Keep machine-readable fallback diagnostics, never raw upstream messages or request options.
-  if(isSdkError(e)&&e.details?.reason==='missing_credentials') meta.reason='missing_credentials';
+  if (
+    isSdkError(e) &&
+    [
+      'missing_credentials',
+      'unsupported',
+      'cursor_mismatch',
+      'cursor_expired',
+      'budget_exhausted',
+      'page_gap',
+    ].includes(String(e.details?.reason))
+  )
+    meta.reason = e.details?.reason;
   const attempts = isSdkError(e) ? e.details?.routeAttempts : undefined;
   if (Array.isArray(attempts)) {
     meta.details = {

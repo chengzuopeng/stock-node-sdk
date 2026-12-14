@@ -5,7 +5,7 @@ import {
   getSdkErrorCode,
   type SdkErrorCode,
 } from '../core/errors';
-import { missingCredentials } from '../capabilities';
+import { missingCredentials, researchNames } from '../capabilities';
 import { raceWithAbort, throwIfAborted } from '../core/abort';
 import { SourceHealthTracker } from './healthTracker';
 import type {
@@ -176,7 +176,11 @@ export class SourceRouter {
     if (source !== undefined && !(typeof source === 'string' ? source === adapter.provider : source.includes(adapter.provider))) {
       return 'not_in_allowlist';
     }
-    if (source === undefined && this.disabledProviders.has(adapter.provider)) return 'disabled';
+    if (
+      (source === undefined || researchNames.has(adapter.capability)) &&
+      this.disabledProviders.has(adapter.provider)
+    )
+      return 'disabled';
     if (options.requiredFields?.some(field => !adapter.providedFields.has(field))) return 'missing_fields';
     if (probe && options.strictCapabilities !== false && !adapter.supports(probe.input)) return 'unsupported_input';
     return undefined;
@@ -292,13 +296,24 @@ export class SourceRouter {
         totalDurationMs: Date.now() - startedAt,
       };
       notify(trace);
+      const research = researchNames.has(capability);
+      const market = research ? (input as { market?: string })?.market : undefined;
+      const missing = missingCredentials(capability, registered, market).filter(
+        (o) =>
+          !research ||
+          ((!explicitList || explicitList.includes(o.provider)) &&
+            !this.disabledProviders.has(o.provider))
+      );
       throw new SdkError({
         code: 'INVALID_ARGUMENT',
         message: `No qualified data source available for capability "${capability}"`,
         details: {
           capability,
-          ...(!registered.length && missingCredentials(capability,registered).length
-            ? {reason:'missing_credentials', providers:missingCredentials(capability,registered).map(o=>o.provider)} : {}),
+          ...((research || !registered.length) && missing.length
+            ? { reason: 'missing_credentials', providers: missing.map((o) => o.provider) }
+            : research
+              ? { reason: 'unsupported' }
+              : {}),
           source: options.source,
           requiredFields: options.requiredFields,
           attempts,

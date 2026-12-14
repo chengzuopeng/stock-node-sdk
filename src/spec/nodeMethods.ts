@@ -4,6 +4,7 @@
  * 与 `methods.ts` 中的 `METHOD_SPECS`（基础 方法）严格分离：
  * - `stock-node-sdk` CLI / MCP / 文档同时消费 `METHOD_SPECS` + `NODE_METHOD_SPECS`。
  */
+import { RESEARCH_METHODS } from './researchMethods';
 import { AGENT_METHODS } from './agentMethods';
 import { ADJUST, PERIOD_MIN, PERIOD_DWM, METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
 
@@ -32,6 +33,7 @@ const CN_EXCHANGE: ParamSpec = { flag: 'exchange', type: 'enum', enum: ['SSE', '
 
 export const NODE_METHOD_SPECS: MethodSpec[] = [
   ...AGENT_METHODS,
+  ...RESEARCH_METHODS,
   {
     path: ['capabilities', 'list'],
     toolName: 'list_capabilities',
@@ -65,6 +67,16 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
         START_DATE,
         END_DATE,
         { flag: 'extended', type: 'boolean', desc: '需要美股盘前盘后时段' },
+        { flag: 'indexId', type: 'string', desc: '限定指数，如 CN:CSI:000300' },
+        { flag: 'weights', type: 'enum', enum: ['required', 'optional', 'omit'], desc: '指数权重要求' },
+        { flag: 'on', type: 'string', desc: '指数快照日期' },
+        { flag: 'mode', type: 'string', desc: '变更查询方式 announced 或 observed' },
+        { flag: 'kind', type: 'string', desc: '事件类别' },
+        { flag: 'section', type: 'string', desc: '公司资料分组' },
+        { flag: 'holderId', type: 'string', desc: '持有人 ID' },
+        { flag: 'filingId', type: 'string', desc: '文件 ID' },
+        { flag: 'fields', type: 'string[]', desc: '研究查询字段' },
+        AS_OF,
       ],
     })
   ),

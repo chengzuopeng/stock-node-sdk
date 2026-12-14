@@ -175,3 +175,6 @@ export type { IntegrityIssue, QualityOptions } from './integrity';
 export type { MarketMinuteInput,MarketMinuteBar,MarketBatchOptions,MarketBatchItem } from './markets/bars';
 export type { QuoteField, QuoteFieldOptions, QuoteDetails, NumericQuoteField } from './markets';
 export { quoteClock, type QuoteTiming, type FreshnessOptions, type TradingPhase } from './markets';
+
+export * from './research/types';
+export type { HoldingResolver } from './research/holdings';

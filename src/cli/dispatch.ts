@@ -37,7 +37,7 @@ export function buildOptions(
   for (const opt of spec.options ?? []) declared.set(opt.flag, opt);
 
   for (const [key, raw] of Object.entries(rawOptions)) {
-    if (isGlobalFlag(key, extraGlobalFlags)) continue;
+    if (isGlobalFlag(key, extraGlobalFlags) && !declared.has(key)) continue;
     const opt = declared.get(key);
     if (!opt) {
       if (raw === true) continue; // 未声明且无值的 flag：丢弃，避免脏 true 进 options
@@ -60,6 +60,10 @@ function convert(opt: OptionSpec, raw: unknown): unknown {
       return parseBooleanOption(opt.flag, raw);
     case 'number':
       return Number(lastOf(raw));
+    case 'string[]':
+      return String(lastOf(raw))
+        .split(',')
+        .map((value) => value.trim());
     case 'number[]':
       return toNumberArray(raw);
     case 'enum':
@@ -184,7 +188,7 @@ function validateOptions(
     ['options', 'symbol+options', 'codes+options'].includes(spec.argShape);
 
   for (const [key, raw] of Object.entries(rawOptions)) {
-    if (isGlobalFlag(key, extraGlobalFlags)) continue;
+    if (isGlobalFlag(key, extraGlobalFlags) && !declared.has(key)) continue;
     const opt = declared.get(key);
     if (!opt) {
       if (!acceptsUndeclared) {

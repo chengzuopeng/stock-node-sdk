@@ -25,6 +25,7 @@ export type ProviderName =
   | 'tushare'
   | 'ecb'
   | 'fred'
+  | 'fmp'
   | 'alpaca'
   | 'xueqiu'
   | 'linkdiary'
@@ -216,6 +217,7 @@ export function inferProviderFromUrl(
     if (host === 'query1.finance.yahoo.com') return 'yahoo';
     if (host.includes('nasdaq.com')) return 'nasdaq';
     if (host.includes('sec.gov')) return 'sec';
+    if (host === 'financialmodelingprep.com') return 'fmp';
     if (host === 'api.tushare.pro') return 'tushare';
     if (host === 'data-api.ecb.europa.eu') return 'ecb';
     if (host === 'api.stlouisfed.org') return 'fred';

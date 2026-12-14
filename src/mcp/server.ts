@@ -23,6 +23,7 @@ import { listTools } from './tools';
 import { listPrompts } from './prompts';
 import type { PromptDef } from '../spec/derive-prompt';
 import { resolveToolFilter, type ToolProfile } from './profiles';
+import { RESEARCH_METHODS } from '../spec/researchMethods';
 import { AGENT_METHODS } from '../spec/agentMethods';
 import { resolveTierFilter, type JsonSchemaProp, type ToolDef, type ToolTier } from './types';
 import { parseHistoryWindow, toQualityToolResult, toolErrorResult } from './result';
@@ -194,8 +195,14 @@ export async function dispatchMessage(
       try {
         const window = tool.output === 'fundHistory' ? parseHistoryWindow(args) : undefined;
         const response = await ctx.sdk.withQuality(async () => tool.invoke(ctx.sdk, args));
-        const structured = ctx.quality || name === 'get_quotes' || ['get_kline_history','get_kline_minute','get_kline_intraday','get_kline_batch'].includes(name) ||
-          AGENT_METHODS.some(s => s.toolName === name);
+        const structured =
+          ctx.quality ||
+          name === 'get_quotes' ||
+          ['get_kline_history', 'get_kline_minute', 'get_kline_intraday', 'get_kline_batch'].includes(
+            name
+          ) ||
+          RESEARCH_METHODS.some((s) => s.toolName === name) ||
+          AGENT_METHODS.some((s) => s.toolName === name);
         return ok(toQualityToolResult(response, structured, tool.output, window));
       } catch (e) {
         // 工具执行失败 → isError result（非 JSON-RPC error），让 LLM 可见并处理

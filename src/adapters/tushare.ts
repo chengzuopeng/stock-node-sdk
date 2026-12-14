@@ -21,7 +21,7 @@ interface EquityCode {
   exchange: CnEquityExchange;
 }
 
-function parseEquity(raw: unknown): EquityCode | null {
+export function parseEquity(raw: unknown): EquityCode | null {
   if (typeof raw !== 'string') return null;
   const match = /^(\d{6})\.(SH|SZ|BJ)$/.exec(raw);
   if (!match) return null;
@@ -95,7 +95,7 @@ async function fetchSecurities(api: TushareClient, options: SecurityMasterOption
   return [...new Map(batches.flat().map((row) => [row.symbol, row])).values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
-async function fetchIndexWeights(api: TushareClient, index: string, options: IndexWeightsOptions): Promise<IndexWeight[]> {
+export async function fetchIndexWeights(api: TushareClient, index: string, options: IndexWeightsOptions): Promise<IndexWeight[]> {
   const rows = new Map<string, IndexWeight>();
   for (let start = options.startDate; start <= options.endDate;) {
     const monthEnd = addDays(start, 27);

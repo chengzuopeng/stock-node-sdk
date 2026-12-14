@@ -150,6 +150,10 @@ export function describeQuality(
     if (returned === null && 'observed' in snapshot && typeof snapshot.observed === 'number')
       returned = snapshot.observed;
   }
+  if ('scope' in coverage && data && typeof data === 'object' && 'evidence' in data && Array.isArray(data.evidence)) {
+    for (const e of data.evidence) if (typeof e?.provider === 'string') sources.add(e.provider);
+    if ('expected' in coverage && typeof coverage.expected === 'number') requested = coverage.expected;
+  }
   if ('issues' in coverage && Array.isArray(coverage.issues)) issues.push(...coverage.issues);
   const trace = traces.at(-1);
   // Parallel tasks finish in arbitrary order. Use the item's own security, never

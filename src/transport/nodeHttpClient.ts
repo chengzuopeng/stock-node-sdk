@@ -1,3 +1,4 @@
+import { boundedFetch } from '../research/budget';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   DEFAULT_TIMEOUT,
@@ -218,7 +219,7 @@ export class NodeHttpClient extends RequestClient {
       useEnvProxy: options.useEnvProxy,
       cooldownMs: options.proxyCooldownMs,
     });
-    const baseFetch: FetchImpl = options.fetchImpl ?? globalThis.fetch;
+    const baseFetch = boundedFetch(options.fetchImpl ?? globalThis.fetch);
     const queryCredential = new AsyncLocalStorage<QueryCredential>();
 
     for (const session of options.sessions ?? []) {

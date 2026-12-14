@@ -217,7 +217,32 @@ export async function runCli(
       const quality = parsed.options.quality !== undefined &&
         parseBooleanOption('quality', lastOf(parsed.options.quality));
       if (quality && format !== 'json') throw new CliUsageError('--quality 需要 JSON 输出');
-      const call = () => dispatch(sdk, match.spec, ctx, quality ? 0 : limit, extraGlobalFlagSet, binName);
+      const call = async () => {
+        const answer = await dispatch(
+          sdk,
+          match.spec,
+          ctx,
+          quality ? 0 : limit,
+          extraGlobalFlagSet,
+          binName
+        );
+        // A new CLI process cannot resume instance-local mutable snapshots.
+        if (
+          answer &&
+          typeof answer === 'object' &&
+          'nextPageToken' in answer &&
+          typeof answer.nextPageToken === 'string' &&
+          'evidence' in answer &&
+          match.spec.path.join('.') !== 'holdings.positions'
+        ) {
+          return {
+            ...answer,
+            nextPageToken: null,
+            continuation: 'Narrow the query window or use the same SDK/MCP session to paginate.',
+          };
+        }
+        return answer;
+      };
       if (quality) {
         const response = await sdk.withQuality(call);
         if (limit > 0 && Array.isArray(response.data) && response.data.length > limit) {

@@ -202,6 +202,15 @@ export class MarketService {
   }
 
   async history(input: MarketHistoryInput, route?: RouteOptions): Promise<MarketBar[]> {
+    return this.historyWithTrace(input, route);
+  }
+
+  /** Keep the selected price source for composite research queries. */
+  async historyWithTrace(
+    input: MarketHistoryInput,
+    route?: RouteOptions,
+    onTrace?: (trace: import('../router').RouteTrace) => void
+  ): Promise<MarketBar[]> {
     const { market, symbol, exchange, assetType, ...options } = input;
     const s = this.markets.resolve({ market, code: symbol, exchange, assetType });
     this.check(s, 'history');
@@ -219,7 +228,7 @@ export class MarketService {
       'kline.' + s.market.toLowerCase() + '.history',
       request,
       this.barRoute(s, route),
-      undefined,
+      onTrace,
       undefined,
       (fetchPage, provider) => historyPages(request, fetchPage, provider)
     );

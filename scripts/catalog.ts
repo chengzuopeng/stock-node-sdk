@@ -44,6 +44,13 @@ function example(tool: ToolDef) {
             : '600519';
   const values: Record<string, unknown> = {
     capability:'kline.history',
+    symbols:['CN:600519','HK:00700','US:AAPL'],
+    holderId:'US:CIK:0001067983',
+    holderIds:['CN:FUND:000001'],
+    periodEnd:'2025-12-31',
+    filingId:'CN:TS:000001:20250331:20250422',
+    indexId:'CN:CSI:000300',
+    market:'CN',
     code: name.includes('fund') ? '000001' : name.includes('option') ? '10004336' : symbol,
     symbol,
     codes: /compare_stocks|^get_quotes$/.test(name) ? ['CN:600519', 'HK:00700', 'US:AAPL'] : [symbol],

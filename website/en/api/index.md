@@ -1,6 +1,6 @@
 # API reference
 
-131 SDK methods and CLI commands · 130 MCP tools · 32 enabled by default
+143 SDK methods and CLI commands · 142 MCP tools · 32 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -109,9 +109,21 @@ SDK | Purpose | CLI | MCP
 `sdk.agent.sectorPerformance` | sector performance | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
 `sdk.agent.screenStocks` | screen stocks | `agent screenStocks --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
 `sdk.screener.query` | query screener | `screener query --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `query_screener`
+`sdk.company.profile` | company profile | `company profile <symbol> --sections --language --managementLimit` | `get_company_profile`
+`sdk.financial.metrics` | financial metrics | `financial metrics <symbol> --period --fields --limit --asOf` | `get_financial_metrics`
+`sdk.valuation.history` | valuation history | `valuation history <symbol> --startDate* --endDate* --fields --basis --frequency --asOf --pageSize --pageToken` | `get_valuation_history`
+`sdk.valuation.percentiles` | valuation percentiles | `valuation percentiles <symbol> --startDate --endDate --years --minSamples --allowPartialWindow --fields --basis --frequency --asOf` | `get_valuation_percentiles`
+`sdk.calendar.events` | calendar events | `calendar events --symbols* --startDate* --endDate* --asOf --kinds --dateRole --includeEstimated --includeCancelled --pageSize --pageToken` | `get_calendar_events`
+`sdk.indices.list` | list indices | `indices list --market* --family --query --pageSize --pageToken` | `list_indices`
+`sdk.indices.constituents` | index constituents | `indices constituents <indexId> --on --asOf --match --maxLagDays --weights --pageSize --pageToken` | `get_index_constituents`
+`sdk.indices.changes` | index changes | `indices changes <indexId> --startDate* --endDate* --asOf --mode --pageSize --pageToken` | `get_index_changes`
+`sdk.holdings.filings` | list holding filings | `holdings filings <holderId> --startDate* --endDate* --asOf --form --pageSize --pageToken` | `list_holding_filings`
+`sdk.holdings.positions` | holding positions | `holdings positions <filingId> --securityClass --pageSize --pageToken` | `get_holding_positions`
+`sdk.holdings.bySecurity` | holdings by security | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
+`sdk.news.stock` | stock news | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
 `sdk.capabilities.list` | list capabilities | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended` | `describe_capability`
-`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended` | `check_capability`
+`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | quotes | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | kline history | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | kline minute | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`

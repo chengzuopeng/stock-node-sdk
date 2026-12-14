@@ -1,18 +1,18 @@
 # Tool directory
 
-131 SDK methods and CLI commands · 130 MCP tools · 32 enabled by default
+143 SDK methods and CLI commands · 142 MCP tools · 32 enabled by default
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 Profile | Tools
 --- | ---
 `core` | 32
-`market` | 40
-`research` | 25
+`market` | 44
+`research` | 37
 `technical` | 22
 `screening` | 30
 `macro` | 7
-`full` | 130
+`full` | 142
 
 Required inputs are marked with an asterisk. All tools are in full.
 
@@ -120,9 +120,21 @@ Tool | SDK | Profiles | Inputs
 `get_sector_performance` | `agent.sectorPerformance` | screening | `kind, order, page, limit`
 `screen_stocks` | `agent.screenStocks` | screening | `market, snapshotId, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
 `query_screener` | `screener.query` | screening | `market, snapshotId, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
+`get_company_profile` | `company.profile` | research | `symbol*, sections, language, managementLimit`
+`get_financial_metrics` | `financial.metrics` | research | `symbol*, period, fields, limit, asOf`
+`get_valuation_history` | `valuation.history` | research | `symbol*, startDate*, endDate*, fields, basis, frequency, asOf, pageSize, pageToken`
+`get_valuation_percentiles` | `valuation.percentiles` | research | `symbol*, startDate, endDate, years, minSamples, allowPartialWindow, fields, basis, frequency, asOf`
+`get_calendar_events` | `calendar.events` | market, research | `symbols*, startDate*, endDate*, asOf, kinds, dateRole, includeEstimated, includeCancelled, pageSize, pageToken`
+`list_indices` | `indices.list` | market, research | `market*, family, query, pageSize, pageToken`
+`get_index_constituents` | `indices.constituents` | market, research | `indexId*, on, asOf, match, maxLagDays, weights, pageSize, pageToken`
+`get_index_changes` | `indices.changes` | market, research | `indexId*, startDate*, endDate*, asOf, mode, pageSize, pageToken`
+`list_holding_filings` | `holdings.filings` | research | `holderId*, startDate*, endDate*, asOf, form, pageSize, pageToken`
+`get_holding_positions` | `holdings.positions` | research | `filingId*, securityClass, pageSize, pageToken`
+`get_holdings_by_security` | `holdings.bySecurity` | research | `symbol*, holderIds*, periodEnd*, asOf, pageSize, pageToken`
+`get_stock_news` | `news.stock` | research | `symbol*, startDate, endDate, language, kinds, mode, includeAnnouncements, limit, pageToken`
 `list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
-`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended`
-`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended`
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
 `get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, fields, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_kline_minute` | `kline.minute` | market, technical | `symbol*, market, period, adjust, startDate, endDate, ndays, extended`

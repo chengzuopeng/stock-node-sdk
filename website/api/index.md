@@ -1,6 +1,6 @@
 # API 索引
 
-131 个 SDK 方法与 CLI 命令 · 130 个 MCP 工具 · 默认启用 32 个
+143 个 SDK 方法与 CLI 命令 · 142 个 MCP 工具 · 默认启用 32 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -109,9 +109,21 @@ SDK | 功能 | CLI | MCP
 `sdk.agent.sectorPerformance` | A 股行业或概念涨跌幅排名及领涨股 | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
 `sdk.agent.screenStocks` | 在已获取的有效报价中筛选、去重和分页排名，默认按涨跌幅降序 | `agent screenStocks --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
 `sdk.screener.query` | 在同一快照内筛选和分页，使用 snapshotId 可复现排名 | `screener query --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `query_screener`
+`sdk.company.profile` | 中美港股当前发行人资料、上市身份、主营业务、行业及可选管理层。按分组返回来源和缺失原因。 | `company profile <symbol> --sections --language --managementLimit` | `get_company_profile`
+`sdk.financial.metrics` | 财务指标与版本依据，金额为报表原币，Pct 为百分数。缺项返回 null。 | `financial metrics <symbol> --period --fields --limit --asOf` | `get_financial_metrics`
+`sdk.valuation.history` | 历史估值，单一口径，交易币种市值、滚动 PE、滚动 PS 与 PB。 | `valuation history <symbol> --startDate* --endDate* --fields --basis --frequency --asOf --pageSize --pageToken` | `get_valuation_history`
+`sdk.valuation.percentiles` | 估值历史分位，返回可比样本、覆盖率及拒算原因。 | `valuation percentiles <symbol> --startDate --endDate --years --minSamples --allowPartialWindow --fields --basis --frequency --asOf` | `get_valuation_percentiles`
+`sdk.calendar.events` | 多证券业绩、分红、解禁及停复牌日历。日期为当地日期，现金按每股原币。 | `calendar events --symbols* --startDate* --endDate* --asOf --kinds --dateRole --includeEstimated --includeCancelled --pageSize --pageToken` | `get_calendar_events`
+`sdk.indices.list` | 列出市场已登记的指数、编制方和别名。目录不保证权重可用。 | `indices list --market* --family --query --pageSize --pageToken` | `list_indices`
+`sdk.indices.constituents` | 指数成员快照及百分数权重。只向前匹配，返回实际日期。 | `indices constituents <indexId> --on --asOf --match --maxLagDays --weights --pageSize --pageToken` | `get_index_constituents`
+`sdk.indices.changes` | 公告调仓与相邻完整快照间的增删。观察区间不代表确定的生效日。 | `indices changes <indexId> --startDate* --endDate* --asOf --mode --pageSize --pageToken` | `get_index_changes`
+`sdk.holdings.filings` | 按披露日查询基金或 13F 管理人文件。报告期和提交日期独立。 | `holdings filings <holderId> --startDate* --endDate* --asOf --form --pageSize --pageToken` | `list_holding_filings`
+`sdk.holdings.positions` | 单份文件原始持仓、股数或本金、市场价值和币种。未知单位留空。 | `holdings positions <filingId> --securityClass --pageSize --pageToken` | `get_holding_positions`
+`sdk.holdings.bySecurity` | 在指定机构样本内按期末和可见版本查找持仓，无法确认不等于清仓。 | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
+`sdk.news.stock` | 按证券检索去重报道，保留媒体、原文、关联证券和更正。 | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
 `sdk.capabilities.list` | 离线列出已注册能力、启用的来源和缺少凭据的可选来源 | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended` | `describe_capability`
-`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended` | `check_capability`
+`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | 按市场查询历史 K 线，默认严格前复权 | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | 三地 1/5/15/30/60 分钟线，默认不复权，量为股，金额为交易币种 | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`

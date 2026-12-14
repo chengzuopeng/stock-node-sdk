@@ -16,7 +16,7 @@ export type ArgShape =
   | 'none'; // ()
 
 /** option flag 的取值类型。 */
-export type OptionType = 'string' | 'number' | 'boolean' | 'enum' | 'number[]';
+export type OptionType = 'string' | 'number' | 'boolean' | 'enum' | 'number[]' | 'string[]';
 
 /** 一个 `--flag` 的声明。 */
 export interface OptionSpec {

@@ -42,6 +42,14 @@ import {
   NodeHttpClient,
   type NodeHttpClientOptions,
 } from './transport/nodeHttpClient';
+import { ResearchContext } from './research/common';
+import { bounded } from './research/budget';
+import { CompanyService } from './research/company';
+import { FinanceService } from './research/finance';
+import { ValuationService } from './research/valuation';
+import { IndexService } from './research/indices';
+import { HoldingsService, type HoldingResolver } from './research/holdings';
+import { StockNewsService } from './research/news';
 import { OVERSEAS_PROVIDERS, registerDefaultNodeAdapters } from './adapters';
 import { NodeQuoteService } from './services/nodeQuoteService';
 import { NodeCalendarService } from './services/nodeCalendarService';
@@ -84,6 +92,10 @@ export interface StockNodeSDKOptions extends NodeHttpClientOptions {
   tushare?: TushareOptions;
   /** Optional FRED API key for economic observations and vintages. */
   fredApiKey?: string;
+  /** FMP stable API, enabled only with caller-provided credentials. */
+  fmpApiKey?: string;
+  /** Optional point-in-time resolver for licensed 13F security identifiers. */
+  resolveHolding?: HoldingResolver;
   /** Optional Alpaca credentials for US bars and splits. */
   alpaca?: AlpacaOptions;
   /**
@@ -117,9 +129,9 @@ export interface ResultWithMeta<T> {
  */
 export class StockNodeSDK {
   private readonly snapshots = new SnapshotService(this);
-  readonly agent = new AgentService(this,this.snapshots);
-  readonly market = {snapshot:this.snapshots.snapshot.bind(this.snapshots)};
-  readonly screener = {query:this.agent.screenStocks.bind(this.agent)};
+  readonly agent = new AgentService(this, this.snapshots);
+  readonly market = { snapshot: this.snapshots.snapshot.bind(this.snapshots) };
+  readonly screener = { query: this.agent.screenStocks.bind(this.agent) };
   readonly capabilities: CapabilityService;
   readonly markets = new MarketRegistry();
   private readonly marketService: MarketService;
@@ -147,6 +159,8 @@ export class StockNodeSDK {
   private readonly newsService: NewsService;
   private readonly corporateService: CorporateService;
   private readonly bondService: BondService;
+  private readonly research: ResearchContext;
+  private readonly resolveHolding?: HoldingResolver;
   private readonly traceStorage = new AsyncLocalStorage<RouteTrace[]>();
   private readonly _ns: Record<string, unknown> = {};
 
@@ -176,6 +190,7 @@ export class StockNodeSDK {
     const secretKey = (options.alpaca?.secretKey ?? process.env.APCA_API_SECRET_KEY)?.trim();
     registerDefaultNodeAdapters(this.router, this.client, {
       tushareToken: (options.tushare?.token ?? process.env.TUSHARE_TOKEN)?.trim(),
+      fmpApiKey: (options.fmpApiKey ?? process.env.FMP_API_KEY)?.trim(),
       fredApiKey: (options.fredApiKey ?? process.env.FRED_API_KEY)?.trim(),
       alpaca: keyId && secretKey ? { keyId, secretKey } : undefined,
     });
@@ -198,6 +213,8 @@ export class StockNodeSDK {
     );
     this.capabilities = new CapabilityService(this.router, this.markets, options.klineFallback);
     this.marketService = new MarketService(this.markets, this.router, options.klineFallback);
+    this.research = new ResearchContext(this.router, this.markets, this.marketService);
+    this.resolveHolding = options.resolveHolding;
     this.futuresService = new FuturesService(this.client);
     this.optionsService = new OptionsService(this.client);
     this.indicatorService = new IndicatorService(this.klineService, this.quoteService);
@@ -321,20 +338,11 @@ export class StockNodeSDK {
     return this.memoNs('batch', () => {
       const s = this.quoteService;
       return {
-        cn: (
-          options: GetAllAShareQuotesOptions = {},
-          route?: RouteOptions
-        ): Promise<FullQuote[]> =>
+        cn: (options: GetAllAShareQuotesOptions = {}, route?: RouteOptions): Promise<FullQuote[]> =>
           this.router.execute('batch.cn', options, route),
-        hk: (
-          options: GetAllHKQuotesOptions = {},
-          route?: RouteOptions
-        ): Promise<HKQuote[]> =>
+        hk: (options: GetAllHKQuotesOptions = {}, route?: RouteOptions): Promise<HKQuote[]> =>
           this.router.execute('batch.hk', options, route),
-        us: (
-          options: GetAllUSQuotesOptions = {},
-          route?: RouteOptions
-        ): Promise<USQuote[]> =>
+        us: (options: GetAllUSQuotesOptions = {}, route?: RouteOptions): Promise<USQuote[]> =>
           this.router.execute('batch.us', options, route),
         cnDaily: this.nodeDataService.cnDaily.bind(this.nodeDataService),
         byCodes: this.nodeQuoteService.byCodes.bind(this.nodeQuoteService),
@@ -538,11 +546,53 @@ export class StockNodeSDK {
     });
   }
 
-  /** 交易日历 / 市场状态 */
+  /** 上市公司资料 */
+  get company() {
+    return this.memoNs('company', () => {
+      const service = new CompanyService(this.research);
+      return { profile: bounded(service.profile.bind(service)) };
+    });
+  }
+
+  get valuation() {
+    return this.memoNs('valuation', () => {
+      const service = new ValuationService(this.research);
+      return {
+        history: bounded(service.history.bind(service)),
+        percentiles: bounded(service.percentiles.bind(service)),
+      };
+    });
+  }
+
+  get indices() {
+    return this.memoNs('indices', () => {
+      const service = new IndexService(this.research);
+      return {
+        list: bounded(service.list.bind(service)),
+        constituents: bounded(service.constituents.bind(service)),
+        changes: bounded(service.changes.bind(service)),
+      };
+    });
+  }
+
+  get holdings() {
+    return this.memoNs('holdings', () => {
+      const service = new HoldingsService(this.research, this.resolveHolding);
+      return {
+        filings: bounded(service.filings.bind(service)),
+        positions: bounded(service.positions.bind(service)),
+        bySecurity: bounded(service.bySecurity.bind(service)),
+      };
+    });
+  }
+
+  /** 交易日历、公司事件和市场状态 */
   get calendar() {
     return this.memoNs('calendar', () => {
       const c = this.tradingCalendarService;
+      const calendar = new CompanyService(this.research);
       return {
+        events: bounded(calendar.events.bind(calendar)),
         isTradingDay: c.isTradingDay.bind(c),
         nextTradingDay: c.nextTradingDay.bind(c),
         prevTradingDay: c.prevTradingDay.bind(c),
@@ -557,10 +607,7 @@ export class StockNodeSDK {
     return this.memoNs('reference', () => {
       const s = this.quoteService;
       return {
-        dividendDetail: (
-          symbol: string,
-          route?: RouteOptions
-        ): Promise<DividendDetail[]> =>
+        dividendDetail: (symbol: string, route?: RouteOptions): Promise<DividendDetail[]> =>
           this.router.execute('reference.dividendDetail', { symbol }, route),
         tradingCalendar: s.getTradingCalendar.bind(s),
         securities: this.nodeDataService.securities.bind(this.nodeDataService),
@@ -572,8 +619,10 @@ export class StockNodeSDK {
   /** [Node 专属] 财务与基本面（指标 / 三大表 / 业绩预告 / 业绩快报） */
   get financial() {
     return this.memoNs('financial', () => {
+      const finance = new FinanceService(this.research);
       const f = this.financialService;
       return {
+        metrics: bounded(finance.metrics.bind(finance)),
         indicators: f.indicators.bind(f),
         income: f.income.bind(f),
         balance: f.balance.bind(f),
@@ -587,8 +636,10 @@ export class StockNodeSDK {
   /** [Node 专属] 7×24 财经快讯与上市公司公告（多源容错） */
   get news() {
     return this.memoNs('news', () => {
+      const articles = new StockNewsService(this.research);
       const n = this.newsService;
       return {
+        stock: bounded(articles.stock.bind(articles)),
         flash: n.flash.bind(n),
         announcements: n.announcements.bind(n),
       };
