@@ -1,2 +1,13 @@
 # Local-only documents
 /docs/local/
+
+node_modules/
+dist/
+coverage/
+*.tgz
+*.log
+.env
+.env.*
+!.env.example
+.stock-cache/
+*.tsbuildinfo

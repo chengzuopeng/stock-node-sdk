@@ -1,0 +1,833 @@
+{
+  "surface": {
+    "index": [
+      "CookieJar",
+      "FileCacheStore",
+      "HttpError",
+      "INDICATOR_REGISTRY",
+      "MARKET_TZ",
+      "MemoryCache",
+      "MemoryCacheStore",
+      "NodeHttpClient",
+      "OVERSEAS_PROVIDERS",
+      "ProxyPool",
+      "SdkError",
+      "SessionManager",
+      "SourceHealthTracker",
+      "SourceRouter",
+      "StockNodeSDK",
+      "addIndicators",
+      "asyncPool",
+      "backtest",
+      "buildIndicatorContext",
+      "buildTimeMeta",
+      "buildTimeMetaFromDateAndTime",
+      "cacheThrough",
+      "calcATR",
+      "calcBIAS",
+      "calcBOLL",
+      "calcCCI",
+      "calcChipDistribution",
+      "calcDMI",
+      "calcEMA",
+      "calcKC",
+      "calcKDJ",
+      "calcMA",
+      "calcMACD",
+      "calcOBV",
+      "calcROC",
+      "calcRSI",
+      "calcSAR",
+      "calcSMA",
+      "calcSignals",
+      "calcWMA",
+      "calcWR",
+      "chunkArray",
+      "clearClientScopedCaches",
+      "configureSharedCache",
+      "createCacheKey",
+      "createOverseasAdapters",
+      "decodeGBK",
+      "default",
+      "estimateIndicatorLookback",
+      "formatInTz",
+      "generateSearchExternalLinks",
+      "getEnabledIndicatorKeys",
+      "getSdkErrorCode",
+      "getSharedCache",
+      "hasCumulativeIndicator",
+      "isFallbackableError",
+      "normalizeSymbol",
+      "parseMarketTime",
+      "parseResponse",
+      "safeNumber",
+      "safeNumberOrNull",
+      "screen",
+      "toEastmoneySecid",
+      "toTencentSymbol"
+    ],
+    "cache": [
+      "FileCacheStore",
+      "MemoryCache",
+      "MemoryCacheStore",
+      "cacheThrough",
+      "clearClientScopedCaches",
+      "clearSharedCaches",
+      "configureSharedCache",
+      "createCacheKey",
+      "getSharedCache"
+    ],
+    "errors": [
+      "AbortedError",
+      "HttpError",
+      "InvalidArgumentError",
+      "InvalidSymbolError",
+      "NotFoundError",
+      "SdkError",
+      "UpstreamEmptyError",
+      "UpstreamError",
+      "attachErrorMetadata",
+      "getSdkErrorCode",
+      "isSdkError",
+      "normalizeRequestError"
+    ],
+    "router": [
+      "SourceHealthTracker",
+      "SourceRouter",
+      "isFallbackableError"
+    ],
+    "mcp": [
+      "NODE_MCP_TOOLS",
+      "dispatchMessage",
+      "startMcpServer"
+    ],
+    "symbols": [
+      "EXCHANGE_TO_SECID_PREFIX",
+      "FUTURES_EXCHANGES",
+      "extractVariety",
+      "inferAShareExchange",
+      "marketOf",
+      "normalizeSymbol",
+      "toEastmoneySecid",
+      "toPlainCode",
+      "toTencentSymbol",
+      "tryToTencentSymbols"
+    ],
+    "indicators": [
+      "INDICATOR_REGISTRY",
+      "addIndicators",
+      "buildIndicatorContext",
+      "calcATR",
+      "calcBIAS",
+      "calcBOLL",
+      "calcCCI",
+      "calcChipDistribution",
+      "calcDMI",
+      "calcEMA",
+      "calcKC",
+      "calcKDJ",
+      "calcMA",
+      "calcMACD",
+      "calcOBV",
+      "calcROC",
+      "calcRSI",
+      "calcSAR",
+      "calcSMA",
+      "calcWMA",
+      "calcWR",
+      "estimateIndicatorLookback",
+      "getEnabledIndicatorKeys",
+      "hasCumulativeIndicator"
+    ],
+    "signals": [
+      "calcSignals"
+    ],
+    "screener": [
+      "backtest",
+      "screen"
+    ]
+  },
+  "tools": [
+    [
+      "get_a_share_quotes",
+      "core",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_a_share_simple_quotes",
+      "full",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_hk_quotes",
+      "core",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_us_quotes",
+      "core",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_fund_quotes",
+      "core",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_fund_flow",
+      "full",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_panel_large_order",
+      "full",
+      "4977e7e04a4260e965f4d1e7f75cdb85334319293315f080a7fb24c52beedf1d"
+    ],
+    [
+      "get_today_timeline",
+      "core",
+      "486141890a387ae47b90b3d86d214d4bec86be9a9937d83103e90187768d2c4d"
+    ],
+    [
+      "get_a_share_code_list",
+      "full",
+      "1842d7b63e351be63c91aa71abfd6c168f93bc93858806e86d69103b70767f45"
+    ],
+    [
+      "get_us_code_list",
+      "full",
+      "635f245614564ee4b4512e614fb12f45061d773cfdd39e7af5b0cd2c4516c2ef"
+    ],
+    [
+      "get_hk_code_list",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_fund_code_list",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_all_a_share_quotes",
+      "full",
+      "e5e105fdce4a358b94de0e170471a3f10c422f215cc0202b497b827df94acb50"
+    ],
+    [
+      "get_all_hk_quotes",
+      "full",
+      "6142271b482682252325c014ad43b195a31ef4035c01e4350005f565da30dfcd"
+    ],
+    [
+      "get_all_us_quotes",
+      "full",
+      "0e51556ca6ff5163bdce772539bdadffa3495f38f3076a4615a6ec7fb7175898"
+    ],
+    [
+      "get_quotes_by_codes",
+      "full",
+      "3d3a62e59b08131480409ebafdc4c286349ea9c153639cffcdb7c90d13020b1b"
+    ],
+    [
+      "get_history_kline",
+      "core",
+      "a2c34626358f5bc27a8b4430fd2e08391f7702e9fb86de2e43809d08fe5a1985"
+    ],
+    [
+      "get_minute_kline",
+      "core",
+      "347cc0b28fbd608ba217ada30a4879e59073251b80241e63de69d21c8d09a68c"
+    ],
+    [
+      "get_hk_history_kline",
+      "core",
+      "a2c34626358f5bc27a8b4430fd2e08391f7702e9fb86de2e43809d08fe5a1985"
+    ],
+    [
+      "get_hk_minute_kline",
+      "full",
+      "bb0a6598dd2c48370338b40932faccacefdafd5d09e49795f23568554f9ae3d2"
+    ],
+    [
+      "get_us_history_kline",
+      "core",
+      "a2c34626358f5bc27a8b4430fd2e08391f7702e9fb86de2e43809d08fe5a1985"
+    ],
+    [
+      "get_us_minute_kline",
+      "full",
+      "074eb9997825d767841e8521e458997fa7c1b2204d0cae1a7e4bba245566544e"
+    ],
+    [
+      "get_kline_with_indicators",
+      "core",
+      "983c726b57f920e5e61c65f18751384a7d7b6ba4ae0523924f3aa3c671d82d52"
+    ],
+    [
+      "get_kline_signals",
+      "core",
+      "d11b92a3cf4d7e13b9de0675acb465c5674680d5819cd707e66b608974e5aaaa"
+    ],
+    [
+      "get_chip_distribution",
+      "core",
+      "c5d82910c77e8e85ff491f5558d67524f41f960ae35f74ab40cc8d9645c1c649"
+    ],
+    [
+      "get_hk_chip_distribution",
+      "full",
+      "c5d82910c77e8e85ff491f5558d67524f41f960ae35f74ab40cc8d9645c1c649"
+    ],
+    [
+      "get_us_chip_distribution",
+      "full",
+      "c5d82910c77e8e85ff491f5558d67524f41f960ae35f74ab40cc8d9645c1c649"
+    ],
+    [
+      "get_industry_list",
+      "core",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_industry_spot",
+      "full",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_industry_constituents",
+      "core",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_industry_kline",
+      "full",
+      "b283be705ec4630ab8db086ab422a0281a340c069c4da012b9015a16c4fbabf8"
+    ],
+    [
+      "get_industry_minute_kline",
+      "full",
+      "6461f8c1737fb925879e48a8eb3c40cffa633283e90cb5c8b273d7ccba6c7ca6"
+    ],
+    [
+      "get_concept_list",
+      "core",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_concept_spot",
+      "full",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_concept_constituents",
+      "core",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_concept_kline",
+      "full",
+      "b283be705ec4630ab8db086ab422a0281a340c069c4da012b9015a16c4fbabf8"
+    ],
+    [
+      "get_concept_minute_kline",
+      "full",
+      "6461f8c1737fb925879e48a8eb3c40cffa633283e90cb5c8b273d7ccba6c7ca6"
+    ],
+    [
+      "get_index_option_spot",
+      "full",
+      "3106c4059ef5e3b51cad62c476eae205468e3579617464124a6c28edb571470b"
+    ],
+    [
+      "get_index_option_kline",
+      "full",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_etf_option_months",
+      "full",
+      "75c64705988a90c4348e9845e5bdfb155f093a3016f29cfc09a2b190cd36f62b"
+    ],
+    [
+      "get_etf_option_expire_day",
+      "full",
+      "a0abacdca1bf2a24b69959f634769f0a6412069c52d457741d23f549789a8dbe"
+    ],
+    [
+      "get_etf_option_minute",
+      "full",
+      "486141890a387ae47b90b3d86d214d4bec86be9a9937d83103e90187768d2c4d"
+    ],
+    [
+      "get_etf_option_daily_kline",
+      "full",
+      "486141890a387ae47b90b3d86d214d4bec86be9a9937d83103e90187768d2c4d"
+    ],
+    [
+      "get_etf_option_five_day_minute",
+      "full",
+      "486141890a387ae47b90b3d86d214d4bec86be9a9937d83103e90187768d2c4d"
+    ],
+    [
+      "get_commodity_option_spot",
+      "full",
+      "476274b5d55b0a0b51bccfb93bfd763a0c8bc2e4335436967c629ffa4ea77beb"
+    ],
+    [
+      "get_commodity_option_kline",
+      "full",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_cffex_option_quotes",
+      "full",
+      "885930ec9f4b978cdc68a20f43e641b3d9a3eb43aa7cf19391413f4435c4171f"
+    ],
+    [
+      "get_option_lhb",
+      "full",
+      "18074455f95aca8b242df6693647e5d126c79c2b44bdff8cda21cd3b19f0e372"
+    ],
+    [
+      "get_futures_kline",
+      "core",
+      "becb1955a60d37b7b8f987cffa57113f55a128c5ece69f25bc983e2cba65ac73"
+    ],
+    [
+      "get_global_futures_spot",
+      "full",
+      "885930ec9f4b978cdc68a20f43e641b3d9a3eb43aa7cf19391413f4435c4171f"
+    ],
+    [
+      "get_global_futures_kline",
+      "full",
+      "c585e465b2174506387cc7f98cbe6e39779ee942487f67b7c9f30ddf0a8b4d96"
+    ],
+    [
+      "get_futures_inventory_symbols",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_futures_inventory",
+      "full",
+      "7167898ab3b5e17641d4286bd071c319d08b8b8a0a9cdb3260986f777ce81099"
+    ],
+    [
+      "get_comex_inventory",
+      "full",
+      "be3571b422d5199ef720aa216594530c51f411382e2bc8091637c31c3c3b9f26"
+    ],
+    [
+      "get_individual_fund_flow",
+      "core",
+      "00f55afa8e25e9749f30a3b14c6d057b80e58c0ff43b17ff50dd583445d79513"
+    ],
+    [
+      "get_market_fund_flow",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_fund_flow_rank",
+      "core",
+      "ece0a78286a9a3a5d8ead30095e133a98395c6309fde8ac728b0c8fdabcc5699"
+    ],
+    [
+      "get_sector_fund_flow_rank",
+      "full",
+      "1edd1495d6a2b861290cf42a2f4b299602f79ceaf68cfb9a246602aad6007b3b"
+    ],
+    [
+      "get_sector_fund_flow_history",
+      "full",
+      "00f55afa8e25e9749f30a3b14c6d057b80e58c0ff43b17ff50dd583445d79513"
+    ],
+    [
+      "get_northbound_minute",
+      "full",
+      "1dc4d927d6642c852af6af5a52ff4bcebee04b4129ba62b3c572d5ed55520153"
+    ],
+    [
+      "get_northbound_flow_summary",
+      "core",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_northbound_holding_rank",
+      "full",
+      "2b19b7630ffec41f42cbb311e2fa5292e8863f70237d8727d115dc7d2f5375ec"
+    ],
+    [
+      "get_northbound_history",
+      "full",
+      "f1c9783201d6b728ee1fa599d6274effc91fff15d971e3f561ffb533b1941187"
+    ],
+    [
+      "get_northbound_individual",
+      "full",
+      "ad83f0c8df3b30d426b226f59059caae97cf4fa5baaa561b63baec6c1e049dfd"
+    ],
+    [
+      "get_zt_pool",
+      "core",
+      "e0735614b03dcb8ed8bb11d1a3bcb39d16f22bf3a7143282f1738f7d8eace059"
+    ],
+    [
+      "get_stock_changes",
+      "full",
+      "417f8368f5fd18519829e0f30d6734cf11ace826fa154d14df46e59590f7c031"
+    ],
+    [
+      "get_individual_stock_changes",
+      "full",
+      "b7c6ca0ccbd1e27afe43c559854992b231e6de3fdeb94bcbef36cc2161c68efb"
+    ],
+    [
+      "get_individual_stock_changes_history",
+      "full",
+      "1f9bae54ae8797b4b7ced74e8cd4bdc55e38e188f9e6b20d8e504da5758f6549"
+    ],
+    [
+      "get_board_changes",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_unusual_fluctuation",
+      "full",
+      "3ad786742caa7b30168036a1e482efc033791191f587e92f791c74bab7f999f6"
+    ],
+    [
+      "get_dragon_tiger_detail",
+      "core",
+      "940400923c2eb7b8269111af6f28abc0bd234c49bfffbec9acaa872b7f06f3fb"
+    ],
+    [
+      "get_dragon_tiger_stock_stats",
+      "full",
+      "e875ab947d14295e159c9c172401dae36ec85fe246440d3fb805bcf59ea0352c"
+    ],
+    [
+      "get_dragon_tiger_institution",
+      "full",
+      "940400923c2eb7b8269111af6f28abc0bd234c49bfffbec9acaa872b7f06f3fb"
+    ],
+    [
+      "get_dragon_tiger_branch_rank",
+      "full",
+      "e875ab947d14295e159c9c172401dae36ec85fe246440d3fb805bcf59ea0352c"
+    ],
+    [
+      "get_dragon_tiger_seat_detail",
+      "full",
+      "18074455f95aca8b242df6693647e5d126c79c2b44bdff8cda21cd3b19f0e372"
+    ],
+    [
+      "get_block_trade_market_stat",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_block_trade_detail",
+      "full",
+      "08d25f644b2d2f0fe4bd52dd6fac53859582e51d8dc6e722ff9a40df949ea8a5"
+    ],
+    [
+      "get_block_trade_daily_stat",
+      "full",
+      "08d25f644b2d2f0fe4bd52dd6fac53859582e51d8dc6e722ff9a40df949ea8a5"
+    ],
+    [
+      "get_margin_account_info",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "get_margin_target_list",
+      "full",
+      "caa544beb03ca3f7a27b35140e0749a89875680bd027c513a19cac19157b334d"
+    ],
+    [
+      "get_fund_dividend_list",
+      "full",
+      "73b2bb5e85df652d060719b9869f5381ddd2cbe5e9d4c554ebbdd4ed8cc96a51"
+    ],
+    [
+      "get_fund_nav_history",
+      "full",
+      "5738b35be43c1bfc55e26e937d290d1542247e4f42496eb8b0c44d9140804e93"
+    ],
+    [
+      "get_fund_rank_history",
+      "full",
+      "5738b35be43c1bfc55e26e937d290d1542247e4f42496eb8b0c44d9140804e93"
+    ],
+    [
+      "get_fund_profile",
+      "full",
+      "486141890a387ae47b90b3d86d214d4bec86be9a9937d83103e90187768d2c4d"
+    ],
+    [
+      "get_theme_list",
+      "core",
+      "c6e688e5e6869673482e6e04ec8682e0f8d384ae3e845e304b4eeb9bc01b76b4"
+    ],
+    [
+      "get_theme_funds",
+      "full",
+      "ca13af65a8daf05128ed676db79bc19fa38fd03f9c8983ed2d85eadf156110e1"
+    ],
+    [
+      "is_trading_day",
+      "core",
+      "caa544beb03ca3f7a27b35140e0749a89875680bd027c513a19cac19157b334d"
+    ],
+    [
+      "next_trading_day",
+      "full",
+      "caa544beb03ca3f7a27b35140e0749a89875680bd027c513a19cac19157b334d"
+    ],
+    [
+      "prev_trading_day",
+      "full",
+      "caa544beb03ca3f7a27b35140e0749a89875680bd027c513a19cac19157b334d"
+    ],
+    [
+      "get_market_status",
+      "core",
+      "e69edff4652dec7e25c849975512240e59ea96d528df583a3c8f2cb6c8e16d81"
+    ],
+    [
+      "get_dividend_detail",
+      "full",
+      "a6396038507f84ce436066c785145d9b3a1efa09a17104cc0b9c8873624932ae"
+    ],
+    [
+      "get_trading_calendar",
+      "full",
+      "32062bdb9024160d3b9816f12ba2f337808ee107449f8bf08d55b0026944f51e"
+    ],
+    [
+      "search",
+      "core",
+      "12f5009346df049cf5e3c6f505826b13488265dca1527456a8e06955a44b84de"
+    ],
+    [
+      "get_financial_indicators",
+      "core",
+      "c418c79fdd2648a01615d51add8a69fa6042480e780e58e0c90f26ff8dccafc8"
+    ],
+    [
+      "get_income_statement",
+      "full",
+      "491104a10d94de2543581565c0b8d5b9695b5ad6728b1642b4b662913b8cf357"
+    ],
+    [
+      "get_balance_sheet",
+      "full",
+      "b29d438dee552db08578bda064af9a4c7daa2871b7b730e6cf04607db3860917"
+    ],
+    [
+      "get_cashflow_statement",
+      "full",
+      "491104a10d94de2543581565c0b8d5b9695b5ad6728b1642b4b662913b8cf357"
+    ],
+    [
+      "get_performance_forecast",
+      "core",
+      "dea04739b696bd9c86b6ebc0df8a97a4b55a8b92fd7e465c9faae02231af43b0"
+    ],
+    [
+      "get_performance_express",
+      "full",
+      "dea04739b696bd9c86b6ebc0df8a97a4b55a8b92fd7e465c9faae02231af43b0"
+    ],
+    [
+      "get_market_news_flash",
+      "core",
+      "085543ecefdd2c71ea5e767031ab678d163e447f6d1baf86090b3f03a2a0f2b2"
+    ],
+    [
+      "get_stock_announcements",
+      "core",
+      "a742738a6c91ed9a833779f94a6ca5dded3e53e00ded904c1cd75e6009640298"
+    ],
+    [
+      "get_top_shareholders",
+      "core",
+      "c418c79fdd2648a01615d51add8a69fa6042480e780e58e0c90f26ff8dccafc8"
+    ],
+    [
+      "get_shareholder_count",
+      "full",
+      "c418c79fdd2648a01615d51add8a69fa6042480e780e58e0c90f26ff8dccafc8"
+    ],
+    [
+      "get_convertible_bond_list",
+      "full",
+      "085543ecefdd2c71ea5e767031ab678d163e447f6d1baf86090b3f03a2a0f2b2"
+    ],
+    [
+      "get_trading_sessions",
+      "core",
+      "2d662bfcdeabf8be52638ac4e2f1467e3db3403d5ae4ddd6f7f190cf55fb49df"
+    ],
+    [
+      "get_cn_daily_snapshot",
+      "full",
+      "fce6c2dc4e9d71d3254ed1f0fa562242114c10c67cad0aea1d8c071d91a13560"
+    ],
+    [
+      "get_security_master",
+      "full",
+      "32a5190a01d53676bf955f731079b6cd04428f20a3cdb2293f54f247e2b44628"
+    ],
+    [
+      "get_index_constituent_weights",
+      "full",
+      "fc94829e186586ba2f02c11457a6ebdd6bb6f1f35ce957a59719aac670b5bcb2"
+    ],
+    [
+      "get_corporate_actions",
+      "full",
+      "c44d54c9ba25e60dd845bde11e134a78d4e635b36f86eebedbfbffd034f2ab06"
+    ],
+    [
+      "get_cn_adjustment_factors",
+      "full",
+      "ad83f0c8df3b30d426b226f59059caae97cf4fa5baaa561b63baec6c1e049dfd"
+    ],
+    [
+      "get_fx_reference_rates",
+      "full",
+      "81a641a1f366546b0a3de605b75cae44b038ad58832523f351a33d192b2e6103"
+    ],
+    [
+      "get_macro_series",
+      "full",
+      "a1ad2447c7b4c70b9144ee8aef8d556c9fc6c8c0d117a4165c893e3b96743af0"
+    ],
+    [
+      "get_us_feed_daily_bars",
+      "full",
+      "4688891706023682d35f5ac6c242f58ddc2f0ead0cf00b648db001acb50d1ceb"
+    ]
+  ],
+  "methods": {
+    "quotes.cn": "9eb4f1ad0404050eef690d302f8be1b718fd279faad28838e0a2f0927ad1a2ff",
+    "quotes.cnSimple": "769b28280b756642a25e148ebb564f14eeae9b98b09d615797372bd67a4c3a8a",
+    "quotes.hk": "57c4f8823c22b1e7b94abfaf61463777390e4828067f9046020e94b9af590e21",
+    "quotes.us": "8b224abe507f39dc81508cedecd801f952e16cf0f8b439d8caf0e97c83288f0f",
+    "quotes.fund": "b2c2d4c300da0828f096df17bd111f9a325056b00847a6610c147c2c30523310",
+    "quotes.fundFlow": "6558bea1837d57607b4144f352f73ecd8998d784fd6c4e9d1e33d5d95b339f13",
+    "quotes.largeOrder": "3b64b66e7385679d75ed811aa8f6905e5b97378d6e95b70982addaae5373d2ef",
+    "quotes.timeline": "bc907d0d957bcc67bfdbe04cda1a1d4d10c70b8816035859b93deb4ef158cd35",
+    "codes.cn": "ac4369c97864b053329522778c02501eb205f40c39c887451462189dc3b802e0",
+    "codes.us": "447056e3051032924cc2bcdfc59c679d200ee5d0772d08f82618977ae5cf783c",
+    "codes.hk": "f614fb04d73182384ccbffbadf936b39a6052620f234f4b1d144ecb8c68dd275",
+    "codes.fund": "6a2d551cd7496474d2a4a55a481e3ae6717450ae8c5ab71599d0522dba436a28",
+    "batch.cn": "474cfc747050cbc8d2ef4118474c01479d0591c7db6b741bf79abf2847b262ce",
+    "batch.hk": "64e0f3d166ab3962c84fee491367a9e61bedb081485694e11356942462c37b33",
+    "batch.us": "1bd51ad09e554deba1685cdc3a92ff26adcb47cde6db79db3aa1f180ff25a20f",
+    "batch.byCodes": "2638e444aa14cc55d6719eec7ff4b7e5f048c956911d20248b9ee22498aa023c",
+    "batch.raw": "1a2a5b49cff5d0dde9342f9f7bdbcc49b425961d00d0d029d944098667a9d786",
+    "kline.cn": "93a927e0d5af02e7f4fbcd38df634fff7645062ebeeb28d575f4048c73119a61",
+    "kline.cnMinute": "73261dbc8937fe981d5898afbd163a1ca3b3a903e84d145b7a2760443e632860",
+    "kline.hk": "bc9d27fc26f1bc10b6627797127add55c738bba09e0dc9837ed0a99dbef106a1",
+    "kline.hkMinute": "43394f6123f4595ddbb78f005319301d3de2cfed820b7fd774a02b988203dfcb",
+    "kline.us": "9266bfee553df008d848a6611bc3fda62aa40fa86c5185f3a3a9921a1696b05a",
+    "kline.usMinute": "4cf93df7bf0250199d4b5135378b22a977fc74989bc570773c29d8add63f401d",
+    "kline.withIndicators": "101b7b5f64b5dc001d0a658310f10dd6b4c33d07a9af172a47d68e09a5e89813",
+    "kline.signals": "ba0a2c40a6b1b5586969fea6f8840d4bbce7a7186dfb22ce592235a6a24c35a6",
+    "chips.cn": "c2d6f71608d971dc0ed051d179151bab8be66ae46cd6e2fde101a4e3ef039f66",
+    "chips.hk": "87f4ab29a063b5d7d0472f00ae4b3b84f3e495abe41f287d43745d3da0ad8ca4",
+    "chips.us": "cf57dbd7d25b0faa4f9c22f82a3265e77fc97e9f51702118af6c98e8408b0f42",
+    "board.industry.list": "4a9d3ce652dbbd844435ee2f3bd4460d1a459f9c605c094928b7ad1674a75b91",
+    "board.industry.spot": "935ffe0c5a4d0cb508fa902b32dabdf1cefce58bde5346d66e2de72ee48d9fbb",
+    "board.industry.constituents": "b5f01165b6cbbb0b55b5e0f5acb2b0ed56143c3e7a892a4cc235be6d0173a966",
+    "board.industry.kline": "eb7583ca14c6a51b9fee13260b395a53afd76653556ac41d43d6360784840c4d",
+    "board.industry.minuteKline": "d1b28f4363d8678c74ae055483af05586d33f26c343308a6ec229987d8813316",
+    "board.concept.list": "49f79fd5a33c502e8a5b66cd66ac37707b08292cdbe885815c70ac161752b59f",
+    "board.concept.spot": "e5b85f23d60270eed2ed59e3b93f11b2d60e969928231deae539919fb4191f1b",
+    "board.concept.constituents": "406e60881627bcda7126cd9ab8458d3ea8ad8b759e5c570839b7bc696f1c9839",
+    "board.concept.kline": "563bae10704d897f09582f8074da321e337888a7ec021ab7df32b29dc61537cd",
+    "board.concept.minuteKline": "1824cca735dc063f1e4230474b2dbbf82ede36efb7fb5f2d9965134b00252f95",
+    "options.index.spot": "389809eb34861df5a879f3ecbc2712b90877587409e1ff817807bb6e814fd722",
+    "options.index.kline": "cd6ed9677e37fc6a85e11283500b34ac052624a1eb318ebc3226a520b0aa52a5",
+    "options.etf.months": "6640b4c2741a36508f33bf468380766666eb452bf7d2a2082c9cd32e2dfe17b1",
+    "options.etf.expireDay": "8755cd4d2916a323de7aa40db58896eea4ef5594143136e75ec09171d3929722",
+    "options.etf.minute": "515683c7b369d43bb44d606e2e1572f3e3dd33aa044de70ce064c3ad3c7f6422",
+    "options.etf.dailyKline": "e50cdd56c35e99b44c547f110895b23695fb6251b4999475ae975d19c4f4defc",
+    "options.etf.fiveDayMinute": "b3e66acbb4913020b5834befffd49baa13f8c45479aacb757f1313e8c5dda35d",
+    "options.commodity.spot": "14fefd6e93f55fc8f7274ae69bc4b3c30dc77ea5462b36dc4f62867cb9c6108e",
+    "options.commodity.kline": "4f5361345081f9c6180a9d8bc9ab3830afb50d71303f51ae3a16bbb67de0011e",
+    "options.cffex.quotes": "4ee2b582c06cf4d413c981e94c045097061f5f148a50ec50c206e006b525e3de",
+    "options.lhb": "14ba99aae6177208b61b1bc360db5e561cec5279cc7e69525d00c276e5c2589c",
+    "futures.kline": "7466884504e01d35346ed1e4d49849b2b05e738a87c4f28dca6402dd07c2f997",
+    "futures.globalSpot": "fd72150d261975371757e0f3ab4d2d89758e5d19affa96d43f54ec6791d6ce91",
+    "futures.globalKline": "514f9f3e79203164676de7ecc8d462a12fc60f36ab78ebee4ce621fe21c3740c",
+    "futures.inventorySymbols": "f8d0e9ac3f62f860e0db6b6f0393a83c700900008733d19931745fbb11f5598f",
+    "futures.inventory": "31a7b38aedde37ba8bb1096935da4cfc79bf2e99fe08f3bed7c73c3b1cec703f",
+    "futures.comexInventory": "3a8ae9281f003f90bdb6cc8cd1c7bb5cc769d767c8f85d20c4748ed8af18c60a",
+    "fundFlow.individual": "f88824f5b00191d1ef9fb65d10d1733c3021fb760722b8484c8e868352071373",
+    "fundFlow.market": "c465665a73b231b854abcae7eea05c0955f6f704a6881c539a0db04e57d31634",
+    "fundFlow.rank": "d6c4508d34fc38e1407486cfbe907d533cf8c0ba434f181aee8a33264dc25a7b",
+    "fundFlow.sectorRank": "a8c97a5fa3b9580bb905ba1d9fdbdae2b9a7161eed2d6db93fbf7ad4c0473a38",
+    "fundFlow.sectorHistory": "be91113393f1c8c666468ef21047ac9ef0ffba4476bed52e270c1ade0acc9ac6",
+    "northbound.minute": "466f0d510fdb598896d97f9cb7f3614e791208729812f6b851cfd790eb751485",
+    "northbound.summary": "630f78f5dcdba178b62a09f65bd12a85d88d18b70056157d1fdc6f0b70a8c3d8",
+    "northbound.holdingRank": "4c1badcc9eb2203db4c7e0cf4715ea027f34819d8cc79e9217b1fcc3e8140239",
+    "northbound.history": "3eb40048ee92219ca6556ebbdbd690bb366c3451264af6d5ea6c6f8e7f089840",
+    "northbound.individual": "5c020c80309beda79b238f020efc3389bd426ab1772306c5b500ade45dd3de2b",
+    "marketEvent.ztPool": "e3c943fd33eaeed4b4958635f4bde8acdc94a7e59873c5df3e52b58c78df0b9a",
+    "marketEvent.stockChanges": "89c64b6a5f9b12fa2c45900594973540b46a1b27206328d4253e1ee22eec590a",
+    "marketEvent.individualChanges": "e4b9477d3238a06b9fc37ae9dc0417eafca7f74f48b501fe14bde7d98fc1ba60",
+    "marketEvent.individualChangesHistory": "10300a53a1c4e096f04999484ee163bb047104b01fbaf6a6f00540f72c832bb6",
+    "marketEvent.boardChanges": "616be495a40c6f55ab94abe5a17cc737c35cebfcd7cb9764cee92bf5228babbe",
+    "marketEvent.unusualFluctuation": "a5894183d6b5e8b4bc21064dd8a49aea2c7991d9b6bf437b9786c22c40efffb7",
+    "dragonTiger.detail": "8b3b6a1bd19eec9268432ed587b3b685b4dd12397c129204cf73387429a6113d",
+    "dragonTiger.stockStats": "1652487207efd7062965243d8ed2a7b05344cf83494277a3a76fb3f59e90aa81",
+    "dragonTiger.institution": "1b982621c51f16d0fd73770902c4b5fab935b627004e210e6c56861257cbe930",
+    "dragonTiger.branchRank": "1cf519ae5a2888766042b5483f22ed259267e27646912ef46320bebe6a47aaea",
+    "dragonTiger.seatDetail": "2cb0e55cde04b242f6f1f122fa0ef019ba2214c48bc956ec24a610094a063282",
+    "blockTrade.marketStat": "03d8195e197bfcb60acbb7ac36b13e037c27281338f3bdda9dd59d0490ca95b0",
+    "blockTrade.detail": "a0eb0779bf6508d19e97b953d34e24eea5ebc07397fe4608b33664a867336318",
+    "blockTrade.dailyStat": "74de6bde75dd7b35a80f1dabefd6fc09eedfa7c773f555bec66e804204a1b268",
+    "margin.accountInfo": "b3b799e4813ff91109a9f03505d60c17ed5226aa2bbe355f417ce2292ebc347c",
+    "margin.targetList": "d10ce8875424453d8db2e4ae380b5022d371ebc71ee905e3c365053fcf6f84eb",
+    "fund.dividendList": "9d2c9e0ad2b744239e48bd7732ed1bf2b2ed6b2ad8a9fd03b81e028d1c79a3c8",
+    "fund.navHistory": "cd3c89c31f8c64bc3674c1b4f9c842e09f1f0025dd612030dce9b638a3ecfce3",
+    "fund.rankHistory": "4e7bb7b58c6438517bd6be053dbb62c11e9aef1d57acca23a1e78fbc9482ae48",
+    "fund.profile": "5f3867c668c0d6d1c4b7cc793daf122ae7aeb51891f2e2852b66f2f415016b3e",
+    "fund.theme.getThemeList": "775875598967fcedf68730ceced4f54af6ed5c55860f5637e174273ea392836d",
+    "fund.theme.getThemeFunds": "cd78e3962822cc82ab9e52ef55bfa149f5075bed7604a70b9a381a808edbc6e4",
+    "calendar.isTradingDay": "e7f75075c4a230055ee9b93cb040f997c9c27b8817c49d2e100f8ac936ff4935",
+    "calendar.nextTradingDay": "feeb5083b44003c7e7227a67578cc5327dbee46a34be093be1791d644eb1ad20",
+    "calendar.prevTradingDay": "e304a5fb4ecc0df0db697f34350b86472951f0f87db4f4c64cbea1cbcbfade71",
+    "calendar.marketStatus": "f25ce929dfb8b36f58a695e91c41b5d5ff750fcafcf4d73bf45c6fe087f1dbce",
+    "reference.dividendDetail": "1b914ade4f8e4537c90bd3bec040a3d03037e4fec8daed7254014920f0c9811b",
+    "reference.tradingCalendar": "755e308a2cc15caf6d1bc333172ac612eec15ba5bb091c9d27964e513a0410c6",
+    "search": "c74ff656db02502d202638428dd22aac036271bda829b77df2f175d4a36961a2",
+    "financial.indicators": "a741a7e5c991b747f52db614e84d13d7b00f2d5c498302333e78ea5130543cd1",
+    "financial.income": "076c43fad2e7af43e901277ee2c31c0d9090752975649091dd96a5a74eec0a3c",
+    "financial.balance": "43ea71fac91c3bbddff139cc88f20172ed4e570a200ba82278f0ffc3d0a2672c",
+    "financial.cashflow": "626e1b80a53b0aa5626d1915ffcaa2607b9e87df2c140b0e4975b77d325d98ff",
+    "financial.forecast": "5bb2e2d4ded52a4cddbefe4f6bac205ea5171aabaaf633acc51f4db8e0391291",
+    "financial.express": "20ae1785bdba7b4e0ae1c06c7ee1e4b73c1da630874de8716795466fdc6ae725",
+    "news.flash": "ae2053efe0699c4919bda88235e072b776b748cb6b3b2bcd953991dda81d3a79",
+    "news.announcements": "aed0b1517065e202c5c4f96616d227d5945776762886721a1da77b96461121aa",
+    "corporate.topHolders": "07a06761f77ae59f957a09ab9a627a07fe53ddfd71743cf87a857fcd2af7504f",
+    "corporate.holderCount": "76f0ef46a07af245bf9c6f22b6d2f182563c34229781e4f0f7a8c81f00db469e",
+    "bond.convertibleList": "de460af4fe9fd5659c7463763edbf0383fbfef92dd6f31ebccc9ab264655a65b",
+    "calendar.sessions": "a95d47dbaf5187af6ef6375ae14130477446ce49f0fd3aef9050357da567fabd",
+    "batch.cnDaily": "c5fecef0a15a38a8fa8a75b7901ec5d382720a73888c890ba49308d70c7da1af",
+    "reference.securities": "85dffa50e010a1580ef48525501f97c291780c444906dfd7587cb35e868b8523",
+    "reference.indexWeights": "c9eb4eac8eaeb9da569505d0868a42624cc60c29a4924d7c3e434db254474653",
+    "corporate.actions": "e9d27a5c8b48703ddb177d6f1ab29acc32a2d3d4f3904c287c5f334bd5ef1f42",
+    "corporate.adjustmentFactors": "46c7f2788558aef24a8f0f70ec00a7af2e8860af63616f398309d2d4316f26b0",
+    "macro.fx": "21414717da0a144d1758dad600338b4cccdd90e5f18622c25ec9b8018417da32",
+    "macro.series": "d6e258cd1f028e5f67b022c8ed6a8970fe67b47d6975cfb27cb22e6737dd10fe",
+    "kline.usBars": "39e7ff088c8850c4485b210f42b7fd556f173f8e96bd27bc39225517084f48b3"
+  }
+}
