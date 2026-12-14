@@ -142,8 +142,12 @@ export class StockNewsService {
             const { provider, rows } = response.value;
             for (const r of rows) add(r, provider);
             report.partition(provider, rows.length ? 'ok' : 'empty');
-            if (rows.length >= 250 || (provider === 'eastmoney' && rows.length >= 100))
+            const truncated = 'sourceTruncated' in rows ? rows.sourceTruncated : rows.length >= 250;
+            if (truncated) {
               report.warn('page_gap', provider);
+              report.coverage.truncated = true;
+              report.coverage.hasNext = null;
+            }
             success++;
           } catch (e) {
             stop(e, route);

@@ -180,6 +180,7 @@ const hkNames: Record<string, FactName> = {
   股东应占溢利: 'netIncomeToParent',
   除税后溢利: 'netIncome',
   除税前溢利: 'profitBeforeTax',
+  经营业务现金净额: 'operatingCashFlow',
   经营活动所得现金流量净额: 'operatingCashFlow',
   经营活动产生的现金流量净额: 'operatingCashFlow',
   总资产: 'assets',
@@ -187,41 +188,86 @@ const hkNames: Record<string, FactName> = {
   总权益: 'equity',
   股东权益: 'equityToParent',
 };
+/** F10 pivoted HK rows often omit currency and the start of the reporting
+ * period. These belong to an issuer's REPORT_LIST entry, never to its quote. */
+async function hkReportingPeriods(client: NodeHttpClient, code: string) {
+  const rows = await fetchEastmoneyF10(client, {
+    reportName: 'RPT_CUSTOM_HKSK_APPFN_CASHFLOW_SUMMARY',
+    columns:
+      'SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,START_DATE,REPORT_DATE,FISCAL_YEAR,CURRENCY,ACCOUNT_STANDARD,REPORT_TYPE',
+    filter: '(SECUCODE="' + code + '.HK")',
+    source: 'F10',
+  });
+  const periods = new Map<string, { start: string | null; currency: string; basis?: string }[]>();
+  for (const row of rows) {
+    if (!Array.isArray(row.REPORT_LIST)) continue;
+    for (const item of row.REPORT_LIST as Raw[]) {
+      const secucode = item.SECUCODE ?? row.SECUCODE;
+      const security = item.SECURITY_CODE ?? row.SECURITY_CODE;
+      if ((secucode && secucode !== code + '.HK') || (security && security !== code)) continue;
+      const end = day(item.REPORT_DATE),
+        currency = reportingCurrency(item.CURRENCY);
+      if (!end || !currency) continue;
+      const entries = periods.get(end) ?? [];
+      entries.push({ start: day(item.START_DATE), currency, basis: str(item.ACCOUNT_STANDARD) });
+      periods.set(end, entries);
+    }
+  }
+  valid(periods.size, 'No verifiable HK statement dates or currencies');
+  return periods;
+}
 async function emFacts(client: NodeHttpClient, q: ResearchInput) {
   const security = q.security!,
     cn = q.market === 'CN',
     out = new Map<string, FinancialFacts>();
+  const periods = cn ? null : await hkReportingPeriods(client, security.code);
   for (const name of ['INCOME', 'CASHFLOW', 'BALANCE']) {
     const report = cn ? 'RPT_DMSK_FN_' + name : 'RPT_HKF10_FN_' + name + '_PC';
-    const rows = await emRows(client, report, security.code);
+    const rows = cn
+      ? await emRows(client, report, security.code)
+      : await fetchEastmoneyF10(client, {
+          reportName: report,
+          columns: 'ALL',
+          filter: '(SECUCODE="' + security.code + '.HK")',
+          sortTypes: '-1,1',
+          sortColumns: 'REPORT_DATE,STD_ITEM_CODE',
+          source: 'F10',
+        });
     for (const r of rows) {
-      const end = day(r.REPORT_DATE),
-        currency = cn ? 'CNY' : (reportingCurrency(r.CURRENCY_ABBR) ?? reportingCurrency(r.CURRENCY));
-      if (!end || !currency || String(r.SECURITY_CODE ?? security.code) !== security.code) continue;
-      const instant = name === 'BALANCE',
-        label = String(r.REPORT_TYPE ?? '');
-      const months = /中期|半年/.test(label) ? 6 : /年报|年度/.test(label) ? 12 : 0;
-      const start =
-        day(r.REPORT_START_DATE) ??
-        (cn
-          ? end.slice(0, 4) + '-01-01'
-          : months
-            ? new Date(Date.UTC(+end.slice(0, 4), +end.slice(5, 7) - months, 1))
-                .toISOString()
-                .slice(0, 10)
-            : null);
-      if (!instant && (!start || label.includes('单季'))) continue;
+      const end = day(r.REPORT_DATE);
+      if (!end || r.SECURITY_CODE !== security.code || (!cn && r.SECUCODE !== security.code + '.HK'))
+        continue;
+      const instant = name === 'BALANCE';
+      const directStart = day(r.START_DATE) ?? day(r.REPORT_START_DATE);
+      const directCurrency = reportingCurrency(r.CURRENCY_ABBR) ?? reportingCurrency(r.CURRENCY);
+      const matches = (periods?.get(end) ?? []).filter(
+        (p) => instant || !directStart || !p.start || p.start === directStart
+      );
+      if (!cn && !matches.length) continue;
+      valid(
+        new Set(matches.map((p) => p.currency)).size <= 1 &&
+          new Set(matches.map((p) => p.basis).filter(Boolean)).size <= 1,
+        'Conflicting HK reporting basis'
+      );
+      const currency = cn ? (directCurrency ?? 'CNY') : matches[0].currency;
+      valid(!directCurrency || directCurrency === currency, 'Conflicting statement currencies');
+      const starts = [...new Set(matches.map((p) => p.start).filter(Boolean))];
+      const start = instant
+        ? null
+        : (directStart ?? (cn ? end.slice(0, 4) + '-01-01' : starts.length === 1 ? starts[0] : null));
+      if (!instant && (!start || String(r.REPORT_TYPE).includes('单季'))) continue;
       const notice = day(r.NOTICE_DATE),
         updated = day(r.UPDATE_DATE);
       // A last-revision feed cannot reconstruct a replaced statement before its update.
       if (q.asOf && (!notice || !updated || updated > q.asOf || notice > q.asOf)) continue;
       const publicDate = updated && notice && updated > notice ? updated : notice;
-      const id = [report, security.code, end, publicDate].join(':');
+      const id = [report, security.code, start, end, currency, publicDate].join(':');
       const f: FinancialFacts = out.get(id) ?? {
         nativeId: id,
         periodEnd: end,
-        periodStart: instant ? null : start,
+        periodStart: start,
         currency,
+        basis: str(r.ACCOUNT_STANDARD) ?? matches.find((p) => p.basis)?.basis,
         values: {},
         concepts: {},
         publishedDate: publicDate,
@@ -243,6 +289,11 @@ async function emFacts(client: NodeHttpClient, q: ResearchInput) {
     }
   }
   if (q.asOf) valid(out.size, 'No verifiable Eastmoney statement versions for cutoff');
+  if (!cn)
+    valid(
+      [...out.values()].some((row) => row.periodStart),
+      'No compatible HK flow statements'
+    );
   return [...out.values()];
 }
 export type ProfileData = CompanyData & Publication;
@@ -366,25 +417,47 @@ export function companyAdapters(client: NodeHttpClient) {
       async (q) => {
         const s = q.security!,
           hk = s.market === 'HK';
-        const data = await cache.getOrFetch('em:' + q.market + ':' + s.code, async () => {
-          const report = hk ? 'RPT_HKF10_ORG_BASICINFO' : 'RPT_F10_ORG_BASICINFO';
-          const rows = await emRows(client, report, s.code, '', 'SECURITY_CODE');
-          const r = rows.find((x) => x.SECURITY_CODE === s.code);
-          valid(r, 'No matching Eastmoney company profile');
-          const industry = str(r.EM2016) ?? str(r.INDUSTRY);
+        const suffix = hk ? 'HK' : s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ';
+        const symbol = s.code + '.' + suffix;
+        async function profileRow(reportName: string) {
+          const rows = await fetchEastmoneyF10(client, {
+            reportName,
+            columns: 'ALL',
+            source: hk ? 'F10' : 'HSF10',
+            filter: '(SECUCODE="' + symbol + '")',
+          });
+          const matches = rows.filter((r) => r.SECUCODE === symbol && r.SECURITY_CODE === s.code);
+          valid(matches.length === 1, 'No unique Eastmoney company profile');
+          return matches[0];
+        }
+        const data = await cache.getOrFetch('em:issuer:' + symbol, async () => {
+          const report = hk ? 'RPT_HKF10_INFO_ORGPROFILE' : 'RPT_F10_ORG_BASICINFO';
+          const r = await profileRow(report);
+          const industry = str(r.BELONG_INDUSTRY) ?? str(r.EM2016) ?? str(r.INDUSTRY);
           return {
             nativeId: report + ':' + s.code,
             legalName: str(r.ORG_NAME) ?? str(r.ORG_NAME_CN),
-            shortName: str(r.SECURITY_NAME_ABBR),
-            listingDate: day(r.LISTING_DATE) ?? undefined,
+            shortName: hk ? undefined : str(r.SECURITY_NAME_ABBR),
+            listingDate: hk ? undefined : (day(r.LISTING_DATE) ?? undefined),
             website: str(r.ORG_WEB),
             mainBusiness: str(r.MAIN_BUSINESS),
-            description: str(r.ORG_PROFILE),
+            description: str(r.ORG_PROFILE) ?? str(r.ORG_PROFIE),
             actualLanguage: 'zh',
             industry: industry ? [{ scheme: 'Eastmoney', name: industry }] : undefined,
           };
         });
-        return [data];
+        if (!hk || q.section !== 'identity') return [data];
+        // HK company registration and exchange listing have separate sources.
+        const listing = await cache.getOrFetch('em:listing:' + symbol, async () => {
+          const report = 'RPT_HKF10_INFO_SECURITYINFO';
+          const r = await profileRow(report);
+          return {
+            nativeId: report + ':' + s.code,
+            shortName: str(r.SECURITY_NAME_ABBR),
+            listingDate: day(r.LISTING_DATE) ?? undefined,
+          };
+        });
+        return [data, listing];
       }
     ),
     adapter(

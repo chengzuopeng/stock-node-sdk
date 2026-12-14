@@ -48,14 +48,17 @@ export function newsAdapter(client: NodeHttpClient) {
         const match = /^\s*stockNews\(([\s\S]+)\);?\s*$/.exec(raw);
         valid(match, 'Malformed news callback');
         let rows: Raw[];
+        let total: number;
         try {
-          rows = JSON.parse(match[1]).result.cmsArticleWebOld;
+          const body = JSON.parse(match[1]);
+          rows = body.result.cmsArticleWebOld;
+          total = Number(body.hitsTotal);
         } catch {
           rows = [];
           valid(false, 'Invalid article index');
         }
         valid(Array.isArray(rows), 'Invalid news index');
-        return rows.flatMap((r): NewsRecord[] => {
+        const articles = rows.flatMap((r): NewsRecord[] => {
           const title = str(r.title)?.replace(/<[^>]+>/g, ''),
             publishedDate = day(r.date);
           if (!title || !publishedDate) return [];
@@ -79,6 +82,14 @@ export function newsAdapter(client: NodeHttpClient) {
               relatedSecurities: [security],
             },
           ];
+        });
+        // hitsTotal describes the search, before symbol/date filtering. A short
+        // filtered page does not prove the complete time range was scanned.
+        return Object.assign(articles, {
+          sourceTruncated:
+            Number.isSafeInteger(total) && total >= rows.length
+              ? total > rows.length
+              : rows.length >= payload.param.cmsArticleWebOld.pageSize,
         });
       });
     }

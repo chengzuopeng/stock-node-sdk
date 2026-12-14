@@ -33,9 +33,10 @@ function xml(text: string, table: boolean) {
       valid(key === (table ? 'informationtable' : 'edgarsubmission'), 'Unexpected SEC XML root');
       valid(
         !tag.uri ||
-          /^https?:\/\/www\.sec\.gov\/edgar\/(thirteenffiler|document\/thirteenfiler|document\/thirteenfiler\/informationtable)$/i.test(
-            tag.uri
-          ),
+          (table
+            ? /^https?:\/\/www\.sec\.gov\/edgar\/document\/thirteenf(?:iler)?\/informationtable$/i
+            : /^https?:\/\/www\.sec\.gov\/edgar\/(?:thirteenffiler|document\/thirteenfiler)$/i
+          ).test(tag.uri),
         'Unexpected SEC XML namespace'
       );
     }
