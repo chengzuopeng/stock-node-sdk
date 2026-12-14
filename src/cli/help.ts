@@ -28,6 +28,7 @@ export function renderHelp(options: RenderHelpOptions = {}): string {
     const name = cmd.alias?.[0] ?? cmd.path.join(' ');
     lines.push(`  ${name.padEnd(12)} ${cmd.summary}`);
   }
+  lines.push('  playground   启动本机工具调试页，仅监听 127.0.0.1');
   lines.push('  mcp          启动 MCP server (stdio)');
   lines.push('');
   lines.push(`命名空间（${binName} <ns> <method> ...）:`);

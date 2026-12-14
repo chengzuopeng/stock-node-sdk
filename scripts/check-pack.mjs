@@ -1,5 +1,6 @@
 // Exercise the tarball from a separate project. No workspace or source imports.
-import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,15 +9,23 @@ import assert from 'node:assert/strict';
 const temp = mkdtempSync(join(tmpdir(), 'stock-node-consumer-'));
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const { surface } = JSON.parse(readFileSync('test/contract/beta3.json', 'utf8'));
-const run = (exe, args, input) => execFileSync(exe, args, {
-  cwd: temp, encoding: 'utf8', timeout: 90000, input,
-});
+const run = (exe, args, input) =>
+  execFileSync(exe, args, {
+    cwd: temp,
+    encoding: 'utf8',
+    timeout: 90000,
+    input,
+  });
 try {
   const [packed] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', temp]));
-  assert.ok(packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|LICENSE$|package\.json$)/.test(path)));
+  assert.ok(
+    packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|LICENSE$|package\.json$)/.test(path))
+  );
   writeFileSync(join(temp, 'package.json'), '{"private":true,"type":"module"}');
   run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', './' + packed.filename]);
-  writeFileSync(join(temp, 'consumer.mjs'), `
+  writeFileSync(
+    join(temp, 'consumer.mjs'),
+    `
     import assert from 'node:assert/strict';
     import { createRequire } from 'node:module';
     const require = createRequire(import.meta.url);
@@ -30,25 +39,64 @@ try {
     const sdk = new StockNodeSDK();
     assert.equal((await sdk.calendar.sessions({market:'US', startDate:'2026-11-27'}))[0].kind, 'half_day');
     await sdk.close();
-  `);
+  `
+  );
   run(process.execPath, ['consumer.mjs']);
   const sample = [
     "import { StockNodeSDK } from 'stock-node-sdk'",
     "import { NODE_MCP_TOOLS } from 'stock-node-sdk/mcp'",
-    "const sdk = new StockNodeSDK()",
+    'const sdk = new StockNodeSDK()',
     "const data = sdk.quotes.cn(['600519'])",
-    "NODE_MCP_TOOLS[0].invoke(sdk, {})",
-    ...Object.keys(surface).filter(k => k !== 'index').map(k => "import 'stock-node-sdk/" + k + "'"),
+    'NODE_MCP_TOOLS[0].invoke(sdk, {})',
+    ...Object.keys(surface)
+      .filter((k) => k !== 'index')
+      .map((k) => "import 'stock-node-sdk/" + k + "'"),
   ].join('\n');
   for (const ext of ['mts', 'cts']) writeFileSync(join(temp, 'consumer.' + ext), sample);
-  run(process.execPath, [join(process.cwd(), 'node_modules/typescript/bin/tsc'), '--strict', '--noEmit',
-    '--target', 'ES2022', '--module', 'NodeNext', '--lib', 'ES2022',
-    '--typeRoots', join(process.cwd(), 'node_modules/@types'), '--types', 'node', 'consumer.mts', 'consumer.cts']);
+  run(process.execPath, [
+    join(process.cwd(), 'node_modules/typescript/bin/tsc'),
+    '--strict',
+    '--noEmit',
+    '--target',
+    'ES2022',
+    '--module',
+    'NodeNext',
+    '--lib',
+    'ES2022',
+    '--typeRoots',
+    join(process.cwd(), 'node_modules/@types'),
+    '--types',
+    'node',
+    'consumer.mts',
+    'consumer.cts',
+  ]);
   const cli = 'node_modules/stock-node-sdk/dist/cli.js';
   assert.equal(run(process.execPath, [cli, '--version']).trim().split(' ').pop(), pkg.version);
-  const ping = JSON.stringify({jsonrpc: '2.0', id: 1, method: 'ping'});
+  const ping = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
   assert.deepEqual(JSON.parse(run(process.execPath, [cli, 'mcp'], ping + '\n')).result, {});
-  console.log('Packed ESM, CommonJS, Node types, CLI and MCP passed');
+  const local = spawn(process.execPath, [cli, 'playground'], {
+    cwd: temp,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const timer = setTimeout(() => local.kill(), 10000);
+  try {
+    const [line] = await Promise.race([
+      once(local.stdout, 'data'),
+      once(local, 'exit').then(() => {
+        throw new Error('playground exited');
+      }),
+    ]);
+    const url = String(line).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0];
+    assert(url);
+    const catalog = await (await fetch(url + 'catalog.json')).json();
+    assert.equal(catalog.version, pkg.version);
+    assert(catalog.tools.some((t) => t.name === 'get_quotes'));
+    assert.match(await (await fetch(url)).text(), /stock-node-sdk/);
+  } finally {
+    clearTimeout(timer);
+    local.kill();
+  }
+  console.log('Packed ESM, CommonJS, Node types, CLI, MCP and Playground passed');
 } catch (error) {
   if (error.stdout) console.error(String(error.stdout));
   throw error;

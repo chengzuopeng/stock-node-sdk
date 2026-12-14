@@ -1,9 +1,5 @@
 #!/usr/bin/env node
-import {
-  CliUsageError,
-  executeCliProcess,
-  type CliSdkFactoryContext,
-} from './cli/index';
+import { CliUsageError, executeCliProcess, type CliSdkFactoryContext } from './cli/index';
 import { lastOf, parseBooleanOption } from './cli/dispatch';
 import { toCommandSpec } from './spec/derive-cli';
 import { NODE_METHOD_SPECS } from './spec/nodeMethods';
@@ -94,56 +90,67 @@ interface TrackedNodeSdk extends StockNodeSDK {
   __cliHttpCount?: number;
 }
 
-executeCliProcess(process.argv.slice(2), {
-  binName: 'stock-node-sdk',
-  extraCommands: EXTRA_NODE_COMMANDS,
-  extraGlobalFlags: NODE_GLOBAL_FLAGS,
-  extraBooleanFlags: NODE_BOOLEAN_FLAGS,
-  extraGlobalHelpLines: NODE_GLOBAL_HELP_LINES,
-  extraMcpFlagsHint: '[--source <id>] [--proxy <url>] [--cache-dir <dir>] [--overseas=false]',
-  createSdk: (ctx) => {
-    const sdkOptions = buildNodeSdkOptions(ctx);
-    let routeCount = 0;
-    let httpCount = 0;
-    const prevHooks = sdkOptions.hooks;
-    const sdk = new StockNodeSDK({
-      ...sdkOptions,
-      onRoute: () => {
-        routeCount += 1;
-      },
-      hooks: {
-        ...prevHooks,
-        onRequest: (reqCtx) => {
-          httpCount += 1;
-          prevHooks?.onRequest?.(reqCtx);
-        },
-      },
-    }) as TrackedNodeSdk;
-    sdk.__cliHasExplicitSource = ctx.rawOptions.source !== undefined;
-    sdk.__cliQuiet = Boolean(ctx.rawOptions.quiet ?? ctx.rawOptions.q);
-    Object.defineProperty(sdk, '__cliRouteCount', { get: () => routeCount });
-    Object.defineProperty(sdk, '__cliHttpCount', { get: () => httpCount });
-    return sdk;
-  },
-  closeSdk: async (sdk) => {
-    const tracked = sdk as TrackedNodeSdk;
-    if (
-      tracked.__cliHasExplicitSource &&
-      !tracked.__cliQuiet &&
-      (tracked.__cliRouteCount ?? 0) === 0 &&
-      (tracked.__cliHttpCount ?? 0) > 0
-    ) {
-      process.stderr.write('stock-node-sdk: 提示: 当前命令固定使用单一数据源，--source 未生效\n');
-    }
-    await tracked.close();
-  },
-  startMcp: async (ctx) => {
-    const sdkOptions = buildNodeSdkOptions(ctx);
-    startMcpServer({
-      sdk: sdkOptions,
-      quality: ctx.rawOptions.quality === undefined ? undefined :
-        parseBooleanOption('quality', lastOf(ctx.rawOptions.quality)),
+if (process.argv[2] === 'playground') {
+  import('./playground')
+    .then((module) => module.startPlayground(process.argv.slice(3)))
+    .catch((error) => {
+      console.error(error.message);
+      process.exitCode = 1;
     });
-    return 0;
-  },
-});
+} else {
+  executeCliProcess(process.argv.slice(2), {
+    binName: 'stock-node-sdk',
+    extraCommands: EXTRA_NODE_COMMANDS,
+    extraGlobalFlags: NODE_GLOBAL_FLAGS,
+    extraBooleanFlags: NODE_BOOLEAN_FLAGS,
+    extraGlobalHelpLines: NODE_GLOBAL_HELP_LINES,
+    extraMcpFlagsHint: '[--source <id>] [--proxy <url>] [--cache-dir <dir>] [--overseas=false]',
+    createSdk: (ctx) => {
+      const sdkOptions = buildNodeSdkOptions(ctx);
+      let routeCount = 0;
+      let httpCount = 0;
+      const prevHooks = sdkOptions.hooks;
+      const sdk = new StockNodeSDK({
+        ...sdkOptions,
+        onRoute: () => {
+          routeCount += 1;
+        },
+        hooks: {
+          ...prevHooks,
+          onRequest: (reqCtx) => {
+            httpCount += 1;
+            prevHooks?.onRequest?.(reqCtx);
+          },
+        },
+      }) as TrackedNodeSdk;
+      sdk.__cliHasExplicitSource = ctx.rawOptions.source !== undefined;
+      sdk.__cliQuiet = Boolean(ctx.rawOptions.quiet ?? ctx.rawOptions.q);
+      Object.defineProperty(sdk, '__cliRouteCount', { get: () => routeCount });
+      Object.defineProperty(sdk, '__cliHttpCount', { get: () => httpCount });
+      return sdk;
+    },
+    closeSdk: async (sdk) => {
+      const tracked = sdk as TrackedNodeSdk;
+      if (
+        tracked.__cliHasExplicitSource &&
+        !tracked.__cliQuiet &&
+        (tracked.__cliRouteCount ?? 0) === 0 &&
+        (tracked.__cliHttpCount ?? 0) > 0
+      ) {
+        process.stderr.write('stock-node-sdk: 提示: 当前命令固定使用单一数据源，--source 未生效\n');
+      }
+      await tracked.close();
+    },
+    startMcp: async (ctx) => {
+      const sdkOptions = buildNodeSdkOptions(ctx);
+      startMcpServer({
+        sdk: sdkOptions,
+        quality:
+          ctx.rawOptions.quality === undefined
+            ? undefined
+            : parseBooleanOption('quality', lastOf(ctx.rawOptions.quality)),
+      });
+      return 0;
+    },
+  });
+}

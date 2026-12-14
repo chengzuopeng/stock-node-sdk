@@ -20,3 +20,12 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       - run: pnpm test:pack
+      - run: pnpm build:docs
+      - name: Check static and local Playground
+        run: |
+          if command -v google-chrome > /dev/null; then
+            export CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            pnpm exec playwright install --with-deps --only-shell chromium
+          fi
+          pnpm test:playground
