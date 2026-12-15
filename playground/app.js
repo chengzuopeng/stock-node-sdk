@@ -1,445 +1,458 @@
-const $ = (id) => document.getElementById(id);
-const load = async (path) => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error('Cannot load ' + path);
-  return response.json();
-};
-const [catalog, mode] = await Promise.all([load('./catalog.json'), load('./mode.json')]);
-const { tools, profiles } = catalog;
+import { $, attr, button, copy, el, icon, read, save, t, title, toast } from './ui.js';
+import { alias, defaults, example, historyTool, symbols } from './samples.js';
+import { buildForm, getArgs, highlight, snippet } from './forms.js';
+import { setView, showResult } from './result.js';
+import { gallery, list, recipes, stepper, toolName } from './directory.js';
+
+async function load(path) {
+  const res = await fetch('./' + path + '.json');
+  if (!res.ok) throw Error('Cannot load ' + path);
+  return res.json();
+}
+const [{ tools, profiles, version }, { live }] = await Promise.all([load('catalog'), load('mode')]);
+// A discovery filter for the UI. The MCP profiles still come from the SDK catalog.
+profiles.samples = tools
+  .filter((tool) => example(tool, defaults(tool)).meta?.simulated)
+  .map((tool) => tool.name);
+const lookup = (name) => tools.find((tool) => tool.name === name);
 const query = new URLSearchParams(location.search);
-let english = query.get('lang') === 'en';
-let selected,
-  tab = 'ts',
-  revision = 0;
-const t = (zh, en) => (english ? en : zh);
-const pretty = (obj) => JSON.stringify(obj, null, 2);
-const put = (id, text) => {
-  $(id).textContent = text;
-};
-const element = (tag, text) => {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-const label = (tool) =>
-  english ? tool.name.replace(/^get_/, '').replaceAll('_', ' ') : tool.description;
+let selected = lookup(query.get('tool')) ?? lookup(historyTool);
+let english = (query.get('lang') ?? read('lang', 'zh')) === 'en',
+  dark = read('dark', false);
+let favoriteOnly = false,
+  activeRecipe = null,
+  busy = false,
+  revision = 0,
+  tab = 'ts';
+let args, result;
+const saved = read('favorites', []);
+const favorites = new Set(Array.isArray(saved) ? saved : []);
+const put = (id, text) => ($(id).textContent = text);
+const caption = (id, text) => ($(id).querySelector('span').textContent = text);
+for (const n of document.querySelectorAll('[data-icon]')) n.prepend(icon(n.dataset.icon));
+function showTheme() {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  title($('theme'), dark ? t('浅色模式', 'Light mode') : t('深色模式', 'Dark mode')).replaceChildren(
+    icon(dark ? 'sun' : 'moon', 18)
+  );
+}
+const codeOnly = () => !live && !profiles.samples.includes(selected.name);
+function runLabel() {
+  $('run').disabled = busy;
+  if (codeOnly()) {
+    $('run').replaceChildren(icon('braces', 16), el('span', '', t('查看调用代码', 'View code')));
+    $('notice').replaceChildren(
+      icon('info', 14),
+      el('span', '', t('此工具在本地模式下可执行', 'Run this tool in local mode'))
+    );
+    return;
+  }
+  updateNotice();
+  $('run').replaceChildren(
+    icon(busy ? 'clock' : 'play', 16),
+    el(
+      'span',
+      '',
+      busy
+        ? t('查询中…', 'Running…')
+        : live
+          ? t('本机查询', 'Run locally')
+          : t('运行示例', 'Run example')
+    )
+  );
+}
 function localize() {
   document.documentElement.lang = english ? 'en' : 'zh-CN';
-  put(
-    'mode',
-    mode.live ? t('本机 · 实际查询', 'Local · Live') : t('静态 · 模拟数据', 'Static · Fixtures')
-  );
-  put('locale', t('EN', '中文'));
-  put('directory', t('工具目录', 'Tools'));
+  showTheme();
+  caption('editor', t('工具调试', 'Tools'));
+  caption('recipes', t('场景示例', 'Workflows'));
+  caption('locale', t('EN', '中文'));
+  title($('locale'), t('English', '简体中文'));
+  const installLabel = live ? t('本机服务', 'Local server') : t('本地运行', 'Run locally');
+  caption('install', installLabel);
+  title($('install'), installLabel);
+  put('mode', live ? t('本地模式', 'Local') : t('在线演示', 'Demo'));
   put('request', t('请求参数', 'Parameters'));
-  put('reset', t('重置', 'Reset'));
-  put('result', t('查询结果', 'Response'));
-  put('diagnostic', t('覆盖与选源详情', 'Coverage and routing'));
-  put('copy', t('复制', 'Copy'));
-  $('search').placeholder = t('搜索工具或方法', 'Find a tool or method');
-  put(
-    'notice',
-    mode.live
-      ? t(
-          '在本机 Node.js 进程执行，请求将发送到相应的数据提供方。',
-          'Queries run in your local Node.js process and reach the selected providers.'
-        )
-      : t(
-          '这里使用固定的模拟样本。编辑参数可以生成调用代码。实际取数请在本机运行 stock-node-sdk playground。',
-          'Fixtures are illustrative. Edit inputs to generate calls. For live results run stock-node-sdk playground locally.'
-        )
-  );
-  put(
-    'footer',
-    'stock-node-sdk · ' +
-      catalog.version +
-      '   /   ' +
-      t('开发版 · 上游授权信息仅由本地进程读取', 'Development build · Credentials stay in Node.js')
-  );
-}
-function list() {
-  const needle = $('search').value.toLowerCase().trim();
-  const active = profiles[$('profile').value];
-  const list = $('tools');
-  list.replaceChildren();
-  for (const tool of tools.filter(
-    (x) =>
-      active.includes(x.name) &&
-      [x.name, x.description, x.path.join('.')].join(' ').toLowerCase().includes(needle)
-  )) {
-    const button = element('button', tool.name);
-    button.title = label(tool);
-    button.setAttribute('aria-current', String(selected?.name === tool.name));
-    button.onclick = () => choose(tool);
-    list.append(button);
-  }
-  if (!list.childElementCount) list.append(element('p', t('未找到匹配项', 'No tools found')));
-}
-function createField(key, schema, value, required) {
-  const label = element('label');
-  const name = element('span', key + (required ? ' *' : ''));
-  const choices = schema.enum ?? (schema.type === 'boolean' ? [true, false] : null);
-  const control = element(choices ? 'select' : schema.type === 'object' ? 'textarea' : 'input');
-  control.name = key;
-  control.required = required;
-  if (choices) {
-    if (!required)
-      control.add(
-        new Option(t('默认', 'Default') + (schema.default != null ? ' · ' + schema.default : ''), '')
-      );
-    for (const c of choices)
-      control.add(new Option(c === '' ? t('不复权', 'Unadjusted') : String(c), JSON.stringify(c)));
-    if (value != null) control.value = JSON.stringify(value);
-    control.dataset.json = 'yes';
-  } else {
-    if (schema.type === 'number' || schema.type === 'integer') {
-      control.type = 'number';
-      control.step = schema.type === 'integer' ? '1' : 'any';
-    }
-    control.value =
-      value === undefined
-        ? ''
-        : Array.isArray(value)
-          ? value.join(', ')
-          : typeof value === 'object'
-            ? pretty(value)
-            : String(value);
-    control.placeholder =
-      schema.default ?? (schema.type === 'array' ? 'CN:600519, US:AAPL' : schema.type);
-  }
-  label.append(name, control);
-  if (schema.description && !english) label.append(element('small', schema.description));
-  if (schema.type === 'object') label.append(element('small', 'JSON'));
-  $('fields').append(label);
-}
-function args() {
-  const values = {};
-  for (const input of $('fields').querySelectorAll('[name]')) {
-    const schema = selected.inputSchema.properties[input.name];
-    const text = input.value.trim();
-    if (text === '') continue;
-    values[input.name] =
-      input.dataset.json || schema.type === 'object'
-        ? JSON.parse(text)
-        : schema.type === 'array'
-          ? text.split(/[,，\s]+/).filter(Boolean)
-          : input.type === 'number'
-            ? Number(text)
-            : text;
-  }
-  return values;
-}
-const shell = (value) => "'" + String(value).replaceAll("'", "'\\''") + "'";
-function snippets(a) {
-  const method = selected.path.join('.');
-  const options = {},
-    argv = ['stock-node-sdk', ...selected.path];
-  const pos = selected.positional.map((name) => a[name]);
-  const codes = selected.argShape.startsWith('codes');
-  if (codes) pos.push(a.codes ?? []);
-  argv.push(
-    ...pos
-      .flat()
-      .filter((v) => v != null)
-      .map(shell)
-  );
-  const unsupported = [];
-  for (const param of selected.params) {
-    const v = a[param.key];
-    if (v === undefined) continue;
-    options[param.field] = v;
-    if (param.cli === false) {
-      unsupported.push(param.key);
-      continue;
-    }
-    const mapped = Object.entries(param.map ?? {}).find(([, to]) => to === v)?.[0] ?? v;
-    argv.push('--' + param.flag + '=' + shell(mapped));
-  }
-  if (a.indicators) {
-    options.indicators = a.indicators;
-    for (const [key, value] of Object.entries(a.indicators)) {
-      if (Array.isArray(value)) argv.push('--' + key + '=' + shell(value.join(',')));
-      else if (typeof value === 'boolean') argv.push('--' + key + '=' + value);
-      else return snippetsWithComplexIndicator(a, options, pos, method);
-    }
-  }
-  if (['options', 'symbol+options', 'codes+options'].includes(selected.argShape)) pos.push(options);
-  if (tab === 'cli' && unsupported.length)
-    return (
-      t('CLI 没有对应选项，请使用 MCP 或 SDK。', 'Use MCP or the SDK for these options. ') +
-      unsupported.join(', ')
-    );
-  if (tab === 'cli') return argv.join(' ');
-  if (tab === 'mcp')
-    return pretty({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: selected.name, arguments: a },
-    });
-  return typeScript(method, pos);
-}
-function typeScript(method, pos) {
-  return `import { StockNodeSDK } from 'stock-node-sdk'
-
-const sdk = new StockNodeSDK()
-try {
-  const data = await sdk.${method}(${pos.map((v) => JSON.stringify(v) ?? 'undefined').join(', ')})
-  console.log(data)
-} finally {
-  await sdk.close()
-}`;
-}
-function snippetsWithComplexIndicator(a, options, pos, method) {
-  if (tab === 'cli')
-    return t(
-      '该嵌套指标配置请用 TypeScript 或 MCP 调用。',
-      'Use TypeScript or MCP for nested indicator settings.'
-    );
-  if (tab === 'mcp')
-    return pretty({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: selected.name, arguments: a },
-    });
-  return typeScript(method, [...pos, options]);
-}
-function refresh() {
-  try {
-    put('code', snippets(args()));
-  } catch {
-    put('code', t('请检查 JSON 参数', 'Check your JSON input'));
-  }
-}
-function choose(tool) {
-  selected = tool;
-  revision++;
-  list();
-  const current = $('tools').querySelector('[aria-current=true]');
-  if (current)
-    $('tools').scrollTop +=
-      current.getBoundingClientRect().top - $('tools').getBoundingClientRect().top - 32;
-  put('name', tool.name);
-  put('namespace', 'sdk.' + tool.path.join('.') + '  /  ' + tool.tier);
-  put('description', label(tool));
-  $('fields').replaceChildren();
-  for (const [key, prop] of Object.entries(tool.inputSchema.properties)) {
-    createField(key, prop, tool.example[key], tool.inputSchema.required?.includes(key) ?? false);
-  }
-  if (!$('fields').childElementCount)
-    $('fields').append(element('p', t('无需参数', 'No arguments required')));
-  $('run').disabled = false;
-  put('run', mode.live ? t('本机执行 →', 'Run locally →') : t('查看模拟样本 →', 'Show fixture →'));
-  refresh();
-  if (!mode.live) sample();
-  else resetResult();
-}
-function resetResult() {
-  put('data', t('执行后将在这里显示数据。', 'Run the tool to see results.'));
-  put('meta', '—');
-  put('status', '');
-  $('stats').replaceChildren();
-}
-function display(data, meta, routes) {
-  put(
-    'status',
-    !mode.live && meta.partial
-      ? t('模拟 · 部分返回', 'Fixture · Partial')
-      : meta.partial
-        ? t('部分返回', 'Partial')
-        : mode.live
-          ? t('已执行', 'Complete')
-          : t('模拟样本', 'Fixture')
-  );
-  put('data', pretty(data));
-  put('meta', pretty({ ...meta, routes }));
-  const stats = $('stats');
-  stats.replaceChildren();
-  for (const [name, value] of [
-    [t('返回', 'Returned'), meta.returned ?? '—'],
-    [t('缺失', 'Missing'), meta.missingCount ?? 0],
-    [t('备用源', 'Fallback'), meta.degraded ? t('是', 'Yes') : t('否', 'No')],
-    [t('截断', 'Truncated'), meta.truncated ? t('是', 'Yes') : t('否', 'No')],
-  ]) {
-    const card = element('div', name);
-    card.append(element('strong', value));
-    stats.append(card);
-  }
-}
-function sample() {
-  const stamp = '2026-05-08T07:00:00Z';
-  const quotes = [
-    {
-      market: 'CN',
-      code: '600519',
-      name: '贵州茅台',
-      price: 1450.25,
-      changePercent: 1.4,
-      currency: 'CNY',
-      source: 'fixture-a',
-      timestamp: Date.parse(stamp),
-    },
-    {
-      market: 'HK',
-      code: '00700',
-      name: '腾讯控股',
-      price: 506.5,
-      changePercent: 2.1,
-      currency: 'HKD',
-      source: 'fixture-b',
-      timestamp: Date.parse(stamp),
-    },
-  ];
-  const missing = [{ market: 'US', code: 'AAPL', exchange: 'US', assetType: 'stock' }];
-  const fixtures = {
-    get_quotes: { quotes, missing },
-    compare_stocks: { items: quotes, missing, coverage: { requested: 3, returned: 2, partial: true } },
-    get_kline_history: [
-      {
-        date: '2026-05-08',
-        code: 'AAPL',
-        open: 207,
-        high: 213,
-        low: 206,
-        close: 211,
-        volume: 125000,
-        currency: 'USD',
-        tz: 'America/New_York',
-      },
-    ],
-    screen_stocks: {
-      market: 'CN',
-      items: [quotes[0]],
-      coverage: { observed: 3, matched: 1, returned: 1, scope: 'observed' },
-    },
-    get_financial_summary: {
-      items: [
-        {
-          code: '600519',
-          reportDate: '2026-03-31',
-          noticeDate: '2026-04-29',
-          reportingCurrency: 'CNY',
-          roe: 8.1,
-          source: 'fixture-a',
-        },
-      ],
-    },
-    get_trading_sessions: [
-      {
-        market: 'US',
-        date: '2026-11-27',
-        kind: 'half_day',
-        tz: 'America/New_York',
-        periods: [{ open: '09:30', close: '13:00' }],
-      },
-    ],
+  caption('reset', t('重置', 'Reset'));
+  caption('copy', t('复制代码', 'Copy code'));
+  caption('copy-json', t('复制 JSON', 'Copy JSON'));
+  const labels = {
+    menu: t('工具目录', 'Tools'),
+    copy: t('复制代码', 'Copy code'),
+    star: t('收藏此工具', 'Star this tool'),
+    saved: t('仅看收藏', 'Favorites only'),
+    profile: t('工具分组', 'Tool group'),
+    search: t('搜索工具或方法', 'Search tools'),
+    response: t('查询结果', 'Results'),
+    views: t('结果视图', 'Result view'),
+    'save-data': t('下载 JSON', 'Download JSON'),
+    'close-guide': t('关闭', 'Close'),
   };
-  const data = fixtures[selected.name];
-  if (!data) {
-    resetResult();
-    put(
-      'data',
-      t(
-        '此工具没有固定样本。下方可复制调用示例，在本机运行。',
-        'No fixture for this tool. Copy a call below or run locally.'
-      )
-    );
-    put('status', t('仅示例', 'Example only'));
-    return;
-  }
-  const partial = !!data.missing;
-  display(
-    data,
-    {
-      simulated: true,
-      example: selected.example,
-      requested: partial ? 3 : null,
-      returned: partial ? 2 : 1,
-      missingSymbols: partial ? ['US:AAPL'] : [],
-      missingCount: partial ? 1 : 0,
-      partial,
-      degraded: partial,
-      truncated: false,
-      sources: partial ? ['fixture-a', 'fixture-b'] : ['fixture-a'],
-      fetchedAt: '2026-12-14T07:00:05Z',
-      asOf: partial ? { earliest: stamp, latest: stamp } : null,
-      cacheHit: false,
-    },
-    [
-      { provider: 'fixture-a', status: 'success' },
-      ...(partial ? [{ provider: 'fixture-b', status: 'success' }] : []),
-    ]
+  for (const [id, text] of Object.entries(labels)) title($(id), text);
+  $('search').placeholder = labels.search;
+  for (const [i, b] of [...$('views').children].entries())
+    b.querySelector('span').textContent = t(
+      ['图表', '表格', 'JSON', '诊断'],
+      ['Chart', 'Table', 'JSON', 'Diagnostics']
+    )[i];
+  put('next', t('下一批', 'Next batch'));
+  const profile = $('profile').value || 'full';
+  $('profile').replaceChildren();
+  const names = {
+    full: '全部工具',
+    core: '核心工具',
+    research: '研究分析',
+    technical: '技术分析',
+    screening: '选股工具',
+    market: '市场数据',
+    macro: '宏观数据',
+  };
+  const option = (key, name) => new Option(name + '  (' + profiles[key].length + ')', key);
+  $('profile').add(option('full', t('全部工具', 'All tools')));
+  $('profile').add(option('samples', t('带模拟样本', 'Sample data')));
+  const groups = attr(el('optgroup'), { label: t('MCP 工具组', 'MCP profiles') });
+  for (const key of Object.keys(profiles).filter((k) => !['full', 'samples'].includes(k)))
+    groups.append(option(key, t(names[key] || key, key)));
+  $('profile').append(groups);
+  $('profile').value = profile;
+  put('version', 'v' + version);
+  runLabel();
+  expand($('response').classList.contains('expanded'));
+  gallery(lookup, openStep);
+}
+function updateNotice() {
+  $('notice').replaceChildren(
+    icon('info', 14),
+    el(
+      'span',
+      '',
+      live
+        ? t('点击查询后由本机 Node.js 执行', 'Run via your local Node.js process')
+        : t('仅使用模拟数据，不请求真实行情', 'Simulated data · No provider requests')
+    )
   );
 }
-$('form').oninput = () => {
+function guide() {
+  const root = $('guide-body');
+  put(
+    'guide-title',
+    live ? t('本机服务', 'Local server') : t('在本地运行 Playground', 'Run Playground locally')
+  );
+  root.replaceChildren(
+    el(
+      'p',
+      '',
+      live
+        ? t(
+            '服务仅监听本机地址。点击本机查询时，SDK 会按工具选择数据源。',
+            'The server listens on loopback. Running a query lets the SDK select providers.'
+          )
+        : t(
+            '在线演示只使用固定模拟样本。在安装了独立开发版的终端运行以下命令，即可使用真实 SDK。',
+            'This demo uses synthetic samples. With the standalone development build installed, start the local SDK in a terminal.'
+          )
+    )
+  );
+  const command = live ? location.origin : 'stock-node-sdk playground';
+  const code = el('div', 'command');
+  code.append(
+    el('code', '', command),
+    title(
+      button('', 'icon-btn', () => copy(command), 'copy'),
+      t('复制', 'Copy')
+    )
+  );
+  root.append(code);
+  if (!live)
+    root.append(
+      el(
+        'p',
+        '',
+        t(
+          '打开终端显示的 127.0.0.1 地址。源码开发可在项目根目录执行以下命令。',
+          'Open the 127.0.0.1 URL printed in the terminal. From a source checkout use the following command.'
+        )
+      ),
+      el('code', 'dev-command', 'pnpm build && node dist/cli.js playground')
+    );
+  root.append(
+    el(
+      'p',
+      'hint',
+      t(
+        '需要 Node.js 18.17+。凭据只在启动进程的环境中配置。按 Ctrl+C 停止服务。',
+        'Requires Node.js 18.17+. Configure credentials only in the process environment. Stop with Ctrl+C.'
+      )
+    )
+  );
+  $('guide').showModal();
+}
+function directory() {
+  $('star').setAttribute('aria-pressed', String(favorites.has(selected.name)));
+  $('saved').setAttribute('aria-pressed', String(favoriteOnly));
+  list(tools, profiles, selected, favorites, favoriteOnly, (tool) => choose(tool));
+}
+function revealCurrent() {
+  const nav = $('tools'),
+    item = nav.querySelector('[aria-current=true]');
+  if (!item || !nav.clientHeight) return;
+  const frame = nav.getBoundingClientRect(),
+    box = item.getBoundingClientRect();
+  if (box.top < frame.top || box.bottom > frame.bottom)
+    nav.scrollTop += box.top - frame.top - nav.clientHeight / 2;
+}
+function drawer(on) {
+  document.body.classList.toggle('drawer', on);
+  if (on) revealCurrent();
+  $('shade').hidden = !on;
+  $('menu').setAttribute('aria-expanded', String(on));
+}
+function expand(on) {
+  $('response').classList.toggle('expanded', on);
+  document.body.classList.toggle('locked', on);
+  title($('expand'), on ? t('退出放大', 'Collapse') : t('放大结果', 'Expand')).replaceChildren(
+    icon(on ? 'shrink' : 'expand')
+  );
+}
+function switchPage(recipes) {
+  $('workbench').hidden = recipes;
+  $('gallery').hidden = !recipes;
+  for (const id of ['editor', 'recipes'])
+    $(id).setAttribute('aria-current', recipes === (id === 'recipes') ? 'page' : 'false');
+  drawer(false);
+  window.scrollTo(0, 0);
+}
+function openStep(index, step) {
+  $('profile').value = 'full';
+  $('search').value = '';
+  favoriteOnly = false;
+  choose(lookup(recipes[index][5][step]), index);
+}
+function heading() {
+  put('name', toolName(selected));
+  put('namespace', 'sdk.' + selected.path.join('.'));
+  $('name').title = selected.name;
+  put(
+    'description',
+    selected.name === historyTool
+      ? t(
+          '查询 A 股、港股和美股的历史行情，支持多种周期与复权方式。',
+          'Historical prices for Chinese, Hong Kong and US equities with adjustable intervals and price bases.'
+        )
+      : t(selected.description, selected.name + ' · MCP ' + selected.tier)
+  );
+  stepper(activeRecipe, selected, lookup, openStep, () => {
+    activeRecipe = null;
+    heading();
+  });
+  const presets = $('presets');
+  presets.replaceChildren();
+  if (selected.name === historyTool) {
+    presets.append(el('span', '', t('快速示例', 'Examples')));
+    for (const s of symbols) presets.append(button(alias(s), 'preset', () => changeMarket(s, true)));
+  }
+}
+function refreshCode() {
+  $('mcp-hint').hidden = tab !== 'mcp' || selected.tier === 'core';
+  put(
+    'mcp-hint',
+    t('在 MCP 服务中启用此工具　', 'Enable this tool in the MCP server · ') +
+      'STOCK_SDK_MCP_TOOLS=' +
+      selected.name
+  );
+  $('validation').hidden = true;
+  try {
+    args = getArgs(selected);
+    highlight($('code'), snippet(selected, args, tab));
+    $('copy').disabled = false;
+  } catch (err) {
+    args = null;
+    $('validation').hidden = false;
+    put('validation', err.message);
+    put('code', t('请修正参数后生成调用代码。', 'Fix the inputs to generate code.'));
+    $('copy').disabled = true;
+  }
+  for (const [i, b] of [...$('presets').querySelectorAll('button')].entries())
+    b.setAttribute(
+      'aria-pressed',
+      String(symbols[i].code === args?.symbol && symbols[i].market === args?.market)
+    );
+}
+function render(next) {
+  result = next;
+  showResult(selected, args, result, live, () => reset(), guide);
+}
+function preview() {
+  setView('visual');
+  if (!args) return render({ state: 'invalid', message: $('validation').textContent });
+  const sample = example(selected, args);
+  render(live && sample.state ? { state: 'changed' } : sample);
+}
+function reset(values = defaults(selected)) {
   revision++;
-  refresh();
-  if (mode.live) resetResult();
-};
-$('form').onsubmit = async (event) => {
-  event.preventDefault();
-  if (!mode.live) {
-    sample();
+  buildForm(selected, values, changeMarket);
+  refreshCode();
+  preview();
+}
+function changeMarket(stock, restore = false) {
+  const values =
+    restore || !args ? defaults(selected, stock) : { ...args, market: stock.market, symbol: stock.code };
+  delete values.exchange;
+  reset(values);
+}
+function choose(tool, recipe = null) {
+  selected = tool;
+  activeRecipe = recipe;
+  switchPage(false);
+  heading();
+  directory();
+  revealCurrent();
+  runLabel();
+  reset();
+  const url = new URL(location.href);
+  url.searchParams.set('tool', tool.name);
+  history.replaceState(null, '', url);
+}
+async function run(event) {
+  event?.preventDefault();
+  if (busy) return;
+  refreshCode();
+  if (args && codeOnly()) {
+    $('code').focus({ preventScroll: true });
+    $('code').scrollIntoView({ block: 'center' });
     return;
   }
-  const index = ++revision;
-  resetResult();
-  $('run').disabled = true;
-  put('status', t('查询中', 'Running'));
+  if (args && event && window.matchMedia('(max-width: 760px)').matches)
+    $('response').scrollIntoView({ block: 'start' });
+  if (!live || !args) {
+    preview();
+    if (!live && result.meta?.simulated) toast(t('已加载模拟数据', 'Sample loaded'));
+    return;
+  }
+  busy = true;
+  runLabel();
+  setView('visual');
+  const index = ++revision,
+    start = performance.now();
+  render({ state: 'loading' });
   try {
     const response = await fetch('./run', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Stock-Playground': '1' },
-      body: JSON.stringify({ name: selected.name, arguments: args() }),
+      body: JSON.stringify({ name: selected.name, arguments: args }),
     });
     const payload = await response.json();
     if (index !== revision) return;
-    if (!response.ok || payload.isError) {
-      put('meta', pretty(payload._meta ?? {}));
-      throw new Error(payload.error ?? payload.content[0].text);
-    }
+    const elapsed = Math.round(performance.now() - start);
+    if (!response.ok || payload.isError)
+      return render({
+        error: payload.error || payload.content?.[0]?.text || response.statusText,
+        meta: payload._meta ?? {},
+        elapsed,
+      });
     const { data, meta } = JSON.parse(payload.content[0].text);
-    display(data, meta, payload._meta?.routes);
+    render({ data, meta: { ...payload._meta, ...meta }, elapsed });
   } catch (error) {
-    if (index === revision) {
-      put('data', error.message);
-      put('status', t('错误', 'Error'));
-    }
+    if (index === revision) render({ error: error.message, meta: {} });
   } finally {
-    $('run').disabled = false;
+    busy = false;
+    runLabel();
   }
+}
+$('form').oninput = () => {
+  revision++;
+  refreshCode();
+  render(
+    args
+      ? { state: codeOnly() ? 'unavailable' : 'changed' }
+      : { state: 'invalid', message: $('validation').textContent }
+  );
 };
-for (const [key, names] of Object.entries(profiles))
-  $('profile').add(new Option(key + ' · ' + names.length, key));
-$('profile').value = 'full';
-$('search').oninput = list;
+$('form').onsubmit = run;
+$('next').onclick = () => {
+  const { nextPageToken, snapshotId } = result.data;
+  if (busy) return;
+  const fields = $('form').elements;
+  if (nextPageToken) fields.namedItem('pageToken').value = nextPageToken;
+  else fields.namedItem('page').value = (args.page ?? 1) + 1;
+  if (live && snapshotId && fields.namedItem('snapshotId'))
+    fields.namedItem('snapshotId').value = snapshotId;
+  run();
+};
+$('reset').onclick = () => reset();
+$('search').oninput = directory;
 $('profile').onchange = () => {
   $('search').value = '';
-  if (!profiles[$('profile').value].includes(selected.name))
-    choose(tools.find((x) => profiles[$('profile').value].includes(x.name)));
-  else list();
+  const active = profiles[$('profile').value];
+  if (!active.includes(selected.name) && !favoriteOnly) choose(lookup(active[0]));
+  else directory();
 };
-$('reset').onclick = () => choose(selected);
+$('star').onclick = () => {
+  const name = selected.name;
+  if (favorites.has(name)) favorites.delete(name);
+  else favorites.add(name);
+  save('favorites', [...favorites]);
+  directory();
+};
+$('saved').onclick = () => {
+  favoriteOnly = !favoriteOnly;
+  directory();
+};
+$('menu').onclick = () => drawer($('shade').hidden);
+$('shade').onclick = () => drawer(false);
+$('install').onclick = guide;
+$('close-guide').onclick = () => $('guide').close();
+$('theme').onclick = () => {
+  dark = !dark;
+  save('dark', dark);
+  showTheme();
+};
 $('locale').onclick = () => {
   english = !english;
+  save('lang', english ? 'en' : 'zh');
+  const params = new URL(location.href);
+  params.searchParams.set('lang', english ? 'en' : 'zh');
+  history.replaceState(null, '', params);
+  const before = [...$('fields').querySelectorAll('[name]')].map((n) => [n.name, n.value]);
+  const more = $('fields').querySelector('details')?.open;
   localize();
-  choose(selected);
+  directory();
+  heading();
+  buildForm(selected, args ?? defaults(selected), changeMarket);
+  for (const [key, value] of before) $('form').elements.namedItem(key).value = value;
+  const details = $('fields').querySelector('details');
+  if (details) details.open = !!more;
+  refreshCode();
+  render(result);
 };
-for (const button of $('tabs').children)
-  button.onclick = () => {
-    tab = button.dataset.tab;
-    for (const other of $('tabs').children) other.setAttribute('aria-pressed', String(other === button));
-    refresh();
+$('expand').onclick = () => expand(!$('response').classList.contains('expanded'));
+$('recipes').onclick = () => switchPage(true);
+$('editor').onclick = () => switchPage(false);
+for (const b of $('views').children) b.onclick = () => setView(b.dataset.view);
+for (const b of $('tabs').children)
+  b.onclick = () => {
+    tab = b.dataset.tab;
+    for (const other of $('tabs').children) attr(other, { 'aria-pressed': other === b });
+    refreshCode();
   };
-$('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('code').textContent);
-    put('copy', t('已复制', 'Copied'));
-  } catch {
-    put('copy', t('请手动复制', 'Select text to copy'));
+$('copy').onclick = () => copy($('code').textContent);
+document.addEventListener('keydown', (event) => {
+  if ($('guide').open) return;
+  if (event.key === 'Escape') {
+    expand(false);
+    drawer(false);
   }
-  setTimeout(() => put('copy', t('复制', 'Copy')), 1800);
-};
+  if (
+    event.key === '/' &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !/^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)
+  ) {
+    event.preventDefault();
+    expand(false);
+    if (window.matchMedia('(max-width: 960px)').matches) drawer(true);
+    $('search').focus();
+  }
+});
 localize();
-choose(tools.find((x) => x.name === query.get('tool')) ?? tools.find((x) => x.name === 'get_quotes'));
+choose(selected);

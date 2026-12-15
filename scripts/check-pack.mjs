@@ -1,7 +1,8 @@
 // Exercise the tarball from a separate project. No workspace or source imports.
 import { once } from 'node:events';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -42,12 +43,23 @@ try {
   `
   );
   run(process.execPath, ['consumer.mjs']);
+  // Type-check every default Playground call against the published declaration surface.
+  const playground = join(temp, 'node_modules/stock-node-sdk/dist/playground');
+  const { snippet } = await import(pathToFileURL(join(playground, 'forms.js')).href);
+  const { defaults } = await import(pathToFileURL(join(playground, 'samples.js')).href);
+  const { tools } = JSON.parse(readFileSync(join(playground, 'catalog.json'), 'utf8'));
+  const calls = tools.map((tool, index) => {
+    const code = snippet(tool, defaults(tool), 'ts');
+    assert.match(code, /^import \{ StockNodeSDK \} from 'stock-node-sdk'/);
+    return `async function example${index}() {\n${code.slice(code.indexOf('\n'))}\n}`;
+  });
   const sample = [
     "import { StockNodeSDK } from 'stock-node-sdk'",
     "import { NODE_MCP_TOOLS } from 'stock-node-sdk/mcp'",
     'const sdk = new StockNodeSDK()',
     "const data = sdk.quotes.cn(['600519'])",
     'NODE_MCP_TOOLS[0].invoke(sdk, {})',
+    ...calls,
     ...Object.keys(surface)
       .filter((k) => k !== 'index')
       .map((k) => "import 'stock-node-sdk/" + k + "'"),
@@ -92,6 +104,12 @@ try {
     assert.equal(catalog.version, pkg.version);
     assert(catalog.tools.some((t) => t.name === 'get_quotes'));
     assert.match(await (await fetch(url)).text(), /stock-node-sdk/);
+    for (const file of readdirSync(playground).filter((name) => name.endsWith('.js'))) {
+      const resource = await fetch(url + file);
+      assert.equal(resource.status, 200, file);
+      assert.match(resource.headers.get('content-type'), /javascript/);
+      await resource.arrayBuffer();
+    }
   } finally {
     clearTimeout(timer);
     local.kill();

@@ -3,70 +3,167 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <title>Playground · stock-node-sdk</title>
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./app.js"></script>
   </head>
   <body>
-    <header>
+    <header class="top">
+      <button
+        id="menu"
+        class="icon-btn mobile"
+        data-icon="menu"
+        aria-controls="sidebar"
+        aria-expanded="false"
+        aria-label="工具目录"
+      ></button>
       <div class="brand">
-        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="8" fill="#086752" />
-          <path d="M8 12v14M16 5v20M24 7v12" stroke="white" stroke-width="1.4" />
-          <path d="M8 15v7M16 11v9M24 9v6" stroke="#acf4c6" stroke-width="4" />
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#008969" />
+          <path d="M7 16L11.5 13V24L7 27ZM14 10L18.5 7V21L14 24ZM21 7L25.5 4V15L21 18Z" fill="white" />
         </svg>
-        <strong>stock-node-sdk</strong><span class="divider">/</span>Playground
+        <strong>stock-node-sdk</strong>
+        <span class="brand-divider">/</span><span>Playground</span>
       </div>
-      <div class="bar"><span id="mode"></span><button id="locale" type="button">EN</button></div>
+      <nav class="top-tabs" aria-label="Playground">
+        <button id="editor" aria-current="page" data-icon="sliders"><span>工具调试</span></button>
+        <button id="recipes" data-icon="layers"><span>场景示例</span></button>
+      </nav>
+      <div class="utilities">
+        <span id="mode" class="badge"></span>
+        <button id="locale" class="icon-btn" data-icon="globe" aria-label="English">
+          <span>EN</span>
+        </button>
+        <button id="theme" class="icon-btn" aria-label="深色模式"></button>
+        <button id="install" class="ink-btn" data-icon="terminal"><span>本地运行</span></button>
+      </div>
     </header>
-    <main>
-      <aside>
-        <h2 id="directory"></h2>
-        <input id="search" type="search" aria-label="Search tools" placeholder="搜索工具或方法" />
-        <select id="profile" aria-label="Tool profile"></select>
-        <nav id="tools" aria-label="MCP tools"></nav>
-      </aside>
-      <section id="workspace">
-        <div id="intro">
+    <div id="shade" hidden></div>
+    <aside id="sidebar">
+      <div class="filter-area">
+        <div class="search-field" data-icon="search">
+          <input
+            id="search"
+            type="search"
+            autocomplete="off"
+            aria-label="搜索工具"
+            placeholder="搜索工具或方法"
+          />
+          <kbd>/</kbd>
+        </div>
+        <div class="filter-line">
+          <div class="select-wrap" data-icon="chevron">
+            <select id="profile" aria-label="工具分组"></select>
+          </div>
+          <button
+            class="icon-btn"
+            id="saved"
+            data-icon="star"
+            aria-pressed="false"
+            aria-label="收藏"
+          ></button>
+        </div>
+      </div>
+      <nav id="tools" aria-label="MCP tools"></nav>
+      <div class="side-foot"><span id="version"></span><span id="tool-count"></span></div>
+    </aside>
+    <main id="workspace">
+      <div id="gallery" hidden></div>
+      <div id="workbench">
+        <div id="steps" hidden></div>
+        <div class="heading">
           <div>
-            <div class="eyebrow" id="namespace"></div>
-            <h1 id="name">Playground</h1>
+            <div class="title-line">
+              <h1 id="name">Playground</h1>
+              <button
+                id="star"
+                class="icon-btn"
+                data-icon="star"
+                aria-pressed="false"
+                aria-label="收藏"
+              ></button>
+              <span id="namespace" class="mono"></span>
+            </div>
             <p id="description"></p>
           </div>
-          <button type="button" id="reset">重置</button>
+          <div id="presets"></div>
         </div>
-        <div class="notice" id="notice"></div>
         <div class="columns">
-          <article>
-            <h2 id="request"></h2>
-            <form id="form">
+          <section class="panel request">
+            <div class="panel-head">
+              <h2 data-icon="sliders"><span id="request">请求参数</span></h2>
+              <button id="reset" type="button" class="quiet" data-icon="reset"><span>重置</span></button>
+            </div>
+            <form id="form" autocomplete="off" novalidate>
               <div id="fields"></div>
-              <button type="submit" id="run" disabled>查看样本</button>
+              <div class="form-end">
+                <p id="validation" role="alert" hidden></p>
+                <button type="submit" id="run" class="primary" disabled><span>运行示例</span></button>
+                <div id="notice"></div>
+              </div>
             </form>
-          </article>
-          <article id="response">
-            <h2><span id="result"></span><span id="status" role="status"></span></h2>
-            <div id="stats"></div>
-            <pre id="data" tabindex="0"></pre>
-            <details>
-              <summary id="diagnostic"></summary>
-              <pre id="meta"></pre>
-            </details>
-          </article>
+          </section>
+          <section class="panel response" id="response" aria-label="查询结果">
+            <div class="panel-head">
+              <nav id="views" class="tabs" aria-label="结果视图">
+                <button type="button" data-view="visual" data-icon="plot" aria-pressed="true">
+                  <span>图表</span>
+                </button>
+                <button type="button" data-view="table" data-icon="table"><span>表格</span></button>
+                <button type="button" data-view="json" data-icon="braces"><span>JSON</span></button>
+                <button type="button" data-view="diagnostic" data-icon="pulse" id="diagnostic">
+                  <span>诊断</span>
+                </button>
+              </nav>
+              <div class="row result-actions">
+                <button
+                  class="icon-btn"
+                  id="save-data"
+                  data-icon="download"
+                  aria-label="下载 JSON"
+                ></button>
+                <button class="icon-btn" id="expand" data-icon="expand" aria-label="放大"></button>
+              </div>
+            </div>
+            <div id="state" role="status" hidden></div>
+            <div class="output" id="output">
+              <div id="visual"></div>
+              <div id="table" hidden></div>
+              <div id="json" hidden>
+                <button class="quiet" id="copy-json" data-icon="copy"><span>复制 JSON</span></button>
+                <pre id="data" tabindex="0"></pre>
+              </div>
+              <div id="diagnostics" hidden></div>
+            </div>
+            <div class="result-footer" id="result-footer">
+              <div id="stats"></div>
+              <button id="next" type="button" class="quiet" hidden>下一页</button>
+              <button type="button" id="status"></button>
+            </div>
+          </section>
         </div>
         <section class="snippets">
-          <div class="bar">
-            <div id="tabs">
-              <button data-tab="ts" aria-pressed="true">TypeScript</button>
-              <button data-tab="cli">CLI</button><button data-tab="mcp">MCP</button>
-            </div>
-            <button id="copy">复制</button>
+          <div class="panel-head">
+            <nav id="tabs" class="tabs" aria-label="Code">
+              <button data-tab="ts" aria-pressed="true"><b>TS</b>TypeScript</button>
+              <button data-tab="cli" data-icon="terminal">CLI</button>
+              <button data-tab="mcp" data-icon="network">MCP</button>
+            </nav>
+            <button type="button" id="copy" class="quiet" data-icon="copy"><span>复制代码</span></button>
           </div>
+          <p id="mcp-hint" hidden></p>
           <pre id="code" tabindex="0"></pre>
         </section>
-        <footer id="footer"></footer>
-      </section>
+      </div>
     </main>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <div class="panel-head">
+        <h2 id="guide-title"></h2>
+        <button class="icon-btn" id="close-guide" data-icon="x" aria-label="关闭"></button>
+      </div>
+      <div id="guide-body"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
   </body>
 </html>

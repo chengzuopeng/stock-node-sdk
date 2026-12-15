@@ -8,6 +8,7 @@ import { StockNodeSDK } from '../src/sdk';
 import { resolveSdkMethod } from '../src/spec/resolve';
 import { validateArgs } from '../src/mcp/server';
 import type { ToolDef } from '../src/mcp/types';
+import { playgroundAssets } from '../src/playgroundAssets';
 import { PROMPT_SPECS } from '../src/spec/prompts';
 
 const mode = process.argv[2] ?? 'generate';
@@ -123,7 +124,7 @@ const save = (file: string, value: string, tracked = false) => {
   writeFileSync(file, value);
 };
 function stageAssets(path: string) {
-  for (const file of ['index.html', 'styles.css', 'app.js'])
+  for (const file of playgroundAssets)
     cpSync('playground/' + file, path + '/' + file);
   save(path + '/mode.json', '{"live":false}\n');
   save(path + '/catalog.json', JSON.stringify({ version, profiles, tools }));

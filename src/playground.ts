@@ -3,13 +3,20 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { dirname, join } from 'node:path';
 import { dispatchMessage, NODE_MCP_TOOLS, type DispatchContext } from './mcp';
 import { StockNodeSDK } from './sdk';
+import { playgroundAssets } from './playgroundAssets';
 
-const assets = new Map([
+const assets = new Map<string, [string, string]>([
   ['/', ['index.html', 'text/html']],
-  ['/app.js', ['app.js', 'text/javascript']],
-  ['/styles.css', ['styles.css', 'text/css']],
   ['/catalog.json', ['catalog.json', 'application/json']],
 ]);
+for (const file of playgroundAssets) {
+  const mime = file.endsWith('.js')
+    ? 'text/javascript'
+    : file.endsWith('.css')
+      ? 'text/css'
+      : 'text/html';
+  assets.set('/' + file, [file, mime]);
+}
 const json = (res: ServerResponse, status: number, value: unknown) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(value));

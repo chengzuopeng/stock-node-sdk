@@ -146,6 +146,7 @@ node dist/cli.js agent screenStocks --market CN --minChange 2.5 --pageSize 20 --
 ## 独立文档与 Playground
 
 ```sh
+pnpm build
 pnpm docs:generate
 pnpm build:docs
 pnpm dev:docs
@@ -155,6 +156,10 @@ node dist/cli.js playground
 
 [中文入口](website/index.md) · [English](website/en/index.md) · [MCP 配置](website/mcp/index.md) · [数据口径](website/guide/quality.md) · [Agent 工具](docs/agent-tools.md)
 
-网站上的 Playground 使用六组固定的模拟样本，其余工具支持表单与代码预览。静态站不向数据源发送查询。安装独立 tarball 后，运行 `stock-node-sdk playground` 可在本机执行工具，默认监听 `127.0.0.1` 随机端口。数据源授权信息从本地 Node.js 环境读取。运行 `pnpm test:playground` 检查两种模式，需要 Chromium，亦可设置 `CHROMIUM_PATH`。
+在文档站的 Playground 选择「带模拟样本」，可试用 24 个工具和 6 组研究场景。所有工具都能生成 TypeScript、CLI 和 MCP 调用。在线演示只使用合成数据，参数超出样本范围时会显示提示。切换到「诊断」可查看数据缺失、来源尝试与截断信息。
+
+本地版由开发版 CLI 提供，默认监听 `127.0.0.1` 随机端口。安装独立 tarball 后也可运行 `stock-node-sdk playground`。打开终端输出的地址，点击「本机查询」才能发起实际调用。提供方凭据仅从启动进程的环境读取。详见[使用说明](website/guide/cli.md#playground)。
+
+先构建 SDK 和文档站，再用 `pnpm test:playground` 检查两种模式。测试需要 Chromium，可通过 `CHROMIUM_PATH` 指定路径。
 
 变更方法或工具后运行 `pnpm docs:generate`，提交更新的中英文索引。CI 运行 `pnpm docs:check` 核对注册表、参数示例与索引，构建产物含 `tools.json`、`llms.txt` 和 `llms-full.txt`。
