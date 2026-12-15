@@ -52,7 +52,15 @@ try {
   assert.equal(await page.locator('#tools button').count(), tools.length);
   assert.equal(await page.locator('.candle').count(), 66);
   assert.match(await text('code'), /sdk.kline.history/);
+  const daily = await json('data');
+  const displayClose = (bar) => bar.close.toLocaleString('en-US', { minimumFractionDigits: 2 });
+  assert.equal(await page.locator('.ohlc b').last().textContent(), displayClose(daily.at(-1)));
+  assert.equal(
+    (await text('code')).split('\n').length,
+    (await page.locator('#code').getAttribute('data-lines')).split('\n').length
+  );
   await page.locator('.plot svg').press('ArrowLeft');
+  assert.equal(await page.locator('.ohlc b').last().textContent(), displayClose(daily.at(-2)));
   assert.match(await page.locator('.plot-tip').innerText(), /2025-09-29/);
   await page.locator('.ma5').click();
   assert.equal(await page.locator('.ma5').getAttribute('aria-pressed'), 'false');
@@ -65,6 +73,10 @@ try {
   await page.locator('#table th button').first().click();
   await page.locator('#table th button').first().click();
   assert.equal(await page.locator('#table td').first().textContent(), '2025-09-30');
+  assert.equal(
+    await page.locator('#table tbody tr').first().locator('td').nth(5).textContent(),
+    displayClose(daily.at(-1))
+  );
   await page.locator('#table .paging button').last().click();
   assert.match(await page.locator('#table .paging').innerText(), /26–50/);
   await page.click('[data-view="json"]');
@@ -94,6 +106,18 @@ try {
   await page.keyboard.press('Escape');
 
   await page.goto(docs + '?tool=get_quotes');
+  await page.click('[data-view=table]');
+  const columns = await page
+    .locator('#table th button')
+    .evaluateAll((buttons) => buttons.map((b) => b.title));
+  assert.deepEqual(columns.slice(0, 6), [
+    'market',
+    'code',
+    'name',
+    'price',
+    'changePercent',
+    'currency',
+  ]);
   await page.click('#diagnostic');
   assert.deepEqual((await json('meta')).missingSymbols, ['US:AAPL']);
   assert.match(await text('diagnostics'), /TIMEOUT/);
@@ -131,6 +155,7 @@ try {
   await page.click('#saved');
   await page.click('#recipes');
   assert.equal(await page.locator('.recipe').count(), 6);
+  assert.equal(await page.locator('.recipe .illustration').count(), 6);
   await page.locator('.recipe').nth(1).click();
   await page.locator('#steps button').nth(2).click();
   await page.selectOption('.metric', 'netIncome');
@@ -187,12 +212,33 @@ try {
   await page.fill('#search', '历史 K 线');
   await choose('get_kline_history');
   await page.waitForSelector('.candle');
+  assert.equal(await page.locator('#params-toggle').getAttribute('aria-expanded'), 'false');
+  assert(await page.isHidden('#fields'));
+  assert.match(await text('params-brief'), /600519.*日线.*前复权/);
+  await page.click('#params-toggle');
+  assert(await page.isVisible('#fields'));
+  await page.selectOption('[name=period]', JSON.stringify('monthly'));
+  await page.click('#run');
+  assert(await page.isHidden('#fields'));
+  assert.match(await text('params-brief'), /月线/);
+  assert.equal((await json('data')).length, 3);
+  await page.click('#params-toggle');
+  await page.click('#reset');
+  await page.click('#params-toggle');
   for (const lang of ['zh-CN', 'en']) {
     if (lang === 'en') await page.click('#locale');
-    for (const width of [320, 375, 768, 961, 1024]) {
+    for (const width of [320, 375, 390, 760, 768, 961, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 812 });
       const overflow = await page.evaluate(() =>
-        ['html', 'header.top', '.response .panel-head'].filter((selector) => {
+        [
+          'html',
+          'header.top',
+          '.response .panel-head',
+          '.legend',
+          '.chart',
+          '.request .panel-head',
+          '.side-foot',
+        ].filter((selector) => {
           const element = document.querySelector(selector);
           return (
             element.scrollWidth > element.clientWidth + 1 ||

@@ -160,7 +160,7 @@ export const recipes = [
     'candles',
     '跨市场行情对比',
     'Compare markets',
-    '对比三地报价，核对缺失标的，再查看日线与分时走势。',
+    '对比三地报价，查看缺失标的、日线与分时走势。',
     'Check coverage across three markets, then inspect daily and intraday prices.',
     ['get_quotes', 'compare_stocks', historyTool, 'get_kline_intraday'],
   ],
@@ -176,7 +176,7 @@ export const recipes = [
     'plot',
     '估值区间分析',
     'Valuation analysis',
-    '查看价格和估值走势，结合历史分位判断当前水平。',
+    '对照价格与估值走势，查看当前估值的历史分位。',
     'Compare price and valuation trends with historical percentiles.',
     [historyTool, 'get_valuation_history', 'get_valuation_percentiles'],
   ],
@@ -184,7 +184,7 @@ export const recipes = [
     'pie',
     '指数成分追踪',
     'Index tracking',
-    '选择指数，检查成分权重，再查看调入与调出记录。',
+    '查看指数成分股、权重与历次调仓记录。',
     'Look up an index, its weights and changes.',
     ['list_indices', 'get_index_constituents', 'get_index_changes'],
   ],
@@ -192,7 +192,7 @@ export const recipes = [
     'layers',
     '机构持仓研究',
     'Institutional holdings',
-    '从披露文件进入持仓明细，再按证券查看机构样本。',
+    '从披露文件查持仓明细，再按证券查持有机构。',
     'Inspect a filing, its positions and a security across a holder sample.',
     ['list_holding_filings', 'get_holding_positions', 'get_holdings_by_security'],
   ],
@@ -205,6 +205,43 @@ export const recipes = [
     ['get_trading_sessions', 'get_calendar_events', 'get_stock_news'],
   ],
 ];
+// Miniatures are decorative and never encode a quote or a live result.
+const illustrations = {
+  candles: [
+    'M2 43 14 35 24 38 38 22 49 27 63 14 75 18 86 12 99 17 116 4',
+    'M2 34 16 26 29 32 41 29 55 36 68 24 78 29 98 20 109 24 116 21',
+  ],
+  building: [
+    'M5 49V38h8v11zm17 0V28h8v21zm17 0V32h8v17zm17 0V19h8v30zm17 0V26h8v23zm17 0V12h8v37zm17 0V4h8v45z',
+    'M9 29 26 19 43 23 60 9 77 17 94 4',
+  ],
+  plot: [
+    'M1 48C25 47 31 35 45 15Q60 -6 75 15C89 35 95 47 119 48',
+    'M1 48C25 47 31 35 45 15Q60 -6 75 15V48Z',
+  ],
+  pie: [
+    'M95 4a22 22 0 1 1-22 22h22Z M89 0a22 22 0 0 0-22 22h22Z',
+    'M3 12H57V18H3ZM3 24H40V30H3ZM3 36H49V42H3Z',
+  ],
+  layers: [
+    'M9 23v24h30V23zm36-9v33h30V14zm36-9v42h30V5z',
+    'M9 23v13h30V23zm36-9v14h30V14zm36-9v14h30V5z',
+  ],
+  calendar: [
+    'M5 11h11v11H5ZM25 11h11v11H25ZM45 11h11v11H45ZM65 11h11v11H65ZM85 11h11v11H85ZM105 11h11v11H105ZM5 30h11v11H5ZM25 30h11v11H25ZM45 30h11v11H45ZM65 30h11v11H65ZM85 30h11v11H85ZM105 30h11v11H105Z',
+    'M25 11h11v11H25ZM65 30h11v11H65ZM105 11h11v11H105Z',
+  ],
+};
+function art(glyph) {
+  const svg = attr(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), {
+    viewBox: '0 0 120 52',
+    class: 'illustration',
+    'aria-hidden': true,
+  });
+  for (const d of illustrations[glyph])
+    svg.append(attr(document.createElementNS(svg.namespaceURI, 'path'), { d }));
+  return svg;
+}
 export function gallery(lookup, open) {
   const root = $('gallery');
   root.replaceChildren(
@@ -220,12 +257,18 @@ export function gallery(lookup, open) {
   );
   const grid = el('div', 'recipe-grid');
   for (const [i, [glyph, zh, en, desc, description, tools]] of recipes.entries()) {
-    const card = button('', 'panel recipe', () => open(i, 0));
-    const top = el('div', 'row');
-    top.append(icon(glyph, 25), el('span', '', tools.length + t(' 步', ' steps')), icon('arrow', 18));
-    card.append(top, el('strong', '', t(zh, en)), el('p', '', t(desc, description)));
+    const card = button('', 'panel recipe recipe-' + glyph, () => open(i, 0));
+    const top = el('div', 'recipe-art');
+    top.append(icon(glyph, 26), art(glyph));
+    const name = el('strong', '', t(zh, en));
+    name.append(icon('arrow', 18));
+    const info = el('div', 'recipe-label', tools.length + t(' 个步骤', ' steps'));
+    card.append(top, info, name, el('p', '', t(desc, description)));
     const steps = el('div', 'recipe-list');
-    for (const name of tools) steps.append(el('span', '', toolName(lookup(name))));
+    for (const name of tools) {
+      if (steps.childElementCount) steps.append(icon('right', 12));
+      steps.append(el('span', '', toolName(lookup(name))));
+    }
     card.append(steps);
     grid.append(card);
   }
@@ -241,8 +284,8 @@ export function stepper(active, selected, lookup, open, close) {
   steps.forEach((name, i) =>
     root.append(
       attr(
-        button(i + 1 + ' ' + toolName(lookup(name)), '', () => open(active, i)),
-        { 'aria-pressed': name === selected.name }
+        button(toolName(lookup(name)), 'step', () => open(active, i)),
+        { 'data-step': i + 1, 'aria-pressed': name === selected.name }
       )
     )
   );

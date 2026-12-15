@@ -73,6 +73,7 @@ function localize() {
   title($('install'), installLabel);
   put('mode', live ? t('本地模式', 'Local') : t('在线演示', 'Demo'));
   put('request', t('请求参数', 'Parameters'));
+  put('params-label', t('请求参数', 'Parameters'));
   caption('reset', t('重置', 'Reset'));
   caption('copy', t('复制代码', 'Copy code'));
   caption('copy-json', t('复制 JSON', 'Copy JSON'));
@@ -237,7 +238,7 @@ function heading() {
     selected.name === historyTool
       ? t(
           '查询 A 股、港股和美股的历史行情，支持多种周期与复权方式。',
-          'Historical prices for Chinese, Hong Kong and US equities with adjustable intervals and price bases.'
+          'Compare CN, HK and US prices across intervals and adjustments.'
         )
       : t(selected.description, selected.name + ' · MCP ' + selected.tier)
   );
@@ -248,10 +249,23 @@ function heading() {
   const presets = $('presets');
   presets.replaceChildren();
   if (selected.name === historyTool) {
-    presets.append(el('span', '', t('快速示例', 'Examples')));
-    for (const s of symbols) presets.append(button(alias(s), 'preset', () => changeMarket(s, true)));
+    const label = el('span', '', t('快速示例', 'Examples'));
+    label.prepend(icon('spark', 15));
+    presets.append(label);
+    for (const s of symbols) {
+      const preset = button(alias(s), 'preset', () => changeMarket(s, true));
+      preset.prepend(el('small', 'market-tag', s.market));
+      presets.append(preset);
+    }
   }
 }
+function expandParameters(open) {
+  $('request-panel').classList.toggle('compact', !open);
+  $('params-toggle').setAttribute('aria-expanded', String(open));
+}
+$('params-toggle').onclick = () =>
+  expandParameters($('params-toggle').getAttribute('aria-expanded') !== 'true');
+
 function refreshCode() {
   $('mcp-hint').hidden = tab !== 'mcp' || selected.tier === 'core';
   put(
@@ -269,8 +283,18 @@ function refreshCode() {
     args = null;
     $('validation').hidden = false;
     put('validation', err.message);
+    delete $('code').dataset.lines;
     put('code', t('请修正参数后生成调用代码。', 'Fix the inputs to generate code.'));
     $('copy').disabled = true;
+  }
+  if (selected.name === historyTool) {
+    const controls = $('form').elements;
+    const brief = [
+      args?.symbol,
+      ...['period', 'adjust'].map((key) => controls.namedItem(key).selectedOptions[0]?.text),
+    ];
+    put('params-brief', brief.filter(Boolean).join(' · '));
+    if (!args) expandParameters(true);
   }
   for (const [i, b] of [...$('presets').querySelectorAll('button')].entries())
     b.setAttribute(
@@ -302,6 +326,8 @@ function changeMarket(stock, restore = false) {
 }
 function choose(tool, recipe = null) {
   selected = tool;
+  $('request-panel').classList.toggle('history', tool.name === historyTool);
+  expandParameters(tool.name !== historyTool);
   activeRecipe = recipe;
   switchPage(false);
   heading();
@@ -322,8 +348,10 @@ async function run(event) {
     $('code').scrollIntoView({ block: 'center' });
     return;
   }
-  if (args && event && window.matchMedia('(max-width: 760px)').matches)
-    $('response').scrollIntoView({ block: 'start' });
+  if (args && event && window.matchMedia('(max-width: 760px)').matches) {
+    if (selected.name === historyTool) expandParameters(false);
+    $('response').scrollIntoView({ block: 'nearest' });
+  }
   if (!live || !args) {
     preview();
     if (!live && result.meta?.simulated) toast(t('已加载模拟数据', 'Sample loaded'));

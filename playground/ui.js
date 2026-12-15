@@ -12,6 +12,13 @@ export function attr(node, values) {
   return node;
 }
 const icons = {
+  toolbox: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 4 3 3-3 3m6 0h4',
+  code: 'M7 7 2 12l5 5m10-10 5 5-5 5M14 4l-4 16',
+  package: 'm12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10v10m-9-15 9 5 9-5M7.5 4.5l9 5',
+  rise: 'm6 17 12-12M7 5h11v11',
+  fall: 'm6 6 12 12M7 18h11V7',
+  success: 'M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0m5 0 3 3 5-6',
+  spark: 'm13.5 2-10 12h7L10 22l10-13h-7z',
   sliders: 'M4 7h4m4 0h8M4 17h8m4 0h4M8 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   layers: 'm3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5',
   globe: 'M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18Zm0 0C7 8 7 16 12 21c5-5 5-13 0-18Z',
@@ -34,7 +41,8 @@ const icons = {
   expand: 'M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5',
   shrink: 'M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4',
   copy: 'M9 9h11v12H9zM5 16H3V3h12v2',
-  network: 'M7 15l-2 2a3 3 0 0 0 4 4l11-11a4 4 0 0 0-6-6L4 14m4-1 7-7m-3 7 4-4m-4 9 3 3',
+  network:
+    'M3 9.5 10 2.5a3.54 3.54 0 0 1 5 5l-6 6m-3-1 9-9m-4 12 7-7a3.54 3.54 0 0 1 5 5l-6 6 3 3M3 10l-1 1a2.8 2.8 0 0 0 4 4l8-8',
   x: 'M6 6l12 12M18 6 6 18',
   menu: 'M3 5h18M3 12h18M3 19h18',
   play: 'M6 4v16l13-8z',

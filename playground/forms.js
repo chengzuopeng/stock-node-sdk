@@ -336,6 +336,11 @@ try {
 export function highlight(target, code) {
   const tokens =
     /(["'])(?:\\.|(?!\1)[^\\\n])*\1|\b(?:import|from|const|await|new|finally|try|true|false|null)\b|\bStockNodeSDK\b|\b\d+(?:\.\d+)?\b|\w+(?=\()/g;
+  // The line gutter is decorative. Preserve the exact snippet for the clipboard.
+  target.dataset.lines = code
+    .split('\n')
+    .map((_, i) => i + 1)
+    .join('\n');
   target.replaceChildren();
   let last = 0;
   for (const m of code.matchAll(tokens)) {

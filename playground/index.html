@@ -20,14 +20,22 @@
       ></button>
       <div class="brand">
         <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect width="32" height="32" rx="8" fill="#008969" />
-          <path d="M7 16L11.5 13V24L7 27ZM14 10L18.5 7V21L14 24ZM21 7L25.5 4V15L21 18Z" fill="white" />
+          <defs>
+            <linearGradient id="mark" x2=".8" y2="1">
+              <stop stop-color="#11b489" />
+              <stop offset="1" stop-color="#00755c" />
+            </linearGradient>
+          </defs>
+          <rect width="32" height="32" rx="8.5" fill="url(#mark)" />
+          <path d="M6.5 17 11.5 14V23L6.5 26Z" fill="#a6f6d7" />
+          <path d="M13.5 11 18.5 8V20L13.5 23Z" fill="white" />
+          <path d="M20.5 8 25.5 5V15L20.5 18Z" fill="white" />
         </svg>
         <strong>stock-node-sdk</strong>
-        <span class="brand-divider">/</span><span>Playground</span>
+        <span class="brand-divider" aria-hidden="true"></span><span>Playground</span>
       </div>
       <nav class="top-tabs" aria-label="Playground">
-        <button id="editor" aria-current="page" data-icon="sliders"><span>工具调试</span></button>
+        <button id="editor" aria-current="page" data-icon="toolbox"><span>工具调试</span></button>
         <button id="recipes" data-icon="layers"><span>场景示例</span></button>
       </nav>
       <div class="utilities">
@@ -54,6 +62,7 @@
         </div>
         <div class="filter-line">
           <div class="select-wrap" data-icon="chevron">
+            <span class="group-icon" data-icon="grid"></span>
             <select id="profile" aria-label="工具分组"></select>
           </div>
           <button
@@ -66,7 +75,9 @@
         </div>
       </div>
       <nav id="tools" aria-label="MCP tools"></nav>
-      <div class="side-foot"><span id="version"></span><span id="tool-count"></span></div>
+      <div class="side-foot">
+        <span data-icon="package"><span id="version"></span></span><span id="tool-count"></span>
+      </div>
     </aside>
     <main id="workspace">
       <div id="gallery" hidden></div>
@@ -83,16 +94,26 @@
                 aria-pressed="false"
                 aria-label="收藏"
               ></button>
-              <span id="namespace" class="mono"></span>
+              <span class="method mono" data-icon="code"><span id="namespace"></span></span>
             </div>
             <p id="description"></p>
           </div>
           <div id="presets"></div>
         </div>
         <div class="columns">
-          <section class="panel request">
+          <section class="panel request" id="request-panel">
             <div class="panel-head">
               <h2 data-icon="sliders"><span id="request">请求参数</span></h2>
+              <button
+                id="params-toggle"
+                type="button"
+                aria-expanded="true"
+                aria-controls="fields"
+                data-icon="sliders"
+              >
+                <span><strong id="params-label"></strong><small id="params-brief"></small></span>
+                <span data-icon="chevron"></span>
+              </button>
               <button id="reset" type="button" class="quiet" data-icon="reset"><span>重置</span></button>
             </div>
             <form id="form" autocomplete="off" novalidate>

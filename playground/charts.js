@@ -1,4 +1,4 @@
-import { attr, button, compact, el, number, t, title } from './ui.js';
+import { attr, button, compact, el, icon, number, t, title } from './ui.js';
 import { alias, matchSymbol } from './samples.js';
 
 export const fields = {
@@ -45,6 +45,11 @@ export const fields = {
   title: '标题',
   security: '证券',
   tz: '时区',
+  timezone: '时区',
+  exchange: '交易所',
+  assetType: '资产类型',
+  amplitude: '振幅 (%)',
+  turnoverRate: '换手率 (%)',
   kind: '类型',
   indexId: '指数 ID',
   holderId: '机构 ID',
@@ -125,6 +130,7 @@ export function chart(root, items, keys, tool, args) {
     el('strong', '', friendly || code),
     el('span', 'ticker', [market, friendly && code].filter(Boolean).join(' · '))
   );
+  const controls = el('div', 'chart-controls');
   const valueRow = el('div', 'price-row'),
     price = el('strong');
   valueRow.append(price);
@@ -133,19 +139,21 @@ export function chart(root, items, keys, tool, args) {
       last.change ??
       (Number.isFinite(prev?.close) && Number.isFinite(last.close) ? last.close - prev.close : null);
     const pct = last.changePercent ?? (diff != null && prev?.close ? (diff / prev.close) * 100 : null);
-    if (diff != null || pct != null)
-      valueRow.append(
-        el(
-          'span',
-          (pct ?? diff) >= 0 ? 'positive' : 'negative',
-          [signed(diff), signed(pct, '%')].filter(Boolean).join('  ')
-        )
+    if (diff != null || pct != null) {
+      const direction = pct ?? diff;
+      const move = el(
+        'span',
+        'price-move ' + (direction === 0 ? 'flat' : direction > 0 ? 'positive' : 'negative'),
+        [signed(diff), signed(pct, '%')].filter(Boolean).join('  ')
       );
+      if (direction) move.prepend(icon(direction > 0 ? 'rise' : 'fall', 15));
+      valueRow.append(move);
+    }
   }
   const units = el('span', 'currency');
-  valueRow.append(units);
+  caption.append(units);
   summary.append(caption, valueRow);
-  header.append(summary);
+  header.append(summary, controls);
   const legend = el('div', 'legend'),
     plot = el('div', 'plot');
   root.append(header, legend, plot);
@@ -188,6 +196,7 @@ export function chart(root, items, keys, tool, args) {
       }),
       { 'aria-pressed': true }
     );
+    line.button = b;
     legend.append(b);
   }
   if (kline) {
@@ -211,7 +220,7 @@ export function chart(root, items, keys, tool, args) {
       );
       toggle.append(attr(b, { 'aria-pressed': mode === key }));
     }
-    header.append(toggle);
+    controls.append(toggle);
   } else {
     const select = attr(el('select', 'metric'), { 'aria-label': t('指标', 'Metric') });
     for (const k of keys) select.add(new Option(label(k), k));
@@ -219,10 +228,43 @@ export function chart(root, items, keys, tool, args) {
       field = select.value;
       draw();
     };
-    header.append(select);
+    controls.append(select);
   }
-  const period = el('span', 'range', stamp(rows[0]) + ' – ' + stamp(last));
-  legend.append(period);
+  const firstDate = stamp(rows[0]),
+    lastDate = stamp(last);
+  const sameDay = firstDate.length === 16 && firstDate.slice(0, 10) === lastDate.slice(0, 10);
+  const period = el(
+    'span',
+    'range',
+    firstDate === lastDate ? firstDate : firstDate + ' – ' + (sameDay ? lastDate.slice(11) : lastDate)
+  );
+  period.prepend(icon('calendar', 14));
+  controls.append(period);
+  const smallRange = el('span', 'mobile-range', period.textContent);
+  legend.append(smallRange);
+  const ohlc = el('div', 'ohlc');
+  if (kline) legend.append(ohlc);
+  const summaryFields = [
+    ['open', t('开', 'O')],
+    ['high', t('高', 'H')],
+    ['low', t('低', 'L')],
+    ['close', t('收', 'C')],
+  ];
+  for (const [key, short] of summaryFields) {
+    const pair = el('span', '', short);
+    pair.title = label(key);
+    pair.append(el('b'));
+    ohlc.append(pair);
+  }
+  function showBar(index) {
+    if (!kline) return;
+    const row = rows[index];
+    ohlc.title = stamp(row);
+    summaryFields.forEach(([key], i) => (ohlc.children[i].lastChild.textContent = number(row[key])));
+    for (const line of overlays)
+      line.button.lastChild.textContent = 'MA' + line.n + '  ' + number(line.values[index]);
+  }
+  legend.classList.toggle('only-range', !kline);
   const volume = kline && rows.some((r) => Number.isFinite(r.volume) && r.volume >= 0);
   const xLabel = (s) =>
     /^\d{4}-\d\d-\d\d /.test(s)
@@ -255,8 +297,8 @@ export function chart(root, items, keys, tool, args) {
     if (!bounds.length) return;
     const max = bounds.reduce((acc, n) => Math.max(acc, n), -Infinity),
       min = bounds.reduce((acc, n) => Math.min(acc, n), Infinity);
-    const pad = (max - min || Math.abs(max) * 0.1 || 1) * 0.08;
-    const right = width - Math.max(56, format(max).length * 6.7 + 12);
+    const pad = (max - min || Math.abs(max) * 0.1 || 1) * 0.075;
+    const right = width - Math.max(54, format(max).length * 6.9 + 12);
     const top = 10,
       base = height - 25,
       bottom = volume ? Math.floor(base * 0.72) : base - 8;
@@ -267,28 +309,38 @@ export function chart(root, items, keys, tool, args) {
       svgNode('line', { x1, y1, x2, y2, stroke, 'stroke-dasharray': dash }, svg);
     const text = (x, y, value, anchor = 'start', cls = '') =>
       svgNode('text', { x, y, 'text-anchor': anchor, class: cls }, svg, value);
-    const ticks = bottom > 165 ? 5 : 4;
-    for (let i = 0; i < ticks; i++) {
-      const yy = top + ((bottom - top) * i) / (ticks - 1);
-      line(0, yy, right, yy, 'var(--line)', '4 4');
-      if (!Number.isFinite(last[field]) || Math.abs(y(last[field]) - yy) > 16)
-        text(right + 7, yy + 4, format(max + pad - (i * (max - min + 2 * pad)) / (ticks - 1)));
+    // Round the axis labels independently of the price range. Never change the series.
+    const spacing = (max - min + 2 * pad) / Math.max(2, Math.min(10, (bottom - top) / 34));
+    const unit = 10 ** Math.floor(Math.log10(spacing));
+    const tick = Math.max(
+      10 ** -digits,
+      unit * ([1, 2, 2.5, 5, 10].find((n) => n * unit >= spacing) ?? 10)
+    );
+    const start = Math.ceil((min - pad) / tick);
+    const end = Math.floor((max + pad) / tick);
+    const tickCountY = Math.min(end - start + 1, 11);
+    for (let i = 0; i < tickCountY; i++) {
+      const value = (start + i) * tick,
+        yy = Math.round(y(value)) + 0.5;
+      line(0, yy, right, yy, 'var(--grid-line)', '3 4');
+      if (!Number.isFinite(last[field]) || Math.abs(y(last[field]) - yy) > 18)
+        text(width - 4, yy + 4, format(value), 'end');
     }
     const tickCount = Math.min(
       rows.length,
-      Math.max(2, Math.floor(right / (xLabel(stamp(last)).length > 6 ? 105 : 70)))
+      Math.max(2, Math.floor(right / (xLabel(stamp(last)).length > 6 ? 84 : 70)))
     );
     for (let i = 0; i < tickCount; i++) {
       const index = Math.round(((rows.length - 1) * i) / Math.max(tickCount - 1, 1));
-      if (i > 0 && i < tickCount - 1) line(x(index), top, x(index), base, 'var(--line)', '3 5');
+      if (i > 0 && i < tickCount - 1) line(x(index), top, x(index), base, 'var(--line)', '2 6');
       text(
         x(index),
         height - 5,
         xLabel(stamp(rows[index])),
-        rows.length <= 8 ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle'
+        step >= 72 ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle'
       );
     }
-    const bodyWidth = Math.max(0.75, Math.min(24, step * 0.68));
+    const bodyWidth = Math.max(0.75, Math.min(26, step * 0.72));
     const poly = (points, stroke, weight) => {
       let path = '',
         start = true;
@@ -318,6 +370,7 @@ export function chart(root, items, keys, tool, args) {
           'rect',
           {
             class: 'candle',
+            rx: Math.min(0.7, bodyWidth / 5),
             x: x(i) - bodyWidth / 2,
             y: y(Math.max(r.open, r.close)),
             width: bodyWidth,
@@ -331,7 +384,7 @@ export function chart(root, items, keys, tool, args) {
       if (rows.length > 1 && values.every(Number.isFinite)) {
         const gradient = svgNode('linearGradient', { id: 'area', x2: '0%', y2: '100%' }, svg);
         for (const [offset, opacity] of [
-          [0, 0.2],
+          [0, 0.24],
           [1, 0],
         ])
           svgNode('stop', { offset, 'stop-color': 'var(--accent)', 'stop-opacity': opacity }, gradient);
@@ -348,13 +401,33 @@ export function chart(root, items, keys, tool, args) {
         );
       }
       poly(values, 'var(--accent)', 2.2);
+      if (step >= 28)
+        values.forEach((value, i) => {
+          if (Number.isFinite(value))
+            svgNode(
+              'circle',
+              {
+                cx: x(i),
+                cy: y(value),
+                r: 3.7,
+                fill: 'var(--surface)',
+                stroke: 'var(--accent)',
+                'stroke-width': 2.1,
+              },
+              svg
+            );
+        });
     }
-    for (const m of overlays) if (m.show) poly(m.values, m.color, 1.65);
+    for (const m of overlays) if (m.show) poly(m.values, m.color, 1.75);
     if (Number.isFinite(last[field])) {
       const yy = y(last[field]),
         c = kline ? color(last.close >= last.open) : 'var(--accent)';
-      line(0, yy, right, yy, c, '3 4');
-      svgNode('rect', { x: right, y: yy - 10, width: width - right, height: 20, rx: 4, fill: c }, svg);
+      line(0, yy, right, yy, c, '3 4').setAttribute('opacity', 0.68);
+      svgNode(
+        'rect',
+        { x: right, y: yy - 10, width: width - right, height: 21, rx: 4, class: 'price-tag', fill: c },
+        svg
+      );
       text((width + right) / 2, yy + 4, format(last[field]), 'middle', 'last-value');
     }
     if (volume) {
@@ -372,17 +445,25 @@ export function chart(root, items, keys, tool, args) {
             width: bodyWidth,
             height: h,
             fill: color(r.close >= r.open),
-            opacity: 0.62,
+            opacity: 0.67,
+            rx: Math.min(0.85, bodyWidth / 4),
           },
           svg
         );
       });
-      text(right + 7, bottom + 26, 'VOL');
-      text(right + 7, bottom + 42, compact(last.volume));
+      text(width - 4, bottom + 26, t('成交量', 'VOL'), 'end');
+      text(width - 4, bottom + 42, compact(last.volume), 'end');
     }
     let index = rows.length - 1;
     const marker = line(0, top, 0, base, 'var(--muted)', '4 3');
+    const cursor = svgNode(
+      'circle',
+      { r: 4.5, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 2 },
+      svg
+    );
     const hide = () => {
+      cursor.setAttribute('visibility', 'hidden');
+      showBar(rows.length - 1);
       marker.setAttribute('visibility', 'hidden');
       tooltip.hidden = true;
     };
@@ -391,6 +472,10 @@ export function chart(root, items, keys, tool, args) {
       index = Math.max(0, Math.min(rows.length - 1, i));
       const row = rows[index];
       attr(marker, { x1: x(index), x2: x(index), visibility: 'visible' });
+      if (Number.isFinite(row[field]))
+        attr(cursor, { cx: x(index), cy: y(row[field]), visibility: 'visible' });
+      else cursor.setAttribute('visibility', 'hidden');
+      showBar(index);
       tooltip.replaceChildren(el('b', '', stamp(row)));
       for (const k of kline ? ['open', 'high', 'low', 'close', 'volume'] : [field]) {
         const rowEl = el('div', '', label(k));

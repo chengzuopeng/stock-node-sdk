@@ -20,10 +20,43 @@ function plain(value) {
   }
   return String(value);
 }
+const priceKeys = new Set([
+  'price',
+  'open',
+  'high',
+  'low',
+  'close',
+  'change',
+  'changePercent',
+  'weightPct',
+  'turnoverRate',
+  'amplitude',
+]);
+const priceFormat = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 10,
+});
+const amountFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 10 });
+function displayCell(key, value) {
+  if (Number.isFinite(value)) {
+    if (priceKeys.has(key)) return priceFormat.format(value);
+    if (
+      ['volume', 'amount', 'revenue', 'netIncome', 'marketCap', 'quantity', 'marketValue'].includes(key)
+    )
+      return amountFormat.format(value);
+  }
+  return plain(value);
+}
 const empty = (root, message) => root.append(el('p', 'empty', message));
 function table(root, rows) {
   if (!rows.length) return empty(root, t('没有可展示的记录', 'No rows'));
-  const keys = [...new Set(rows.flatMap(Object.keys))];
+  const fields = new Set(rows.flatMap(Object.keys));
+  // Keep quote values visible before the provider-specific metadata.
+  const priority =
+    fields.has('price') && fields.has('code')
+      ? ['market', 'code', 'name', 'price', 'changePercent', 'currency', 'volume']
+      : [];
+  const keys = [...new Set([...priority.filter((key) => fields.has(key)), ...fields])];
   const grid = el('table'),
     frame = el('div', 'grid-frame'),
     head = grid.createTHead().insertRow(),
@@ -42,8 +75,8 @@ function table(root, rows) {
       for (const key of keys) {
         const cell = tr.insertCell(),
           v = row[key];
-        cell.textContent = plain(v);
-        cell.title = cell.textContent;
+        cell.textContent = displayCell(key, v);
+        cell.title = plain(v);
         if (typeof v === 'number') cell.className = 'numeric';
         if (['change', 'changePercent'].includes(key) && v)
           cell.classList.add(v > 0 ? 'positive' : 'negative');
@@ -71,6 +104,7 @@ function table(root, rows) {
   }
   for (const key of keys) {
     const th = el('th');
+    if (rows.some((r) => typeof r[key] === 'number')) th.className = 'numeric';
     const b = button(label(key), '', () => {
       ascending = sort !== key || !ascending;
       sort = key;
@@ -241,10 +275,10 @@ function diagnostics(meta, data, elapsed) {
   for (const route of routes) {
     if (route.capability) message(route.capability);
     for (const attempt of route.attempts ?? [route]) {
-      const row = el('div', 'attempt'),
-        ok = attempt.status === 'success';
+      const ok = attempt.status === 'success';
+      const row = el('div', 'attempt ' + (ok ? 'ok' : 'retry'));
       row.append(
-        icon(ok ? 'check' : 'alert', 16),
+        icon(ok ? 'success' : 'alert', 16),
         el('b', '', attempt.provider),
         el(
           'span',
@@ -425,7 +459,7 @@ export function showResult(tool, args, result, live, onReset, openGuide) {
     meta.degraded && t('备用源', 'Fallback'),
   ].filter(Boolean);
   badge.append(
-    icon(warning ? 'alert' : 'check', 14),
+    icon(warning ? 'alert' : 'success', 15),
     el('span', '', flags.join(' · ') || (!rows.length ? t('无数据', 'Empty') : t('成功', 'Success'))),
     icon('right', 14)
   );
