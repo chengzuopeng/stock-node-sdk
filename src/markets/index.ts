@@ -1,3 +1,5 @@
+import { freshnessPolicy, quoteClock, type FreshnessOptions, type QuoteClockInput, type QuoteTiming } from './freshness';
+export * from './freshness';
 import { assertAdjustType, assertKlinePeriod, InvalidArgumentError } from '../core';
 import { knownNoTradeQuotes } from '../quoteIdentity';
 import { isFallbackableError, type RouteOptions, type SourceRouter } from '../router';
@@ -8,7 +10,7 @@ import type { HistoryKline } from '../types/kline';
 import { MarketRegistry, type MarketInput, type MarketSymbol } from './registry';
 
 export * from './registry';
-export interface MarketQuoteRow {
+export interface MarketQuoteRow extends QuoteClockInput {
   market: string;
   code: string;
   marketId?: string;
@@ -21,7 +23,7 @@ export interface MarketQuoteRow {
   timestamp: number | null;
   currency?: string;
 }
-export interface UnifiedQuote extends MarketSymbol {
+export interface UnifiedQuote extends MarketSymbol, Partial<QuoteTiming> {
   price: number;
   name: string;
   changePercent: number | null;
@@ -59,8 +61,10 @@ export class MarketService {
     return market;
   }
 
-  async get(inputs: readonly MarketInput[], route?: RouteOptions): Promise<MarketQuotes> {
+  async get(inputs: readonly MarketInput[], route: RouteOptions & FreshnessOptions = {}): Promise<MarketQuotes> {
     if (!Array.isArray(inputs)) throw new InvalidArgumentError('Expected an array of symbols');
+    const policy = freshnessPolicy(route);
+    const now = Date.now();
     const requested = inputs.map(input => this.markets.resolve(input));
     const groups = new Map<string, Map<string, MarketSymbol>>();
     for (const symbol of requested) {
@@ -74,6 +78,7 @@ export class MarketService {
     const failures: unknown[] = [];
     await Promise.all([...groups].map(async ([id, group]) => {
       const market = this.markets.get(id);
+      const timing = quoteClock(market,policy.maxAge,now);
       const codes = new Map<string, string>();
       const byCode = new Map<string, MarketSymbol[]>();
       for (const [key, symbol] of group) {
@@ -96,10 +101,16 @@ export class MarketService {
         return candidates?.length === 1 ? identity(candidates[0]) : undefined;
       };
       try {
-        const rows = await routeQuoteBatch(this.router, 'quotes.' + id.toLowerCase(), codes, match, route);
+        const rows = await routeQuoteBatch(this.router, 'quotes.' + id.toLowerCase(), codes, match, route, undefined, policy.strict ? {
+          allowStale: policy.allowStale,
+          assess(row) {
+            const status=timing(row).freshnessStatus;
+            return status==='fresh' ? 'accept' : status;
+          },
+        } : undefined);
         for (const row of rows) {
           const key = match(row)!;
-          hits.set(key, { ...group.get(key)!, name: row.name, price: row.price,
+          hits.set(key, { ...group.get(key)!, ...timing(row), name: row.name, price: row.price,
             changePercent: Number.isFinite(row.changePercent) ? row.changePercent : null,
             currency: row.currency || market.defaultCurrency, timezone: market.timezone,
             source: row.source, timestamp: row.timestamp ?? null });

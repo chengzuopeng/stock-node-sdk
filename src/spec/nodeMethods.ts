@@ -32,10 +32,25 @@ const CN_EXCHANGE: ParamSpec = { flag: 'exchange', type: 'enum', enum: ['SSE', '
 
 export const NODE_METHOD_SPECS: MethodSpec[] = [
   ...AGENT_METHODS,
+  { path:['capabilities','list'],toolName:'list_capabilities',tier:'full',runtime:'node',argShape:'none',
+    summary:'离线列出已注册能力、启用的来源和缺少凭据的可选来源' },
+  ...(['describe','check'] as const).map((method):MethodSpec=>({
+    path:['capabilities',method],toolName:method+'_capability',tier:'full',runtime:'node',argShape:'symbol+options',
+    positional:[{name:'capability',required:true,desc:'能力名，如 kline.history、quotes.get 或 reference.indexWeights'}],
+    summary:method==='describe'?'查询能力的源、字段、复权和周期组合、凭据状态与本地健康度':'按市场、周期、复权等条件判断本地能否路由，不请求上游',
+    params:[{flag:'market',type:'string',desc:'市场，如 CN / HK / US'},
+      {flag:'period',type:'string',desc:'周期，如 daily 或 5'},
+      {...ADJUST,default:undefined},START_DATE,END_DATE],
+  })),
   {
     path: ['quotes', 'get'], toolName: 'get_quotes', tier: 'full', runtime: 'node',
     summary: '跨市场批量行情，按请求顺序返回报价和缺失标的',
-    argShape: 'codes[]', codesDesc: '代码数组，建议指定市场，如 CN:600519、HK:00700、US:AAPL',
+    argShape: 'codes+options', codesDesc: '代码数组，建议指定市场，如 CN:600519、HK:00700、US:AAPL',
+    params:[
+      {flag:'freshness',type:'enum',enum:['any','latest'],desc:'any 采用首个有效报价，latest 按交易时段补查过期或未知时间的报价'},
+      {flag:'maxAge',type:'number',desc:'比最近应有行情时刻最多落后多少毫秒，默认 60000'},
+      {flag:'allowStale',type:'boolean',desc:'用尽来源后允许返回旧报价并标明原因'},
+    ],
   },
   {
     path: ['kline', 'history'], toolName: 'get_kline_history', tier: 'full', runtime: 'node',

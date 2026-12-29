@@ -43,6 +43,7 @@ function example(tool: ToolDef) {
             ? 'IO2606-C-4000'
             : '600519';
   const values: Record<string, unknown> = {
+    capability:'kline.history',
     code: name.includes('fund') ? '000001' : name.includes('option') ? '10004336' : symbol,
     symbol,
     codes: /compare_stocks|^get_quotes$/.test(name) ? ['CN:600519', 'HK:00700', 'US:AAPL'] : [symbol],

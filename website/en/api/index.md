@@ -1,6 +1,6 @@
 # API reference
 
-123 SDK methods and CLI commands · 122 MCP tools · 32 enabled by default
+126 SDK methods and CLI commands · 125 MCP tools · 32 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -107,7 +107,10 @@ SDK | Purpose | CLI | MCP
 `sdk.agent.recentAnnouncements` | recent announcements | `agent recentAnnouncements <symbol> --page --pageSize` | `get_recent_announcements`
 `sdk.agent.sectorPerformance` | sector performance | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
 `sdk.agent.screenStocks` | screen stocks | `agent screenStocks --market --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
-`sdk.quotes.get` | quotes | `quotes get <codes...>` | `get_quotes`
+`sdk.capabilities.list` | list capabilities | `capabilities list` | `list_capabilities`
+`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate` | `describe_capability`
+`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate` | `check_capability`
+`sdk.quotes.get` | quotes | `quotes get <codes...> --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | kline history | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.financial.indicators` | financial indicators | `financial indicators <symbol> --page --pageSize` | `get_financial_indicators`
 `sdk.financial.income` | income statement | `financial income <symbol> --page --pageSize --asOf --period` | `get_income_statement`

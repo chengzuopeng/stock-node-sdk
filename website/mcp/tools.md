@@ -1,18 +1,18 @@
 # 工具目录
 
-123 个 SDK 方法与 CLI 命令 · 122 个 MCP 工具 · 默认启用 32 个
+126 个 SDK 方法与 CLI 命令 · 125 个 MCP 工具 · 默认启用 32 个
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 工具组 | 数量
 --- | ---
 `core` | 32
-`market` | 33
-`research` | 22
-`technical` | 16
-`screening` | 25
-`macro` | 4
-`full` | 122
+`market` | 36
+`research` | 25
+`technical` | 19
+`screening` | 28
+`macro` | 7
+`full` | 125
 
 星号表示必填输入。full 包含所有工具。
 
@@ -118,7 +118,10 @@
 `get_recent_announcements` | `agent.recentAnnouncements` | research | `symbol*, page, limit`
 `get_sector_performance` | `agent.sectorPerformance` | screening | `kind, order, page, limit`
 `screen_stocks` | `agent.screenStocks` | screening | `market, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
-`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*`
+`list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
+`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_financial_indicators` | `financial.indicators` | core, research | `symbol*, page, pageSize`
 `get_income_statement` | `financial.income` | research | `symbol*, page, pageSize, asOf, period`

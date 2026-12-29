@@ -167,6 +167,7 @@ export function toolErrorResult(e: unknown): ToolResult {
     ? { code: e.code, provider: e.provider, status: e.status }
     : { code };
   // Keep machine-readable fallback diagnostics, never raw upstream messages or request options.
+  if(isSdkError(e)&&e.details?.reason==='missing_credentials') meta.reason='missing_credentials';
   const attempts = isSdkError(e) ? e.details?.routeAttempts : undefined;
   if (Array.isArray(attempts)) {
     meta.details = {
@@ -198,7 +199,7 @@ export function toQualityToolResult(
   }
   const missingCount = quality.missingSymbols.length;
   // Bound diagnostic context independently of the response body.
-  const meta = { ...quality, missingCount, missingSymbols: quality.missingSymbols.slice(0, 50) };
+  const meta = { ...quality, issues:quality.issues.slice(0,20), missingCount, missingSymbols: quality.missingSymbols.slice(0, 50) };
   result._meta = { ...result._meta, ...meta, routes: routes.slice(0, 50) };
   if (structured) {
     const data = Array.isArray(payload?.sample) && payload.truncated ? payload.sample : payload;
