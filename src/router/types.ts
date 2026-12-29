@@ -39,6 +39,8 @@ export type CapabilityId =
   | 'reference.indexWeights'
   | 'kline.cn.history'
   | 'kline.cn.minute'
+  | 'kline.hk.minute'
+  | 'kline.us.minute'
   | 'kline.hk.history'
   | 'kline.us.history'
   | 'kline.usBars'

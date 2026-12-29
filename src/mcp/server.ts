@@ -194,7 +194,7 @@ export async function dispatchMessage(
       try {
         const window = tool.output === 'fundHistory' ? parseHistoryWindow(args) : undefined;
         const response = await ctx.sdk.withQuality(async () => tool.invoke(ctx.sdk, args));
-        const structured = ctx.quality || name === 'get_quotes' || name === 'get_kline_history' ||
+        const structured = ctx.quality || name === 'get_quotes' || ['get_kline_history','get_kline_minute','get_kline_intraday','get_kline_batch'].includes(name) ||
           AGENT_METHODS.some(s => s.toolName === name);
         return ok(toQualityToolResult(response, structured, tool.output, window));
       } catch (e) {

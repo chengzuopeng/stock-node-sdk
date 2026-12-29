@@ -1,3 +1,4 @@
+import { feedStatus } from '../quoteIdentity';
 import { InvalidArgumentError } from '../core/errors';
 import { addDays, todayInTz, type MarketTz } from '../core/time';
 import type { MarketDefinition } from './registry';
@@ -24,6 +25,7 @@ export interface QuoteClockInput {
   timestamp: number | null;
   session?: TradingPhase;
   suspended?: boolean;
+  tradingStatus?: 'trading' | 'suspended' | 'no_trade' | 'unknown';
   feedStatus?: QuoteTiming['feedStatus'];
 }
 
@@ -82,8 +84,9 @@ export function quoteClock(market: MarketDefinition, maxAge = 60_000, now = Date
     const expected = extended && phase === row.session ? now : anchor;
     const valid = typeof time === 'number' && Number.isFinite(time) && time > 0 && time <= now;
     const delay = valid && expected !== undefined ? Math.max(0, expected - time) : null;
+    const suspended = row.suspended || row.tradingStatus === 'suspended';
     const stale =
-      row.suspended || delay === null
+      suspended || delay === null
         ? null
         : delay > maxAge ||
           (active !== undefined && valid && time < active.openTimestamp && active === periods[0]);
@@ -97,14 +100,8 @@ export function quoteClock(market: MarketDefinition, maxAge = 60_000, now = Date
           ? 'regular'
           : 'unknown'),
       marketSession: phase,
-      feedStatus: row.feedStatus ?? 'unknown',
-      freshnessStatus: row.suspended
-        ? 'suspended'
-        : stale === null
-          ? 'unknown'
-          : stale
-            ? 'stale'
-            : 'fresh',
+      feedStatus: row.feedStatus ?? feedStatus.get(row) ?? 'unknown',
+      freshnessStatus: suspended ? 'suspended' : stale === null ? 'unknown' : stale ? 'stale' : 'fresh',
       delaySeconds: delay === null ? null : Math.floor(delay / 1000),
       stale,
     };

@@ -100,15 +100,22 @@ export interface BatchAcceptance<Q> {
   allowStale: boolean;
 }
 export function routeQuoteBatch<Q extends { code: string; timestamp?: number | null }>(
-  router: SourceRouter, capability: string, requested: Map<string, string>,
-  keyFor: (row: Q) => string | undefined, route?: RouteOptions, codes = [...requested.values()], policy?: BatchAcceptance<Q>
+  router: SourceRouter,
+  capability: string,
+  requested: Map<string, string>,
+  keyFor: (row: Q) => string | undefined,
+  route?: RouteOptions,
+  codes = [...requested.values()],
+  policy?: BatchAcceptance<Q>
 ): Promise<Q[]> {
   const pending = new Map(requested);
   const provisional = new Map<string, { row: Q; provider: ProviderId }>();
   const rejected = new Map<string, string>();
   const answered = new Map<string, { row: Q; provider: ProviderId }>();
   return router.execute<QuoteBatchInput, Q[]>(capability, { codes }, route, undefined, {
-    get size() { return answered.size; },
+    get size() {
+      return answered.size;
+    },
     pendingInput: () => ({ codes: [...pending.values()] }),
     collect: (rows, provider) => {
       for (const row of rows) {
@@ -117,9 +124,14 @@ export function routeQuoteBatch<Q extends { code: string; timestamp?: number | n
         const status = policy?.assess(row) ?? 'accept';
         if (status !== 'accept') {
           const prev = provisional.get(key);
-          if (!prev || (row.timestamp ?? 0) > (prev.row.timestamp ?? 0)) rejected.set(key,status);
-          if (policy?.allowStale && (!prev || (row.timestamp ?? 0) > (prev.row.timestamp ?? 0))) {
-            provisional.set(key,{row,provider});
+          if (!prev || (row.timestamp ?? 0) > (prev.row.timestamp ?? 0)) {
+            rejected.set(key, status);
+            if (
+              policy?.allowStale &&
+              (row.timestamp == null || (row.timestamp > 0 && row.timestamp <= Date.now()))
+            ) {
+              provisional.set(key, { row, provider });
+            }
           }
           continue;
         }
@@ -129,15 +141,18 @@ export function routeQuoteBatch<Q extends { code: string; timestamp?: number | n
       }
       return pending.size === 0;
     },
-    finalize: !policy?.allowStale ? undefined : () => {
-      for (const [key, fallback] of provisional) {
-        if (pending.delete(key)) answered.set(key, fallback);
-      }
-    },
-    result: () => [...requested.keys()].flatMap((key) => {
-      const hit = answered.get(key);
-      return hit ? [hit.row] : [];
-    }),
+    finalize: !policy?.allowStale
+      ? undefined
+      : () => {
+          for (const [key, fallback] of provisional) {
+            if (pending.delete(key)) answered.set(key, fallback);
+          }
+        },
+    result: () =>
+      [...requested.keys()].flatMap((key) => {
+        const hit = answered.get(key);
+        return hit ? [hit.row] : [];
+      }),
     coverage: () => ({
       quotes: Array.from(requested).flatMap(([key, symbol]) => {
         const hit = answered.get(key);
@@ -146,9 +161,15 @@ export function routeQuoteBatch<Q extends { code: string; timestamp?: number | n
         return [{ symbol, provider: hit.provider, timestamp }];
       }),
       missingSymbols: [...pending.values()],
-      ...(rejected.size ? { freshnessIssues: [...rejected].map(([key, reason]) => ({
-        symbol: requested.get(key)!, reason, returned: answered.has(key),
-      })) } : {}),
+      ...(rejected.size
+        ? {
+            freshnessIssues: [...rejected].map(([key, reason]) => ({
+              symbol: requested.get(key)!,
+              reason,
+              returned: answered.has(key),
+            })),
+          }
+        : {}),
     }),
   });
 }

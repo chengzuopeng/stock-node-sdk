@@ -101,7 +101,49 @@ function serializeSample(
   return text;
 }
 
+/** Divide the MCP sample budget between symbols, retaining errors and coverage. */
+function serializeBatch(data: { items: unknown[]; coverage?: unknown }) {
+  const items = data.items;
+  const populated = items.filter(
+    (i) => i && typeof i === 'object' && 'bars' in i && Array.isArray(i.bars) && i.bars.length
+  ).length;
+  let limit = Math.max(1, Math.floor(MAX_ARRAY_ITEMS / Math.max(1, populated)));
+  for (;;) {
+    let truncated = false;
+    const sample = items.map((item) => {
+      if (
+        !item ||
+        typeof item !== 'object' ||
+        !('bars' in item) ||
+        !Array.isArray(item.bars) ||
+        item.bars.length <= limit
+      )
+        return item;
+      truncated = true;
+      const bars = item.bars.slice(-limit);
+      return {
+        ...item,
+        bars,
+        coverage: {
+          total: item.bars.length,
+          returned: bars.length,
+          truncated: true,
+          start: rowTime(bars[0]),
+          end: rowTime(bars.at(-1)),
+        },
+      };
+    });
+    const original = data.coverage && typeof data.coverage === 'object' ? data.coverage : {};
+    const text = JSON.stringify({ ...data, items: sample, coverage: { ...original, truncated } });
+    if (limit <= 1 || text.length <= MAX_TEXT_CHARS * 0.85) return text;
+    limit = Math.max(1, Math.floor(limit / 2));
+  }
+}
+
 function serializeResult(data: unknown, output?: McpOutput, window?: HistoryWindow): string {
+  if(output==='batchSeries' && data && typeof data==='object' && 'items' in data && Array.isArray(data.items)){
+    return serializeBatch(data as {items:unknown[]});
+  }
   if (Array.isArray(data)) {
     const recent = output === 'recentSeries';
     return serializeSample(data, recent, (sample, { start, end, ...counts }) => {

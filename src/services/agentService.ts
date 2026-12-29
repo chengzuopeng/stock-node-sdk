@@ -2,6 +2,8 @@ import { getSdkErrorCode, InvalidArgumentError } from '../core';
 import { isFallbackableError } from '../router';
 import type { StockNodeSDK } from '../sdk';
 import { issue } from '../integrity';
+import { numericFields, type NumericQuoteField } from '../markets/fields';
+import type { SnapshotService } from './snapshotService';
 import type { MarketBar, UnifiedQuote } from '../markets';
 
 export interface PageOptions {
@@ -9,12 +11,13 @@ export interface PageOptions {
   limit?: number;
 }
 export interface CompareOptions extends PageOptions {
-  fields?: string;
-  sortBy?: 'price' | 'changePercent';
+  fields?: string | readonly string[];
+  sortBy?: 'price' | 'changePercent' | NumericQuoteField;
   order?: 'asc' | 'desc';
 }
 export interface ScreenOptions extends CompareOptions {
   market?: 'A' | 'CN' | 'HK' | 'US';
+  snapshotId?: string;
   minPrice?: number;
   maxPrice?: number;
   minChange?: number;
@@ -55,7 +58,7 @@ function pageOf<T>(rows: T[], options: PageOptions, observed = rows.length) {
   };
 }
 
-const selectable = [
+const standard = [
   'name',
   'price',
   'changePercent',
@@ -66,12 +69,44 @@ const selectable = [
   'assetType',
   'exchange',
 ] as const;
+const selectable = [
+  ...standard,
+  ...numericFields,
+  'session',
+  'marketSession',
+  'freshnessStatus',
+  'stale',
+  'delaySeconds',
+  'feedStatus',
+  'tradingStatus',
+] as const;
+const currencies = new Set([
+  'price',
+  'prevClose',
+  'high',
+  'low',
+  'open',
+  'change',
+  'marketCap',
+  'circulatingMarketCap',
+  'amount',
+  'avgPrice',
+  'bid',
+  'ask',
+  'limitUp',
+  'limitDown',
+  'high52w',
+  'low52w',
+]);
 function select(options: CompareOptions) {
-  const fields = options.fields?.split(',').map((field) => field.trim()) ?? [...selectable];
+  const fields =
+    typeof options.fields === 'string'
+      ? options.fields.split(',').map((field) => field.trim())
+      : (options.fields ?? [...standard]);
   if (fields.some((field) => !selectable.some((value) => value === field))) {
     throw new InvalidArgumentError('Unknown field. Available: ' + selectable.join(', '));
   }
-  if (options.sortBy && !['price', 'changePercent'].includes(options.sortBy))
+  if (options.sortBy && !['price', 'changePercent', ...numericFields].includes(options.sortBy))
     throw new InvalidArgumentError('Invalid sortBy');
   if (options.order && !['asc', 'desc'].includes(options.order))
     throw new InvalidArgumentError('Invalid order');
@@ -79,7 +114,7 @@ function select(options: CompareOptions) {
   return (row: UnifiedQuote) => {
     const result: Partial<UnifiedQuote> = { market: row.market, code: row.code };
     for (const key of selectable) {
-      if (fields.includes(key) || (key === 'currency' && fields.includes('price'))) {
+      if (fields.includes(key) || (key === 'currency' && fields.some((f) => currencies.has(f)))) {
         Object.assign(result, { [key]: row[key] });
       }
     }
@@ -102,19 +137,24 @@ function rank<T extends { changePercent: number | null }>(
 
 /** Rank only observed data. Never substitute a known universe size for the response count. */
 export class AgentService {
-  constructor(private sdk: StockNodeSDK) {}
+  constructor(
+    private sdk: StockNodeSDK,
+    private snapshots: SnapshotService
+  ) {}
 
   async compareStocks(codes: string[], options: CompareOptions = {}) {
     const project = select(options);
     if (!Array.isArray(codes) || codes.length < 2 || codes.length > 50) {
       throw new InvalidArgumentError('compareStocks requires 2–50 symbols');
     }
-    const { quotes, missing } = await this.sdk.quotes.get(codes);
+    const { quotes, missing } = await this.sdk.quotes.get(codes, {
+      fields: [...numericFields, 'tradingStatus'],
+    });
     const sort = options.sortBy;
-    if (sort === 'price' && new Set(quotes.map((q) => q.currency)).size > 1) {
+    if (sort && currencies.has(sort) && new Set(quotes.map((q) => q.currency)).size > 1) {
       throw new InvalidArgumentError('Cannot rank prices in different currencies');
     }
-    if (sort) rank(quotes, options.order ?? 'desc', (q) => q[sort]);
+    if (sort) rank(quotes, options.order ?? 'desc', (q) => q[sort] ?? null);
     const page = pageOf(quotes.map(project), options);
     return {
       ...page,
@@ -139,8 +179,10 @@ export class AgentService {
       if (!isFallbackableError(error)) throw error;
       historyError = getSdkErrorCode(error);
     }
-    const recent = bars.slice(-20);
-    const closes = recent.flatMap((bar) => (bar.close == null || !Number.isFinite(bar.close) ? [] : [bar.close]));
+    const recent = [...new Map(bars.map((bar) => [bar.date, bar])).values()].slice(-20);
+    const closes = recent.flatMap((bar) =>
+      bar.close == null || !Number.isFinite(bar.close) ? [] : [bar.close]
+    );
     return {
       quote: quotes[0] ?? null,
       missing,
@@ -152,49 +194,16 @@ export class AgentService {
         meanClose20: closes.length === 20 ? closes.reduce((a, b) => a + b, 0) / 20 : null,
         error: historyError,
       },
-      coverage: { partial: !!missing.length || closes.length < 20, returned: quotes.length,
-        issues: historyError ? [issue('upstream_error',1,[historyError])] :
-          closes.length < 20 ? [issue('insufficient_history',20-closes.length)] : [] },
+      coverage: {
+        partial: !!missing.length || closes.length < 20,
+        returned: quotes.length,
+        issues: historyError
+          ? [issue('upstream_error', 1, [historyError])]
+          : closes.length < 20
+            ? [issue('insufficient_history', 20 - closes.length)]
+            : [],
+      },
     };
-  }
-
-  private async snapshot(options: ScreenOptions) {
-    const market = this.sdk.markets.get(options.market ?? 'CN');
-    const rows =
-      market.id === 'CN'
-        ? await this.sdk.batch.cn()
-        : market.id === 'HK'
-          ? await this.sdk.batch.hk()
-          : market.id === 'US'
-            ? await this.sdk.batch.us()
-            : undefined;
-    if (!rows) throw new InvalidArgumentError('Unsupported snapshot market');
-    const unique = new Map<string, UnifiedQuote>();
-    for (const row of rows) {
-      if (
-        row.market !== market.id ||
-        row.assetType === 'index' ||
-        !Number.isFinite(row.price) ||
-        row.price <= 0
-      )
-        continue;
-      const symbol = market.normalizeSymbol(row.code, { market: market.id });
-      if (!symbol) continue;
-      const key = symbol.exchange + ':' + symbol.code;
-      if (!unique.has(key))
-        unique.set(key, {
-          ...symbol,
-          market: market.id,
-          name: row.name,
-          price: row.price,
-          source: row.source,
-          currency: ('currency' in row && row.currency) || market.defaultCurrency,
-          changePercent: Number.isFinite(row.changePercent) ? row.changePercent : null,
-          timezone: market.timezone,
-          timestamp: row.timestamp,
-        });
-    }
-    return { rows: [...unique.values()], skipped: rows.length - unique.size, market: market.id };
   }
 
   async screenStocks(options: ScreenOptions = {}) {
@@ -214,7 +223,8 @@ export class AgentService {
     ) {
       throw new InvalidArgumentError('Invalid screening bounds');
     }
-    const { rows, skipped, market } = await this.snapshot(options);
+    const { rows, info: snapshot, cacheHit } = await this.snapshots.resolve(options);
+    const { skipped, market } = snapshot;
     const filtered = rows.filter(
       (q) =>
         (minPrice == null || q.price >= minPrice) &&
@@ -223,23 +233,27 @@ export class AgentService {
         (maxChange == null || (q.changePercent != null && q.changePercent <= maxChange)) &&
         q[sortBy] != null
     );
-    if (sortBy === 'price' && new Set(filtered.map((q) => q.currency)).size > 1) {
+    if (currencies.has(sortBy) && new Set(filtered.map((q) => q.currency)).size > 1) {
       throw new InvalidArgumentError('Cannot rank prices in different currencies');
     }
-    rank(filtered, order, (q) => q[sortBy]);
+    rank(filtered, order, (q) => q[sortBy] ?? null);
     const page = pageOf(filtered, options, rows.length);
     return {
       market,
+      snapshot,
+      snapshotId: snapshot.id,
       ...page,
+      coverage: { ...page.coverage, cacheHit },
       items: page.items.map(project),
       skipped,
       note: '仅在已获取的有效报价范围内筛选和排序',
     };
   }
 
-  async marketOverview(options: Pick<ScreenOptions, 'market' | 'limit'> = {}) {
+  async marketOverview(options: Pick<ScreenOptions, 'market' | 'limit' | 'snapshotId'> = {}) {
     const { limit } = pagination(options);
-    const { rows, skipped, market } = await this.snapshot(options);
+    const { rows, info: snapshot, cacheHit } = await this.snapshots.resolve(options);
+    const { skipped, market } = snapshot;
     const valid = rows.filter((q) => q.changePercent != null);
     rank(valid, 'desc', (q) => q.changePercent);
     const up = valid.filter((q) => q.changePercent! > 0);
@@ -248,6 +262,8 @@ export class AgentService {
       losers = down.reverse().slice(0, limit);
     return {
       market,
+      snapshot,
+      snapshotId: snapshot.id,
       advancing: up.length,
       declining: down.length,
       flat: valid.length - up.length - down.length,
@@ -257,6 +273,7 @@ export class AgentService {
       losers,
       coverage: {
         scope: 'observed',
+        cacheHit,
         observed: rows.length,
         returned: gainers.length + losers.length,
         truncated: up.length > limit || down.length > limit,

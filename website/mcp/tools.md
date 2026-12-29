@@ -1,18 +1,18 @@
 # 工具目录
 
-126 个 SDK 方法与 CLI 命令 · 125 个 MCP 工具 · 默认启用 32 个
+131 个 SDK 方法与 CLI 命令 · 130 个 MCP 工具 · 默认启用 32 个
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 工具组 | 数量
 --- | ---
 `core` | 32
-`market` | 36
+`market` | 40
 `research` | 25
-`technical` | 19
-`screening` | 28
+`technical` | 22
+`screening` | 30
 `macro` | 7
-`full` | 125
+`full` | 130
 
 星号表示必填输入。full 包含所有工具。
 
@@ -111,18 +111,23 @@
 `get_dividend_detail` | `reference.dividendDetail` | research | `symbol*`
 `get_trading_calendar` | `reference.tradingCalendar` | research | —
 `search` | `search` | core, market, research, technical, screening | `keyword*`
+`create_market_snapshot` | `market.snapshot` | market, screening | `market, ttlMs`
 `get_stock_overview` | `agent.stockOverview` | market, research, technical | `symbol*`
 `compare_stocks` | `agent.compareStocks` | market, research, screening | `codes*, fields, sortBy, order, page, limit`
-`get_market_overview` | `agent.marketOverview` | market, screening | `market, limit`
+`get_market_overview` | `agent.marketOverview` | market, screening | `market, snapshotId, limit`
 `get_financial_summary` | `agent.financialSummary` | research | `symbol*, page, limit`
 `get_recent_announcements` | `agent.recentAnnouncements` | research | `symbol*, page, limit`
 `get_sector_performance` | `agent.sectorPerformance` | screening | `kind, order, page, limit`
-`screen_stocks` | `agent.screenStocks` | screening | `market, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
+`screen_stocks` | `agent.screenStocks` | screening | `market, snapshotId, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
+`query_screener` | `screener.query` | screening | `market, snapshotId, fields, sortBy, order, page, limit, minPrice, maxPrice, minChange, maxChange`
 `list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
-`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
-`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate`
-`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, freshness, maxAge, allowStale`
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended`
+`get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, fields, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
+`get_kline_minute` | `kline.minute` | market, technical | `symbol*, market, period, adjust, startDate, endDate, ndays, extended`
+`get_kline_intraday` | `kline.intraday` | market, technical | `symbol*, market, startDate, endDate, ndays, extended`
+`get_kline_batch` | `kline.batch` | market, technical | `codes*, period, adjust, startDate, endDate, concurrency`
 `get_financial_indicators` | `financial.indicators` | core, research | `symbol*, page, pageSize`
 `get_income_statement` | `financial.income` | research | `symbol*, page, pageSize, asOf, period`
 `get_balance_sheet` | `financial.balance` | research | `symbol*, page, pageSize, asOf`

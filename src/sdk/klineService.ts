@@ -5,6 +5,7 @@ import {
 } from '../providers/eastmoney/aShareKline';
 import {
   assertAdjustType,
+  UpstreamEmptyError,getSdkErrorCode,
   assertKlinePeriod,
   assertMinutePeriod,
   type RequestClient,
@@ -31,6 +32,42 @@ export interface HistoryKlineInput {
 export interface MinuteKlineInput {
   symbol: string;
   options: eastmoney.MinuteKlineOptions;
+}
+
+export interface ForeignMinuteInput {
+  symbol: string;
+  options: eastmoney.HKMinuteKlineOptions & { extended?: boolean };
+}
+
+export function createForeignMinuteAdapters(client: RequestClient): SourceAdapter[] {
+  return (['HK', 'US'] as const).map((market) => {
+    const capability = 'kline.' + market.toLowerCase() + '.minute';
+    const adapter: SourceAdapter<
+      ForeignMinuteInput,
+      (HKMinuteTimeline | HKMinuteKline | USMinuteTimeline | USMinuteKline)[]
+    > = {
+      id: 'eastmoney:' + capability,
+      capability,
+      provider: 'eastmoney',
+      priority: 10,
+      providedFields: EASTMONEY_KLINE_FIELDS,
+      supports: ({ options }) => !options.extended,
+      probeFallbackOnEmpty: true,
+      async fetch({ symbol, options }, ctx) {
+        const transport = { ...(ctx.hasFallback ? EM_PROBE_ONCE : EM_POLICY_RETRY), signal: ctx.signal };
+        try {
+          return market === 'HK'
+            ? await eastmoney.getHKMinuteKline(client, symbol, options, transport)
+            : await eastmoney.getUSMinuteKline(client, symbol, options, transport);
+        } catch (error) {
+          if (ctx.hasFallback && getSdkErrorCode(error) === 'NOT_FOUND')
+            throw new UpstreamEmptyError('No Eastmoney minute data', 'eastmoney');
+          throw error;
+        }
+      },
+    };
+    return adapter as SourceAdapter;
+  });
 }
 
 export interface HKHistoryKlineInput {
@@ -208,6 +245,7 @@ export function createUniversalForeignKlineAdapters(
   };
 
   return [
+    ...createForeignMinuteAdapters(client),
     hkEastmoney as SourceAdapter<unknown, unknown>,
     usEastmoney as SourceAdapter<unknown, unknown>,
   ];
@@ -332,11 +370,20 @@ export class KlineService extends BaseService {
     );
   }
 
+  private async foreignMinute<T>(market:'HK'|'US',symbol:string,options:ForeignMinuteInput['options'],route?:RouteOptions):Promise<T>{
+    assertMinutePeriod(options.period??'1');
+    assertAdjustType(options.adjust??'qfq');
+    return this.router.execute('kline.'+market.toLowerCase()+'.minute',{symbol,options},{
+      ...route,source:route?.source??(this.source.fallback===false?'eastmoney':undefined),strictCapabilities:true,
+    });
+  }
+
   getHKMinuteKline(
     symbol: string,
-    options?: eastmoney.HKMinuteKlineOptions
+    options: eastmoney.HKMinuteKlineOptions={},
+    route?:RouteOptions
   ): Promise<HKMinuteTimeline[] | HKMinuteKline[]> {
-    return eastmoney.getHKMinuteKline(this.client, symbol, options);
+    return this.foreignMinute('HK',symbol,options,route);
   }
 
   async getUSHistoryKline(
@@ -363,8 +410,9 @@ export class KlineService extends BaseService {
 
   getUSMinuteKline(
     symbol: string,
-    options?: eastmoney.USMinuteKlineOptions
+    options: eastmoney.USMinuteKlineOptions={},
+    route?:RouteOptions
   ): Promise<USMinuteTimeline[] | USMinuteKline[]> {
-    return eastmoney.getUSMinuteKline(this.client, symbol, options);
+    return this.foreignMinute('US',symbol,options,route);
   }
 }

@@ -11,9 +11,11 @@ import {
   UpstreamEmptyError,
   UpstreamError,
 } from '../core';
+import { createYahooMinuteAdapters } from './yahooMinute';
 import { eastmoney } from '../providers';
 import {
   createUniversalCnKlineAdapters,
+  createForeignMinuteAdapters,
   type HKHistoryKlineInput,
   type USHistoryKlineInput,
 } from '../sdk/klineService';
@@ -339,6 +341,7 @@ export function createNodeKlineAdapters(
     supports: () => true,
     fetch: (input, ctx) =>
       eastmoney.getHKHistoryKline(client, input.symbol, input.options, {
+        signal:ctx.signal,
         requireData: ctx.hasFallback,
         hostFallback: false,
         validateKlines: true,
@@ -401,6 +404,8 @@ export function createNodeKlineAdapters(
 
   return [
     ...cnAdapters,
+    ...createForeignMinuteAdapters(client),
+    ...createYahooMinuteAdapters(client),
     hkEastmoney as SourceAdapter<unknown, unknown>,
     hkTencent as SourceAdapter<unknown, unknown>,
     usEastmoney as SourceAdapter<unknown, unknown>,

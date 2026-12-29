@@ -1,6 +1,7 @@
 /**
  * 东方财富 - 美股 K 线
  */
+import type { EmKlineRequestOptions } from './utils';
 import {
   RequestClient,
   EM_US_KLINE_URL,
@@ -257,8 +258,9 @@ const getUSMinuteKlineByFactory = createMinuteKlineProvider<
 export async function getUSMinuteKline(
   client: RequestClient,
   symbol: string,
-  options: USMinuteKlineOptions = {}
+  options: USMinuteKlineOptions = {},
+  transport?:EmKlineRequestOptions
 ): Promise<USMinuteTimeline[] | USMinuteKline[]> {
-  const secid = await resolveUsSecid(client, symbol);
-  return getUSMinuteKlineByFactory(client, secid, options);
+  const secid = await resolveUsSecid(client, symbol,transport?.signal);
+  return getUSMinuteKlineByFactory(client, secid, options, transport);
 }

@@ -63,6 +63,37 @@ try {
 
 扩展时用 `sdk.markets.register(definition)` 注册市场，再用 `sdk.registerAdapter()` 注册对应能力。以测试中的 JP 为例，`quotes.jp` 接受 `{ codes }` 并返回 `MarketQuoteRow[]`，`kline.jp.history` 接受 `{ symbol, options, security }` 并返回 `MarketBar[]`。详见[第四市场的离线样本](test/contract/markets.test.ts)。目前仅内置 CN、HK、US。
 
+### 统一行情与分时
+
+```ts
+const quotes = await sdk.quotes.get(['CN:600519', 'HK:00700', 'US:AAPL'], {
+  fields: ['prevClose', 'open', 'high', 'low', 'volume', 'amount', 'marketCap', 'peTTM', 'pb'],
+})
+const bars = await sdk.kline.minute({ symbol: 'HK:00700', period: '5', adjust: '' })
+const today = await sdk.kline.intraday({ symbol: 'US:AAPL', extended: true })
+const batch = await sdk.kline.batch(['CN:600519', 'US:AAPL'], {
+  startDate: '2025-01-01', endDate: '2026-10-30', adjust: 'qfq', concurrency: 2,
+})
+```
+
+`fields` 在基础报价上选择附加字段。统一报价和新分钟接口的成交量以股计，成交额、市值和价格使用交易币种，换手率和涨跌幅用百分数。买一、卖一为价格。来源缺字段返回 `null`，交易状态未知为 `unknown`。普通市盈率和滚动市盈率分开提供。旧版分市场接口与历史 K 线保留已有单位。
+
+分钟线支持 1、5、15、30、60 分钟，时间按交易所当地时区解释。默认不复权，一分钟仅支持不复权。`intraday` 默认最近一个交易日，`ndays` 可取 1 至 5。可用的分钟历史受上游保存期限约束。港美股增加 Yahoo 不复权备源，美股可用 `extended: true` 单独请求包含盘前盘后的数据。请求指定复权时，只尝试支持该口径的来源。
+
+`batch` 按输入顺序返回 `items`，每个标的单独给出 `bars` 和 `error`，单次上限 100 个标的，并发 1 至 8。日线给出起止日期且跨度大于 365 天时自动分段，重叠区间价格冲突触发整段切源。未获得报价的日期不会自动补齐。用 `withQuality` 检查日线缺口。
+
+### 在同一批行情上分页
+
+```ts
+const snapshot = await sdk.market.snapshot({ market: 'CN', ttlMs: 60_000 })
+const query = { snapshotId: snapshot.id, sortBy: 'changePercent', limit: 20 } as const
+const first = await sdk.screener.query({ ...query, page: 1 })
+const second = await sdk.screener.query({ ...query, page: 2 })
+const breadth = await sdk.agent.marketOverview({ snapshotId: snapshot.id })
+```
+
+首次 `screenStocks` 或 `screener.query` 也会返回 `snapshotId`。同一个 SDK 实例或常驻 MCP 会话内，分页可复用该 ID，跨 CLI 进程不可复用。每个实例最多保存 8 份快照，默认保留 60 秒，最长 5 分钟。到期、被淘汰或清理后查询会报错，需要从第一页重新开始。覆盖范围只包含实际取得、去重后的有效报价，`asOf` 给出观测时间范围。
+
 ## 识别部分结果
 
 `await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。

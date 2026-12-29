@@ -1,4 +1,5 @@
 import { CapabilityService } from './capabilities';
+import { SnapshotService } from './services/snapshotService';
 import { AgentService } from './services/agentService';
 import type { QualityOptions } from './integrity';
 import { describeQuality, type QualityResult } from './quality';
@@ -115,7 +116,10 @@ export interface ResultWithMeta<T> {
  * - 扩展 `financial`（财报/指标/预告/快报）、`news`（7×24 快讯/公告）、`corporate`（股东）、`bond`（可转债）。
  */
 export class StockNodeSDK {
-  readonly agent = new AgentService(this);
+  private readonly snapshots = new SnapshotService(this);
+  readonly agent = new AgentService(this,this.snapshots);
+  readonly market = {snapshot:this.snapshots.snapshot.bind(this.snapshots)};
+  readonly screener = {query:this.agent.screenStocks.bind(this.agent)};
   readonly capabilities: CapabilityService;
   readonly markets = new MarketRegistry();
   private readonly marketService: MarketService;
@@ -192,8 +196,8 @@ export class StockNodeSDK {
       },
       this.router
     );
-    this.capabilities = new CapabilityService(this.router, this.markets);
-    this.marketService = new MarketService(this.markets, this.router, this.klineService);
+    this.capabilities = new CapabilityService(this.router, this.markets, options.klineFallback);
+    this.marketService = new MarketService(this.markets, this.router, options.klineFallback);
     this.futuresService = new FuturesService(this.client);
     this.optionsService = new OptionsService(this.client);
     this.indicatorService = new IndicatorService(this.klineService, this.quoteService);
@@ -268,6 +272,7 @@ export class StockNodeSDK {
    * 清空实例级内部内存缓存。
    */
   clearCaches(): void {
+    this.snapshots.clear();
     clearClientScopedCaches(this.client);
   }
 
@@ -275,6 +280,7 @@ export class StockNodeSDK {
    * 释放底层代理连接池（建议在脚本或服务退出时调用）。
    */
   async close(): Promise<void> {
+    this.snapshots.clear();
     await this.client.close();
   }
 
@@ -344,6 +350,9 @@ export class StockNodeSDK {
       const ind = this.indicatorService;
       return {
         history: this.marketService.history.bind(this.marketService),
+        minute: this.marketService.minute.bind(this.marketService),
+        intraday: this.marketService.intraday.bind(this.marketService),
+        batch: this.marketService.batch.bind(this.marketService),
         cn: k.getHistoryKline.bind(k),
         cnMinute: k.getMinuteKline.bind(k),
         hk: k.getHKHistoryKline.bind(k),

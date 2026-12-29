@@ -4,7 +4,7 @@ import { resolveTierFilter, type ToolTier } from './types';
 
 const groups = {
   market: [
-    'quotes',
+    'quotes','market',
     'kline',
     'calendar',
     'fundFlow',
@@ -27,7 +27,7 @@ const groups = {
   ],
   technical: ['kline', 'chips', 'search', 'quotes.get', 'agent.stockOverview'],
   screening: [
-    'batch',
+    'batch','market','screener',
     'board',
     'search',
     'quotes.get',

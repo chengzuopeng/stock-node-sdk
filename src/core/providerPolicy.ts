@@ -20,6 +20,7 @@ export type ProviderName =
   | 'hkexnews'
   | 'cnbc'
   | 'nasdaq'
+  | 'yahoo'
   | 'sec'
   | 'tushare'
   | 'ecb'
@@ -212,6 +213,7 @@ export function inferProviderFromUrl(
     if (host.includes('cninfo.com.cn')) return 'cninfo';
     if (host.includes('hkexnews.hk')) return 'hkexnews';
     if (host.includes('cnbc.com')) return 'cnbc';
+    if (host === 'query1.finance.yahoo.com') return 'yahoo';
     if (host.includes('nasdaq.com')) return 'nasdaq';
     if (host.includes('sec.gov')) return 'sec';
     if (host === 'api.tushare.pro') return 'tushare';

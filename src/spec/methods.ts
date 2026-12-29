@@ -63,7 +63,7 @@ export interface SpecPositional {
 }
 
 /** 时间序列在 MCP 中的输出策略。 */
-export type McpOutput = 'recentSeries' | 'fundHistory';
+export type McpOutput = 'recentSeries' | 'fundHistory' | 'batchSeries';
 
 /** 一个命名空间方法的完整声明（一处定义，两端派生）。 */
 export interface MethodSpec {

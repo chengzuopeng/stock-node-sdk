@@ -168,7 +168,10 @@ export {
   type MarketBar, type MarketHistoryInput, type MarketQuotes, type UnifiedQuote, type MarketQuoteRow,
 } from './markets';
 export type { QualityResult, QualityMeta } from './quality';
+export type { SnapshotInfo,SnapshotOptions } from './services/snapshotService';
 export type { CompareOptions, ScreenOptions, PageOptions } from './services/agentService';
 export { CapabilityService, type CapabilityOptions } from './capabilities';
 export type { IntegrityIssue, QualityOptions } from './integrity';
+export type { MarketMinuteInput,MarketMinuteBar,MarketBatchOptions,MarketBatchItem } from './markets/bars';
+export type { QuoteField, QuoteFieldOptions, QuoteDetails, NumericQuoteField } from './markets';
 export { quoteClock, type QuoteTiming, type FreshnessOptions, type TradingPhase } from './markets';

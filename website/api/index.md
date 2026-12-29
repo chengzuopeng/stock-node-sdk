@@ -1,6 +1,6 @@
 # API 索引
 
-126 个 SDK 方法与 CLI 命令 · 125 个 MCP 工具 · 默认启用 32 个
+131 个 SDK 方法与 CLI 命令 · 130 个 MCP 工具 · 默认启用 32 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -100,18 +100,23 @@ SDK | 功能 | CLI | MCP
 `sdk.reference.dividendDetail` | 分红配股明细 | `reference dividendDetail <symbol>` | `get_dividend_detail`
 `sdk.reference.tradingCalendar` | 交易日历(原始数组) | `reference tradingCalendar` | `get_trading_calendar`
 `sdk.search` | 搜索股票/指数/基金 | `search <keyword>` | `search`
+`sdk.market.snapshot` | 获取市场快照 ID、已观测数量、行情时间和过期时间，默认保存 60 秒 | `market snapshot --market --ttlMs` | `create_market_snapshot`
 `sdk.agent.stockOverview` | 个股报价与最近 20 根前复权日线的均价和可用范围 | `agent stockOverview <symbol>` | `get_stock_overview`
 `sdk.agent.compareStocks` | 跨市场对比报价，默认保持输入顺序，标注缺失证券 | `agent compareStocks <codes...> --fields --sortBy --order --page --pageSize` | `compare_stocks`
-`sdk.agent.marketOverview` | 当前市场已获取报价的涨跌家数与涨跌榜，两侧各返回至多 limit 条 | `agent marketOverview --market --pageSize` | `get_market_overview`
+`sdk.agent.marketOverview` | 当前市场已获取报价的涨跌家数与涨跌榜，两侧各返回至多 limit 条 | `agent marketOverview --market --snapshotId --pageSize` | `get_market_overview`
 `sdk.agent.financialSummary` | 财报摘要，含报告期、披露日期、收入利润、ROE 和报表币种 | `agent financialSummary <symbol> --page --pageSize` | `get_financial_summary`
 `sdk.agent.recentAnnouncements` | 按页查询近期公告，在当前页内去重并按发布日期排序，保留原文链接 | `agent recentAnnouncements <symbol> --page --pageSize` | `get_recent_announcements`
 `sdk.agent.sectorPerformance` | A 股行业或概念涨跌幅排名及领涨股 | `agent sectorPerformance --kind --order --page --pageSize` | `get_sector_performance`
-`sdk.agent.screenStocks` | 在已获取的有效报价中筛选、去重和分页排名，默认按涨跌幅降序 | `agent screenStocks --market --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
+`sdk.agent.screenStocks` | 在已获取的有效报价中筛选、去重和分页排名，默认按涨跌幅降序 | `agent screenStocks --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `screen_stocks`
+`sdk.screener.query` | 在同一快照内筛选和分页，使用 snapshotId 可复现排名 | `screener query --market --snapshotId --fields --sortBy --order --page --pageSize --minPrice --maxPrice --minChange --maxChange` | `query_screener`
 `sdk.capabilities.list` | 离线列出已注册能力、启用的来源和缺少凭据的可选来源 | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate` | `describe_capability`
-`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate` | `check_capability`
-`sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --freshness --maxAge --allowStale` | `get_quotes`
+`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended` | `describe_capability`
+`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended` | `check_capability`
+`sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | 按市场查询历史 K 线，默认严格前复权 | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
+`sdk.kline.minute` | 三地 1/5/15/30/60 分钟线，默认不复权，量为股，金额为交易币种 | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
+`sdk.kline.intraday` | 按交易所当地时间查询最近交易日的一分钟分时，量为股，金额为交易币种 | `kline intraday --symbol* --market --startDate --endDate --ndays --extended` | `get_kline_intraday`
+`sdk.kline.batch` | 按输入顺序获取多只股票的历史 K 线，逐个返回错误，最多 100 只。请限定日期以控制输出大小 | `kline batch <codes...> --period --adjust --startDate --endDate --concurrency` | `get_kline_batch`
 `sdk.financial.indicators` | A/HK/US 个股核心财务指标（EPS/ROE/营收/净利/毛利率） | `financial indicators <symbol> --page --pageSize` | `get_financial_indicators`
 `sdk.financial.income` | A/HK/US 个股利润表（多报告期） | `financial income <symbol> --page --pageSize --asOf --period` | `get_income_statement`
 `sdk.financial.balance` | A/HK/US 个股资产负债表（多报告期） | `financial balance <symbol> --page --pageSize --asOf` | `get_balance_sheet`

@@ -1,3 +1,4 @@
+import { retainDetails } from '../../quoteIdentity';
 /**
  * 腾讯财经数据解析器
  */
@@ -83,6 +84,17 @@ export function filterTencentRows(
   );
 }
 
+function tencentDetails(f: string[], lot: number) {
+  const volume = safeNumberOrNull(f[6]);
+  const amount = safeNumberOrNull(f[37]);
+  return {
+    volume: volume === null ? null : volume * lot,
+    amount: amount === null ? null : amount * (lot === 100 ? 10_000 : 1),
+    high: safeNumberOrNull(f[33]), low: safeNumberOrNull(f[34]),
+    prevClose: safeNumberOrNull(f[4]), open: safeNumberOrNull(f[5]), change: safeNumberOrNull(f[31]),
+  };
+}
+
 /**
  * 解析 A 股全量行情
  */
@@ -103,7 +115,7 @@ export function parseFullQuote(f: string[]): FullQuote {
   }
   const time = f[30] ?? '';
   const timeMeta = buildTimeMeta(time, MARKET_TZ.CN);
-  return {
+  return retainDetails<FullQuote>({
     marketId: f[0] ?? '',
     name: f[1] ?? '',
     code: f[2] ?? '',
@@ -143,7 +155,7 @@ export function parseFullQuote(f: string[]): FullQuote {
     market: 'CN',
     assetType: 'stock',
     source: 'tencent',
-  };
+  }, tencentDetails(f, 100));
 }
 
 /**
@@ -211,7 +223,7 @@ export function parseHKQuote(f: string[]): HKQuote {
   // 腾讯实时港股键 r_hkXXXXX 返回 'YYYY/MM/DD HH:mm:ss'，转为 '-' 分隔后再算 timestamp
   const timeMeta = buildTimeMeta(time.replace(/\//g, '-'), MARKET_TZ.HK);
   const meta = specialIndexMeta(f[2] ?? '', 'HK');
-  return {
+  return retainDetails<HKQuote>({
     marketId: f[0] ?? '',
     name: f[1] ?? '',
     code: meta.code,
@@ -237,7 +249,7 @@ export function parseHKQuote(f: string[]): HKQuote {
     market: 'HK',
     assetType: meta.assetType,
     source: 'tencent',
-  };
+  }, tencentDetails(f, 1));
 }
 
 /**
@@ -247,7 +259,7 @@ export function parseUSQuote(f: string[]): USQuote {
   const time = f[30] ?? '';
   const timeMeta = buildTimeMeta(time, MARKET_TZ.US);
   const meta = specialIndexMeta(f[2] ?? '', 'US');
-  return {
+  return retainDetails<USQuote>({
     marketId: f[0] ?? '',
     name: f[1] ?? '',
     code: meta.code,
@@ -273,7 +285,7 @@ export function parseUSQuote(f: string[]): USQuote {
     market: 'US',
     assetType: meta.assetType,
     source: 'tencent',
-  };
+  }, tencentDetails(f, 1));
 }
 
 /**
