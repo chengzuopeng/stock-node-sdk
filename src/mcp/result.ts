@@ -3,6 +3,7 @@
  * 见 mcp.md §8 / §9。
  */
 import { InvalidArgumentError, isSdkError } from '../core/errors';
+import type { QualityResult } from '../quality';
 import type { McpOutput } from '../spec/methods';
 
 /** 超过该条数的数组结果会被裁剪，避免撑爆 LLM 上下文 */
@@ -159,13 +160,63 @@ export function toToolResult(data: unknown, output?: McpOutput, window?: History
  */
 export function toolErrorResult(e: unknown): ToolResult {
   const code = isSdkError(e) ? e.code : 'UNKNOWN';
-  const message = e instanceof Error ? e.message : String(e);
+  const message = (e instanceof Error ? e.message : String(e))
+    .replace(/https?:\/\/[^\s]+/gi, '[URL]')
+    .replace(/(authorization|api[_-]?key|token|secret|cookie)\s*[:=]\s*(?:Bearer\s+)?[^\s,]+/gi, '$1=[redacted]');
   const meta: Record<string, unknown> = isSdkError(e)
-    ? { code: e.code, provider: e.provider, url: e.url, status: e.status, details: e.details }
+    ? { code: e.code, provider: e.provider, status: e.status }
     : { code };
+  // Keep machine-readable fallback diagnostics, never raw upstream messages or request options.
+  const attempts = isSdkError(e) ? e.details?.routeAttempts : undefined;
+  if (Array.isArray(attempts)) {
+    meta.details = {
+      routeAttempts: attempts.filter(row => row && typeof row === 'object').map(
+        ({ provider, adapterId, durationMs, status, errorCode, skipReason, networkCode, httpStatus }) =>
+          ({ provider, adapterId, durationMs, status, errorCode, skipReason, networkCode, httpStatus })
+      ),
+    };
+  }
   return {
     content: [{ type: 'text', text: `Error[${code}]: ${message}` }],
     isError: true,
     _meta: meta,
   };
+}
+
+/** Preserve the first text block of legacy tools. MCP clients may hide _meta,
+ * so a partial response always carries a model-visible warning as well. */
+export function toQualityToolResult(
+  response: QualityResult<unknown>, structured: boolean, output?: McpOutput, window?: HistoryWindow
+): ToolResult {
+  const result = toToolResult(response.data, output, window);
+  const payload = JSON.parse(result.content[0].text);
+  const coverage = payload?.coverage ?? payload;
+  const { routes, ...quality } = response.meta;
+  if (coverage?.truncated) {
+    quality.truncated = true;
+    quality.returned = coverage.returned ?? 0;
+  }
+  const missingCount = quality.missingSymbols.length;
+  // Bound diagnostic context independently of the response body.
+  const meta = { ...quality, missingCount, missingSymbols: quality.missingSymbols.slice(0, 50) };
+  result._meta = { ...result._meta, ...meta, routes: routes.slice(0, 50) };
+  if (structured) {
+    const data = Array.isArray(payload?.sample) && payload.truncated ? payload.sample : payload;
+    const body = { data, meta };
+    const text = JSON.stringify(body);
+    if (text.length <= MAX_TEXT_CHARS) result.content[0].text = text;
+    else {
+      result._meta.truncated = true;
+      result._meta.returned = 0;
+      result.content[0].text = JSON.stringify({
+        data: null, meta: { ...meta, truncated: true, returned: 0, missingSymbols: [] },
+        note: '结果过大，请缩小日期或标的范围',
+      });
+    }
+  } else if (meta.partial || meta.degraded || meta.cacheHit) {
+    result.content.push({ type: 'text', text: JSON.stringify({ meta,
+      ...(meta.partial ? { note: '仅覆盖已返回的标的，缺失项不得参与排名或比较' } : {}),
+    }) });
+  }
+  return result;
 }

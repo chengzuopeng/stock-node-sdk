@@ -214,7 +214,21 @@ export async function runCli(
     let result: unknown;
     try {
       const ctx: InvokeContext = { positional: match.rest, options: parsed.options };
-      result = await dispatch(sdk, match.spec, ctx, limit, extraGlobalFlagSet, binName);
+      const quality = parsed.options.quality !== undefined &&
+        parseBooleanOption('quality', lastOf(parsed.options.quality));
+      if (quality && format !== 'json') throw new CliUsageError('--quality 需要 JSON 输出');
+      const call = () => dispatch(sdk, match.spec, ctx, quality ? 0 : limit, extraGlobalFlagSet, binName);
+      if (quality) {
+        const response = await sdk.withQuality(call);
+        if (limit > 0 && Array.isArray(response.data) && response.data.length > limit) {
+          response.data = response.data.slice(0, limit);
+          response.meta.truncated = true;
+          response.meta.returned = limit;
+        }
+        result = response;
+      } else {
+        result = await call();
+      }
     } finally {
       if (runtime.closeSdk) {
         await runtime.closeSdk(sdk);
