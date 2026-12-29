@@ -15,7 +15,7 @@ const NODE_BOOLEAN_FLAGS = ['overseas', 'quality'] as const;
 
 const NODE_GLOBAL_HELP_LINES = [
   '      --quality                输出 JSON data 和 meta，含来源、缺失与裁剪信息',
-  '      --source <id[,id]>        强制指定数据源（如 tencent / sina / eastmoney / cnbc / nasdaq / sec / hkexnews）',
+  '      --source <id[,id]>        强制指定数据源（如 tencent / sina / eastmoney / ths / cnbc / nasdaq / sec / hkexnews）',
   '      --proxy <url[,url]>       HTTP/HTTPS 代理 URL（多个用逗号分隔或重复传参）',
   '      --cache-dir <dir>         启用本地磁盘持久化缓存目录',
   '      --overseas=false          关闭 CNBC / Nasdaq / SEC / Alpaca / ECB / FRED（默认开启）',
@@ -137,7 +137,7 @@ if (process.argv[2] === 'playground') {
         (tracked.__cliRouteCount ?? 0) === 0 &&
         (tracked.__cliHttpCount ?? 0) > 0
       ) {
-        process.stderr.write('stock-node-sdk: 提示: 当前命令固定使用单一数据源，--source 未生效\n');
+        process.stderr.write('stock-node-sdk: 提示: 当前命令未使用多源路由，--source 未生效\n');
       }
       await tracked.close();
     },

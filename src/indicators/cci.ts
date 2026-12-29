@@ -1,6 +1,7 @@
 import { OHLCV, CCIOptions, CCIResult } from './types';
 import { round } from './round';
 
+const CCI_RELATIVE_TOLERANCE = 1e-14;
 
 /**
  * 计算商品通道指数 CCI
@@ -36,11 +37,7 @@ export function calcCCI(
   // 1) MD 围绕每个窗口各自的均值取绝对偏差，均值逐窗变化导致 |tp_j − ma|
   //    各项随窗口整体改变，无法像 Σx/Σx² 那样增量维护 —— MD 这层 O(n×period)
   //    无论如何省不掉，整体复杂度阶不因均值 rolling 而改变。
-  // 2) 均值若改 rolling，累计的 ±1ulp 残差会破坏平段（横盘/停牌/一字板）上
-  //    `md === 0` 的精确判定：旧实现逐窗求和在全等窗口上常得 md 恰为 0 →
-  //    cci 输出 0；rolling 残差使 md 变成 ~1e-13 ≠ 0，cci 会翻成
-  //    (tp−ma)/(0.015·md) ≈ ±66.67 的纯噪声 —— 真实行情的平段上属实打实的
-  //    行为回归。收益（省一半内循环常数）配不上这个正确性代价，不改。
+  // 2) 逐窗求和避免将先前窗口的舍入误差带入当前窗口的均值和偏差。
   for (let i = 0; i < data.length; i++) {
     if (i < period - 1) {
       result.push({ cci: null });
@@ -50,15 +47,28 @@ export function calcCCI(
     // 计算 TP 的 N 日简单移动平均
     let sum = 0;
     let count = 0;
+    let minTp = Infinity;
+    let maxTp = -Infinity;
     for (let j = i - period + 1; j <= i; j++) {
-      if (tp[j] !== null) {
-        sum += tp[j]!;
+      const price = tp[j];
+      if (price !== null) {
+        sum += price;
+        minTp = Math.min(minTp, price);
+        maxTp = Math.max(maxTp, price);
         count++;
       }
     }
 
     if (count !== period || tp[i] === null) {
       result.push({ cci: null });
+      continue;
+    }
+
+    // 不同的高低收组合可产生仅差舍入误差的 TP。长周期累加可能让均值偏出
+    // 容差，直接按 TP 极差判平，避免把残差放大为约 ±66.67 的 CCI。
+    const scale = Math.max(Math.abs(minTp), Math.abs(maxTp));
+    if (maxTp - minTp <= CCI_RELATIVE_TOLERANCE * scale) {
+      result.push({ cci: 0 });
       continue;
     }
 
@@ -71,11 +81,13 @@ export function calcCCI(
     }
     const md = mdSum / period;
 
-    // 计算 CCI
-    if (md === 0) {
+    // 非平段保留 TA-Lib 对分子和 MD 的相对容差，以及分母下溢保护。
+    const dev = tp[i]! - ma;
+    const flatBand = CCI_RELATIVE_TOLERANCE * Math.abs(ma);
+    if (Math.abs(dev) <= flatBand || md <= flatBand || 0.015 * md === 0) {
       result.push({ cci: 0 });
     } else {
-      const cci = (tp[i]! - ma) / (0.015 * md);
+      const cci = dev / (0.015 * md);
       result.push({ cci: round(cci, decimals) });
     }
   }

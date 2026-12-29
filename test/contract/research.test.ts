@@ -45,9 +45,9 @@ const prices = [10, 12, 15, 20, 15].map((peTTM, i) => ({
 }));
 it('registers 12 full tools and keeps the default set unchanged', () => {
   expect(RESEARCH_METHODS).toHaveLength(12);
-  expect(profileTools('research')).toHaveLength(37);
-  expect(profileTools('market')).toHaveLength(44);
-  expect(NODE_MCP_TOOLS.filter((t) => t.tier === 'core')).toHaveLength(32);
+  expect(profileTools('research')).toHaveLength(41);
+  expect(profileTools('market')).toHaveLength(47);
+  expect(NODE_MCP_TOOLS.filter((t) => t.tier === 'core')).toHaveLength(37);
   for (const spec of RESEARCH_METHODS) expect(profileTools('research')).toContain(spec.toolName);
 });
 it('passes array inputs through the MCP schema and returns a structured report', async () => {

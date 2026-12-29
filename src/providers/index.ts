@@ -10,3 +10,6 @@ export * as eastmoney from './eastmoney';
 
 // 新浪财经
 export * as sina from './sina';
+
+// 同花顺
+export * as ths from './ths';

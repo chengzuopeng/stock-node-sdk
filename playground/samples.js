@@ -354,6 +354,38 @@ function filterStocks(args) {
   };
 }
 const fixtures = {
+  get_stock_boards: () => [
+    { code: cn.code, name: cn.name, boardCode: 'BK9001', boardName: '食品饮料', type: 'industry',
+      rawType: '行业', rank: 1, isPrecise: false, source },
+    { code: cn.code, name: cn.name, boardCode: 'BK9002', boardName: '消费精选', type: 'concept',
+      rawType: '概念', rank: 2, isPrecise: true, source },
+  ],
+  get_stock_concepts: () => [
+    { code: cn.code, conceptCode: 'BK9002', name: '消费精选', reason: '模拟样本，主营消费品。',
+      rank: 2, isPrecise: true, source },
+  ],
+  get_listing_dates: () => [
+    { code: cn.code, name: cn.name, exchange: cn.exchange, listDate: '2001-08-27',
+      timestamp: Date.parse('2001-08-27T00:00:00+08:00'), tz: cn.tz, source },
+  ],
+  get_share_capital: () => [
+    { code: cn.code, date: '2025-06-30', timestamp: Date.parse('2025-06-30T00:00:00+08:00'),
+      tz: cn.tz, totalShares: 1250000000, listedAShares: 1250000000, unlimitedShares: 1250000000,
+      limitedShares: 0, freeShares: null, changeReason: '模拟股本变动', source },
+  ],
+  get_stock_popularity: () => [
+    { code: cn.code, name: cn.name, rank: 1, rankChange: null, price: 1430, change: 5,
+      changePercent: 0.35, source, quoteSource: source },
+  ],
+  get_hot_stocks: () => [
+    { code: cn.code, name: cn.name, rank: 1, changePercent: 0.35, hotValue: 90000,
+      popularityTag: '关注度上升', conceptTags: ['消费精选'], analysis: null, source },
+  ],
+  get_hot_boards: () => [
+    { boardCode: '885001', boardName: '消费精选', type: 'concept', rank: 1, hotValue: 85000,
+      changePercent: 0.56, hotTag: null, relatedEtfCode: null, relatedEtfName: null,
+      relatedEtfChangePercent: null, source },
+  ],
   get_kline_minute: intraday,
   get_stock_overview: () => {
     const bars = series(cn, {}).slice(-20);

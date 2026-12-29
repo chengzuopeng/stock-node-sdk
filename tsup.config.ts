@@ -22,6 +22,7 @@ export default defineConfig({
   },
   format: ['cjs', 'esm'],
   dts: true,
+  noExternal: ['tldts', 'tldts-core'],
   external: ['undici'],
   splitting: true,
   sourcemap: false,

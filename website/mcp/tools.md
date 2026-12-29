@@ -1,18 +1,18 @@
 # 工具目录
 
-143 个 SDK 方法与 CLI 命令 · 142 个 MCP 工具 · 默认启用 32 个
+150 个 SDK 方法与 CLI 命令 · 149 个 MCP 工具 · 默认启用 37 个
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 工具组 | 数量
 --- | ---
-`core` | 32
-`market` | 44
-`research` | 37
+`core` | 37
+`market` | 47
+`research` | 41
 `technical` | 22
-`screening` | 30
+`screening` | 35
 `macro` | 7
-`full` | 142
+`full` | 149
 
 星号表示必填输入。full 包含所有工具。
 
@@ -45,6 +45,8 @@
 `get_chip_distribution` | `chips.cn` | core, technical | `symbol*, days, adjust, range, includeHistogram, decimals`
 `get_hk_chip_distribution` | `chips.hk` | technical | `symbol*, days, adjust, range, includeHistogram, decimals`
 `get_us_chip_distribution` | `chips.us` | technical | `symbol*, days, adjust, range, includeHistogram, decimals`
+`get_stock_boards` | `board.byStock` | core, research, screening | `codes*, type`
+`get_stock_concepts` | `board.concept.byStock` | core, research, screening | `codes*, conceptSource`
 `get_industry_list` | `board.industry.list` | core, screening | —
 `get_industry_spot` | `board.industry.spot` | screening | `symbol*`
 `get_industry_constituents` | `board.industry.constituents` | core, screening | `symbol*`
@@ -72,6 +74,9 @@
 `get_futures_inventory_symbols` | `futures.inventorySymbols` | full | —
 `get_futures_inventory` | `futures.inventory` | full | `symbol*, startDate, pageSize`
 `get_comex_inventory` | `futures.comexInventory` | full | `symbol*, pageSize`
+`get_stock_popularity` | `sentiment.popularity` | core, market, screening | `page, pageSize, includeQuotes`
+`get_hot_stocks` | `sentiment.hotStocks` | core, market, screening | `page, pageSize, includeAnalysis`
+`get_hot_boards` | `sentiment.hotBoards` | core, market, screening | `type, page, pageSize`
 `get_individual_fund_flow` | `fundFlow.individual` | core, market | `symbol*, period`
 `get_market_fund_flow` | `fundFlow.market` | market | —
 `get_fund_flow_rank` | `fundFlow.rank` | core, market, screening | `indicator, page, pageSize`
@@ -108,6 +113,8 @@
 `next_trading_day` | `calendar.nextTradingDay` | market | `date`
 `prev_trading_day` | `calendar.prevTradingDay` | market | `date`
 `get_market_status` | `calendar.marketStatus` | core, market, macro | `market`
+`get_share_capital` | `reference.shareCapital` | research | `symbol*, startDate, endDate, order, page, pageSize`
+`get_listing_dates` | `reference.listingDates` | research | `symbol, page, pageSize`
 `get_dividend_detail` | `reference.dividendDetail` | research | `symbol*`
 `get_trading_calendar` | `reference.tradingCalendar` | research | —
 `search` | `search` | core, market, research, technical, screening | `keyword*`

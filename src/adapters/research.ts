@@ -4,7 +4,6 @@ import type { NodeHttpClient } from '../transport/nodeHttpClient';
 import { eastmoney } from '../providers';
 import { isoDate } from '../dateRange';
 import { valid, previous } from '../research/common';
-import { fetchEastmoneyF10 } from './eastmoneyF10';
 import type {
   HistoricalShares,
   ValuationRow,
@@ -191,7 +190,7 @@ const hkNames: Record<string, FactName> = {
 /** F10 pivoted HK rows often omit currency and the start of the reporting
  * period. These belong to an issuer's REPORT_LIST entry, never to its quote. */
 async function hkReportingPeriods(client: NodeHttpClient, code: string) {
-  const rows = await fetchEastmoneyF10(client, {
+  const rows = await eastmoney.fetchEastmoneyF10(client, {
     reportName: 'RPT_CUSTOM_HKSK_APPFN_CASHFLOW_SUMMARY',
     columns:
       'SECUCODE,SECURITY_CODE,SECURITY_NAME_ABBR,START_DATE,REPORT_DATE,FISCAL_YEAR,CURRENCY,ACCOUNT_STANDARD,REPORT_TYPE',
@@ -225,7 +224,7 @@ async function emFacts(client: NodeHttpClient, q: ResearchInput) {
     const report = cn ? 'RPT_DMSK_FN_' + name : 'RPT_HKF10_FN_' + name + '_PC';
     const rows = cn
       ? await emRows(client, report, security.code)
-      : await fetchEastmoneyF10(client, {
+      : await eastmoney.fetchEastmoneyF10(client, {
           reportName: report,
           columns: 'ALL',
           filter: '(SECUCODE="' + security.code + '.HK")',
@@ -311,7 +310,7 @@ export function companyAdapters(client: NodeHttpClient) {
       async (q) => {
         const s = q.security!,
           symbol = s.code + '.' + (s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ');
-        const rows = await fetchEastmoneyF10(client, {
+        const rows = await eastmoney.fetchEastmoneyF10(client, {
           reportName: 'RPT_F10_EH_EQUITY',
           columns: 'ALL',
           filter: '(SECUCODE="' + symbol + '")',
@@ -420,7 +419,7 @@ export function companyAdapters(client: NodeHttpClient) {
         const suffix = hk ? 'HK' : s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ';
         const symbol = s.code + '.' + suffix;
         async function profileRow(reportName: string) {
-          const rows = await fetchEastmoneyF10(client, {
+          const rows = await eastmoney.fetchEastmoneyF10(client, {
             reportName,
             columns: 'ALL',
             source: hk ? 'F10' : 'HSF10',

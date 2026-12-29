@@ -106,6 +106,45 @@ describe('Indicators - Momentum and Volatility', () => {
       // index 3：avgGain=(1+2)/2=1.5, avgLoss=(0.5+0)/2=0.25, RS=6 → 85.71
       expect(rsi[3].rsi2!).toBeCloseTo(85.71, 2);
     });
+
+    it('returns 50 on flat prices instead of 100 and does not trigger false overbought signals', () => {
+      const flat = Array.from({ length: 15 }, () => 10);
+      const rsi = calcRSI(flat, { periods: [6] });
+      for (let i = 0; i < 6; i++) {
+        expect(rsi[i].rsi6).toBeNull();
+      }
+      for (let i = 6; i < 15; i++) {
+        expect(rsi[i].rsi6).toBe(50);
+      }
+    });
+
+    it('returns all null on all-null input and invalid periods', () => {
+      const allNull = Array.from({ length: 12 }, () => null);
+      const rsi = calcRSI(allNull, { periods: [6] });
+      expect(rsi.every((r) => r.rsi6 === null)).toBe(true);
+
+      const prices = Array.from({ length: 12 }, (_, i) => 100 + i);
+      const invalid = calcRSI(prices, { periods: [0, -2, 1.5, Number.NaN] });
+      expect(invalid.every((r) => Object.values(r).every((v) => v === null))).toBe(true);
+    });
+
+    it('skips leading nulls to match trimmed input and does not corrupt Wilder state on mid-series null/NaN', () => {
+      const clean = [10, 12, 11, 13, 12, 14];
+      const withLeading = [null, null, ...clean];
+      const cleanRsi = calcRSI(clean, { periods: [2] });
+      const leadingRsi = calcRSI(withLeading, { periods: [2] });
+      expect(leadingRsi.slice(0, 2).every((r) => r.rsi2 === null)).toBe(true);
+      expect(leadingRsi.slice(2)).toEqual(cleanRsi);
+
+      const withMidGap: (number | null)[] = [10, 12, 11, 13, null, 14, 15, Number.NaN, 16, 17];
+      const gapRsi = calcRSI(withMidGap, { periods: [2] });
+      expect(gapRsi[4].rsi2).toBeNull();
+      expect(gapRsi[5].rsi2).toBeNull();
+      expect(gapRsi[6].rsi2).toBe(90.909);
+      expect(gapRsi[7].rsi2).toBeNull();
+      expect(gapRsi[8].rsi2).toBeNull();
+      expect(gapRsi[9].rsi2).toBe(94.737);
+    });
   });
 
   describe('calcDMI', () => {
@@ -188,6 +227,22 @@ describe('Indicators - Momentum and Volatility', () => {
       expect(bias[5].bias6).toBeCloseTo(expectedBias, 2);
     });
 
+    it('does not divide by a rolling residue when the mean is zero', () => {
+      for (const window of [
+        [0, 0, 0, 0, 0, 0],
+        [-0.3, -0.2, -0.1, 0.1, 0.2, 0.3],
+      ]) {
+        const rows = calcBIAS([0.3, 0.1, ...window], { periods: [6] });
+        expect(rows[7].bias6).toBeNull();
+      }
+    });
+
+    it('preserves tiny nonzero means, actual zero closes and null gaps', () => {
+      const closes = [0.3, 0.1, 0, 0, 1e-18, 2e-18, null, 1e-18, 0];
+      const bias = calcBIAS(closes, { periods: [2] }).map((row) => row.bias2);
+      expect(bias.slice(3)).toEqual([null, 100, 33.333, null, null, -100]);
+    });
+
     it('should calculate multiple BIAS periods', () => {
       const data = Array.from({ length: 30 }, (_, i) => 100 + i);
       const bias = calcBIAS(data, { periods: [6, 12, 24] });
@@ -248,6 +303,65 @@ describe('Indicators - Momentum and Volatility', () => {
       const cci = calcCCI(data, { period: 5 });
       expect(cci.length).toBe(20);
       expect(cci[10].cci).toBe(0);
+    });
+
+    it('should return 0 on flat prices whose window mean is not exact', () => {
+      // 14 个 10.1 求和再除以 14 得 10.099999999999998，md 只剩舍入残差；
+      // 残差随周期增长，长周期一并覆盖
+      for (const price of [0.035, 0.3, 7.77, 10.1, 12.34, 157.31]) {
+        const data = Array.from({ length: 1100 }, () => ({
+          open: price,
+          high: price,
+          low: price,
+          close: price,
+        }));
+        for (const period of [5, 14, 20, 250, 500, 1000]) {
+          const cci = calcCCI(data, { period }).slice(period - 1);
+          expect(cci.length).toBeGreaterThan(0);
+          expect(cci.every((r) => r.cci === 0), `price ${price}, period ${period}`).toBe(true);
+        }
+      }
+    });
+
+    it.each([14, 500, 1000])('ignores rounding noise in equal typical prices (period %i)', (period) => {
+      // 两种 K 线的 TP 数学上都是 10.10，浮点计算却相差一个末位。
+      const a = { open: 10.1, high: 10.1, low: 10.1, close: 10.1 };
+      const b = { ...a, high: 10.13, low: 10.07 };
+      const data = Array.from({ length: period + 1 }, (_, i) => (i % 2 ? b : a));
+      const tick = { ...a, high: 10.11, close: 10.11 };
+      const result = calcCCI([...data, tick], { period });
+      expect(result[period - 2].cci).toBeNull();
+      expect(result[period - 1].cci).toBe(0);
+      expect(result[period].cci).toBe(0);
+      expect(result[period + 1].cci).toBeGreaterThan(100);
+    });
+
+    it('keeps the relative tolerance for non-flat windows', () => {
+      const bar = (p: number) => ({ open: p, high: p, low: p, close: p });
+      // 极差大于容差，但末根 TP 恰在均值附近；高精度输出也应为 0。
+      const balanced = [9, 11, 10 + 1e-13].map(bar);
+      expect(calcCCI(balanced, { period: 3, decimals: 15 })[2].cci).toBe(0);
+      // 末根偏离均值超过容差，但整个窗口的平均绝对偏差仍在容差内。
+      const isolated = [...Array.from({ length: 13 }, () => bar(10)), bar(10 + 3e-13)];
+      expect(calcCCI(isolated, { period: 14 })[13].cci).toBe(0);
+    });
+
+    it('should return 0 once a moving series turns flat', () => {
+      const moving = Array.from({ length: 20 }, (_, i) => {
+        const close = 12 + Math.sin(i) * 0.4;
+        return { open: close, high: close + 0.1, low: close - 0.1, close };
+      });
+      const flat = Array.from({ length: 30 }, () => ({
+        open: 12.34,
+        high: 12.34,
+        low: 12.34,
+        close: 12.34,
+      }));
+      const cci = calcCCI([...moving, ...flat], { period: 14 });
+      // 窗口内仍有波动 bar 时照常出值
+      expect(cci[25].cci).not.toBe(0);
+      // 第 33 根起窗口全等
+      expect(cci.slice(33).every((r) => r.cci === 0)).toBe(true);
     });
   });
 

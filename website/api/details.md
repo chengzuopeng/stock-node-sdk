@@ -1,6 +1,24 @@
-# Node 专属扩展 API <Badge type="tip" text="Node Only · stock-node-sdk" />
+# Node SDK 接口详解
 
-以下命名空间仅在 `stock-node-sdk` 中提供，全部接入 `SourceRouter` 多源路由与统一归一化输出，且最后一个可选参数均支持 `RouteOptions`（如 `{ source: 'cninfo' }`）。
+标有 `route?` 的方法支持末尾的 `RouteOptions` 参数，例如 `{ source: 'cninfo' }`。
+
+## 沪深北个股与市场情绪
+
+以下七个接口通过 Node 路由查询 A 股。个股可用 `600519`、`sh600519` 等代码。板块和概念接受代码数组，按股票去重，依输入顺序返回平铺记录。
+
+| 方法 | 口径与限制 |
+|---|---|
+| `sdk.board.byStock(codes, options?)` | 东财行业、地域、概念及其他标签。`type` 可选 `all`（默认）、`industry`、`region`、`concept`、`other`。保留 `rawType`。 |
+| `sdk.board.concept.byStock(codes, options?)` | `conceptSource` 默认 `eastmoney` 精准概念，选择 `ths` 获取同花顺概念和入选理由。两种口径不互相回退。概念代码和理由可为空。 |
+| `sdk.reference.shareCapital(symbol, options?)` | 东财股本按股计，流通 A 股与无限售股分列。按变动日期筛选，含 `startDate` 和 `endDate` 两端，默认降序，可设 `order: 'asc'`。 |
+| `sdk.reference.listingDates(options?)` | 传 `symbol` 查单股。省略时按当前 A 股名录逐股匹配东财的代码和交易所，缺失或冲突时保留代码，日期为 `null`。全量及单股未命中时需启用 `linkdiary`。 |
+| `sdk.sentiment.popularity(options?)` | 东财人气榜前 100 名。默认用腾讯补充当前页报价，可设 `includeQuotes: false`。补价失败保留排名，报价字段为 `null`。`rankChange` 暂为 `null`。 |
+| `sdk.sentiment.hotStocks(options?)` | 同花顺小时热股前 100 名。仅 `includeAnalysis: true` 时附可用的分析原文。 |
+| `sdk.sentiment.hotBoards(options?)` | 同花顺热门概念或行业前 20 名。`type` 默认 `concept`，可选 `industry`。可含相关 ETF。板块代码仅用于同花顺，不能当作东财 BK 代码。 |
+
+股本、上市日期和三个榜单均可按 `page`（从 1 起）和 `pageSize` 分页，不传时返回全部可用记录。日期按上海时间零点换算为毫秒。榜单是当前快照，价格和涨跌额用人民币元，涨跌幅为百分数，保留平台排名和热度。以上接口不做复权，不推算缺失值。
+
+MCP 裁剪板块和概念结果时轮流抽取各股记录。`coverage` 给出每股总数和已返回数，`omittedStocks` 为完全未入样的股票数。
 
 ## `financial` · 财务与基本面（支持 A 股 / 港股 / 美股）
 

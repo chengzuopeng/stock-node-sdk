@@ -7,7 +7,8 @@ import { fundHoldings } from './fundHoldings';
 import { TushareClient } from './tushareClient';
 import type { ActionInput } from './corporateActions';
 import type { DividendAction } from '../dataTypes';
-import type { SourceAdapter, SourceRouter } from '../router';
+import { createStockResearchAdapters } from './stockResearch';
+import type { ProviderId, SourceAdapter, SourceRouter } from '../router';
 import type { NodeHttpClient } from '../transport/nodeHttpClient';
 import { createNodeQuoteAdapters } from './quotes';
 import { createNodeKlineAdapters } from './kline';
@@ -42,9 +43,11 @@ export function registerDefaultNodeAdapters(
     fmpApiKey?: string;
     fredApiKey?: string;
     alpaca?: AlpacaOptions;
-  } = {}
+  } = {},
+  disabledProviders: readonly ProviderId[] = []
 ): SourceAdapter<unknown, unknown>[] {
   const all: SourceAdapter<unknown, unknown>[] = [
+    ...createStockResearchAdapters(client, disabledProviders),
     ...createNodeQuoteAdapters(client),
     ...createNodeKlineAdapters(client),
     ...createNodeBatchAndReferenceAdapters(client),

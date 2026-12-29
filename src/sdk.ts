@@ -36,7 +36,11 @@ import type {
   GetAllHKQuotesOptions,
   GetAllUSQuotesOptions,
 } from './providers/tencent/batch';
-import type { DividendDetail, SearchResult } from './types';
+import type {
+  DividendDetail, SearchResult, StockBoard, StockBoardOptions, StockConcept, StockConceptOptions,
+  HotBoardOptions, HotBoardItem, HotStockOptions, HotStockItem, PopularityOptions, PopularityItem,
+  ListingDatesOptions, StockListingDate, ShareCapitalOptions, ShareCapitalRecord,
+} from './types';
 import type { FullQuote, HKQuote, USQuote } from './quoteTypes';
 import {
   NodeHttpClient,
@@ -193,7 +197,7 @@ export class StockNodeSDK {
       fmpApiKey: (options.fmpApiKey ?? process.env.FMP_API_KEY)?.trim(),
       fredApiKey: (options.fredApiKey ?? process.env.FRED_API_KEY)?.trim(),
       alpaca: keyId && secretKey ? { keyId, secretKey } : undefined,
-    });
+    }, disabledProviders);
     if (options.customAdapters?.length) {
       this.router.registerAll(options.customAdapters);
     }
@@ -386,11 +390,25 @@ export class StockNodeSDK {
     });
   }
 
+  /** A 股市场情绪。榜单按原始平台名次返回。 */
+  get sentiment() {
+    return this.memoNs('sentiment', () => ({
+      popularity: (options: PopularityOptions = {}): Promise<PopularityItem[]> =>
+        this.router.execute('sentiment.popularity', { options }),
+      hotStocks: (options: HotStockOptions = {}): Promise<HotStockItem[]> =>
+        this.router.execute('sentiment.hotStocks', { options }),
+      hotBoards: (options: HotBoardOptions = {}): Promise<HotBoardItem[]> =>
+        this.router.execute('sentiment.hotBoards', { options }),
+    }));
+  }
+
   /** 板块（行业 / 概念） */
   get board() {
     return this.memoNs('board', () => {
       const b = this.boardService;
       return {
+        byStock: (codes: string[], options: StockBoardOptions = {}): Promise<StockBoard[]> =>
+          this.router.execute('board.byStock', { codes, options }),
         industry: {
           list: b.getIndustryList.bind(b),
           spot: b.getIndustrySpot.bind(b),
@@ -399,6 +417,10 @@ export class StockNodeSDK {
           minuteKline: b.getIndustryMinuteKline.bind(b),
         },
         concept: {
+          byStock: (codes: string[], options: StockConceptOptions = {}): Promise<StockConcept[]> =>
+            this.router.execute('board.concept.byStock', {
+              codes, options: { ...options, conceptSource: options.conceptSource ?? 'eastmoney' },
+            }),
           list: b.getConceptList.bind(b),
           spot: b.getConceptSpot.bind(b),
           constituents: b.getConceptConstituents.bind(b),
@@ -607,6 +629,10 @@ export class StockNodeSDK {
     return this.memoNs('reference', () => {
       const s = this.quoteService;
       return {
+        shareCapital: (symbol: string, options: ShareCapitalOptions = {}): Promise<ShareCapitalRecord[]> =>
+          this.router.execute('reference.shareCapital', { symbol, options }),
+        listingDates: (options: ListingDatesOptions = {}): Promise<StockListingDate[]> =>
+          this.router.execute('reference.listingDates', { options }),
         dividendDetail: (symbol: string, route?: RouteOptions): Promise<DividendDetail[]> =>
           this.router.execute('reference.dividendDetail', { symbol }, route),
         tradingCalendar: s.getTradingCalendar.bind(s),

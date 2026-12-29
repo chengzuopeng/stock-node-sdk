@@ -1,6 +1,6 @@
 # API reference
 
-143 SDK methods and CLI commands · 142 MCP tools · 32 enabled by default
+150 SDK methods and CLI commands · 149 MCP tools · 37 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -34,6 +34,8 @@ SDK | Purpose | CLI | MCP
 `sdk.chips.cn` | chip distribution | `chips cn <symbol> --days --adjust --range --histogram --decimals` | `get_chip_distribution`
 `sdk.chips.hk` | hk chip distribution | `chips hk <symbol> --days --adjust --range --histogram --decimals` | `get_hk_chip_distribution`
 `sdk.chips.us` | us chip distribution | `chips us <symbol> --days --adjust --range --histogram --decimals` | `get_us_chip_distribution`
+`sdk.board.byStock` | stock boards | `board byStock <codes...> --type` | `get_stock_boards`
+`sdk.board.concept.byStock` | stock concepts | `board concept byStock <codes...> --conceptSource` | `get_stock_concepts`
 `sdk.board.industry.list` | industry list | `board industry list` | `get_industry_list`
 `sdk.board.industry.spot` | industry spot | `board industry spot <symbol>` | `get_industry_spot`
 `sdk.board.industry.constituents` | industry constituents | `board industry constituents <symbol>` | `get_industry_constituents`
@@ -61,6 +63,9 @@ SDK | Purpose | CLI | MCP
 `sdk.futures.inventorySymbols` | futures inventory symbols | `futures inventorySymbols` | `get_futures_inventory_symbols`
 `sdk.futures.inventory` | futures inventory | `futures inventory <symbol>` | `get_futures_inventory`
 `sdk.futures.comexInventory` | comex inventory | `futures comexInventory <symbol>` | `get_comex_inventory`
+`sdk.sentiment.popularity` | stock popularity | `sentiment popularity --page --pageSize --includeQuotes` | `get_stock_popularity`
+`sdk.sentiment.hotStocks` | hot stocks | `sentiment hotStocks --page --pageSize --includeAnalysis` | `get_hot_stocks`
+`sdk.sentiment.hotBoards` | hot boards | `sentiment hotBoards --type --page --pageSize` | `get_hot_boards`
 `sdk.fundFlow.individual` | individual fund flow | `fundFlow individual <symbol>` | `get_individual_fund_flow`
 `sdk.fundFlow.market` | market fund flow | `fundFlow market` | `get_market_fund_flow`
 `sdk.fundFlow.rank` | fund flow rank | `fundFlow rank --indicator --page --pageSize` | `get_fund_flow_rank`
@@ -97,6 +102,8 @@ SDK | Purpose | CLI | MCP
 `sdk.calendar.nextTradingDay` | next trading day | `calendar nextTradingDay <date>` | `next_trading_day`
 `sdk.calendar.prevTradingDay` | prev trading day | `calendar prevTradingDay <date>` | `prev_trading_day`
 `sdk.calendar.marketStatus` | market status | `calendar marketStatus <market>` | `get_market_status`
+`sdk.reference.shareCapital` | share capital | `reference shareCapital <symbol> --start --end --order --page --pageSize` | `get_share_capital`
+`sdk.reference.listingDates` | listing dates | `reference listingDates --symbol --page --pageSize` | `get_listing_dates`
 `sdk.reference.dividendDetail` | dividend detail | `reference dividendDetail <symbol>` | `get_dividend_detail`
 `sdk.reference.tradingCalendar` | trading calendar | `reference tradingCalendar` | `get_trading_calendar`
 `sdk.search` | search | `search <keyword>` | `search`

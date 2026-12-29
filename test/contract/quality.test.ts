@@ -75,3 +75,23 @@ it('keeps failures as errors and removes sensitive request details from MCP outp
   expect(JSON.stringify(result)).not.toContain('private');
   await sdk.close();
 });
+
+it('retains per-stock coverage when a structured MCP board result is sampled', async () => {
+  const sdk = new StockNodeSDK({ routing: { forcedSource: 'test' } });
+  const rows = Array.from({ length: 201 }, () => ({ code: codes[0] }));
+  rows.push({ code: codes[1] });
+  sdk.registerAdapter({ ...adapter, capability: 'board.byStock', fetch: async () => rows });
+  try {
+    const result = await call(sdk, 'get_stock_boards', true);
+    const body = JSON.parse(result.content[0].text);
+    expect(body.meta).toMatchObject({ truncated: true, returned: 200, sources: ['test'] });
+    expect(body.data).toHaveLength(body.meta.returned);
+    expect(body.data.slice(0, 2)).toEqual([{ code: codes[0] }, { code: codes[1] }]);
+    expect(body.coverage).toEqual({
+      '600519': { total: 201, returned: 199 }, '000001': { total: 1, returned: 1 },
+    });
+    expect(body.omittedStocks).toBe(0);
+  } finally {
+    await sdk.close();
+  }
+});

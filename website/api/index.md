@@ -1,6 +1,6 @@
 # API 索引
 
-143 个 SDK 方法与 CLI 命令 · 142 个 MCP 工具 · 默认启用 32 个
+150 个 SDK 方法与 CLI 命令 · 149 个 MCP 工具 · 默认启用 37 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -34,6 +34,8 @@ SDK | 功能 | CLI | MCP
 `sdk.chips.cn` | A股筹码分布 | `chips cn <symbol> --days --adjust --range --histogram --decimals` | `get_chip_distribution`
 `sdk.chips.hk` | 港股筹码分布 | `chips hk <symbol> --days --adjust --range --histogram --decimals` | `get_hk_chip_distribution`
 `sdk.chips.us` | 美股筹码分布 | `chips us <symbol> --days --adjust --range --histogram --decimals` | `get_us_chip_distribution`
+`sdk.board.byStock` | 个股所属行业、地域、概念及其他标签 | `board byStock <codes...> --type` | `get_stock_boards`
+`sdk.board.concept.byStock` | 个股概念及入选理由（东财或同花顺） | `board concept byStock <codes...> --conceptSource` | `get_stock_concepts`
 `sdk.board.industry.list` | 行业板块列表 | `board industry list` | `get_industry_list`
 `sdk.board.industry.spot` | 行业板块实时指标 | `board industry spot <symbol>` | `get_industry_spot`
 `sdk.board.industry.constituents` | 行业板块成分股 | `board industry constituents <symbol>` | `get_industry_constituents`
@@ -61,6 +63,9 @@ SDK | 功能 | CLI | MCP
 `sdk.futures.inventorySymbols` | 期货库存品种列表 | `futures inventorySymbols` | `get_futures_inventory_symbols`
 `sdk.futures.inventory` | 期货库存历史 | `futures inventory <symbol>` | `get_futures_inventory`
 `sdk.futures.comexInventory` | COMEX 库存 | `futures comexInventory <symbol>` | `get_comex_inventory`
+`sdk.sentiment.popularity` | 东方财富 A 股人气榜前 100 名 | `sentiment popularity --page --pageSize --includeQuotes` | `get_stock_popularity`
+`sdk.sentiment.hotStocks` | 同花顺 A 股小时热股榜前 100 名 | `sentiment hotStocks --page --pageSize --includeAnalysis` | `get_hot_stocks`
+`sdk.sentiment.hotBoards` | 同花顺热门概念或行业前 20 名 | `sentiment hotBoards --type --page --pageSize` | `get_hot_boards`
 `sdk.fundFlow.individual` | 个股资金流历史 | `fundFlow individual <symbol>` | `get_individual_fund_flow`
 `sdk.fundFlow.market` | 大盘资金流 | `fundFlow market` | `get_market_fund_flow`
 `sdk.fundFlow.rank` | 个股资金流排名 | `fundFlow rank --indicator --page --pageSize` | `get_fund_flow_rank`
@@ -97,6 +102,8 @@ SDK | 功能 | CLI | MCP
 `sdk.calendar.nextTradingDay` | 下一交易日 | `calendar nextTradingDay <date>` | `next_trading_day`
 `sdk.calendar.prevTradingDay` | 上一交易日 | `calendar prevTradingDay <date>` | `prev_trading_day`
 `sdk.calendar.marketStatus` | 市场状态 | `calendar marketStatus <market>` | `get_market_status`
+`sdk.reference.shareCapital` | A 股股本变动历史 | `reference shareCapital <symbol> --start --end --order --page --pageSize` | `get_share_capital`
+`sdk.reference.listingDates` | A 股上市日期及交易所 | `reference listingDates --symbol --page --pageSize` | `get_listing_dates`
 `sdk.reference.dividendDetail` | 分红配股明细 | `reference dividendDetail <symbol>` | `get_dividend_detail`
 `sdk.reference.tradingCalendar` | 交易日历(原始数组) | `reference tradingCalendar` | `get_trading_calendar`
 `sdk.search` | 搜索股票/指数/基金 | `search <keyword>` | `search`

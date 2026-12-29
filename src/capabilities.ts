@@ -30,6 +30,13 @@ const researchAliases: Record<string, string> = {
   'holdings.bySecurity': 'holdings.filings',
 };
 export const researchNames = new Set([
+  'board.byStock',
+  'board.concept.byStock',
+  'reference.shareCapital',
+  'reference.listingDates',
+  'sentiment.popularity',
+  'sentiment.hotStocks',
+  'sentiment.hotBoards',
   'company.profile',
   'financial.facts',
   'valuation.history',
