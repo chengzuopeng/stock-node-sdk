@@ -17,6 +17,7 @@ try {
   assert(url);
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   page.setDefaultTimeout(6000);
+  page.setDefaultNavigationTimeout(20000);
   const errors = [],
     external = [];
   page.on('pageerror', (e) => {
@@ -234,6 +235,13 @@ try {
     if (lang === 'en') await page.click('#locale');
     for (const width of [320, 375, 390, 760, 768, 961, 1024, 1280, 1440]) {
       await page.setViewportSize({ width, height: 812 });
+      // ResizeObserver updates the SVG asynchronously after the viewport changes.
+      await page.waitForFunction(() => {
+        const plot = document.querySelector('.plot');
+        const svg = plot?.querySelector('svg');
+        return svg && svg.width.baseVal.value === plot.clientWidth &&
+          svg.height.baseVal.value === plot.clientHeight;
+      });
       const overflow = await page.evaluate(() =>
         [
           'html',
