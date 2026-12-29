@@ -115,7 +115,8 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "sideEffects": false,
   "keywords": [
@@ -159,6 +160,8 @@
     "@vitest/coverage-v8": "^4.0.16",
     "msw": "^2.10.4",
     "playwright": "1.58.2",
+    "ta-lib": "0.8.4",
+    "tldts": "7.0.19",
     "tsup": "^8.3.5",
     "tsx": "^4.22.4",
     "typescript": "^5.9.3",

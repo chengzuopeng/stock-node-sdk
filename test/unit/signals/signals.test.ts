@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { calcSignals } from '../../../src/signals';
-import type { KlineWithIndicators } from '../../../src/indicators';
+import { addIndicators, type KlineWithIndicators } from '../../../src/indicators';
 import type { HistoryKline } from '../../../src/types';
 
 type K = KlineWithIndicators<HistoryKline>;
@@ -54,6 +54,41 @@ describe('calcSignals — MACD / KDJ / RSI / BOLL / SAR', () => {
     expect(calcSignals(klines, { macd: true })).toContainEqual(
       expect.objectContaining({ type: 'macd_golden_cross', at: 2 })
     );
+  });
+
+  it('detects low-price MACD crosses at the same bars regardless of display precision', () => {
+    const bars = Array.from({ length: 120 }, (_, i) =>
+      k(i, { close: Number((0.6 + Math.sin(i / 7) * 0.02 + Math.sin(i / 2) * 0.006).toFixed(3)) })
+    );
+    for (const decimals of [0, 3, 10]) {
+      const rows = addIndicators(bars, { macd: { decimals } });
+      const signals = calcSignals(rows, { macd: true });
+      expect(signals.map(({ index, type }) => [index, type])).toEqual([
+        [38, 'macd_golden_cross'],
+        [60, 'macd_death_cross'],
+        [81, 'macd_golden_cross'],
+        [106, 'macd_death_cross'],
+      ]);
+      expect(Object.keys(rows[81].macd!)).toEqual(['dif', 'dea', 'macd']);
+    }
+  });
+
+  it('does not turn floating-point noise on flat closes into MACD crosses', () => {
+    const bars = Array.from({ length: 100 }, (_, i) => k(i, { close: 10.1 }));
+    expect(calcSignals(addIndicators(bars, { macd: true }), { macd: true })).toEqual([]);
+  });
+
+  it('uses supplied MACD data after serialization and skips incomplete bars', () => {
+    const rows = [
+      k(1, { macd: { dif: 0, dea: 0, macd: -0.001 } }),
+      k(2, { macd: { dif: 0, dea: 0, macd: 0.001 } }),
+      k(3, { macd: { dif: 0.001, dea: 0, macd: 0.001 } }),
+      k(4, { macd: { dif: null, dea: null, macd: null } }),
+      k(5, { macd: { dif: -1, dea: 0, macd: -2 } }),
+    ];
+    expect(calcSignals(rows, { macd: true })).toEqual([
+      { type: 'macd_golden_cross', at: 2, index: 1 },
+    ]);
   });
 
   it('KDJ overbought / oversold + cross', () => {
@@ -114,5 +149,28 @@ describe('calcSignals — timestamp 一致性约定', () => {
       k(null, { ma: { ma5: 11, ma20: 10 } }), // 本应金叉，但 timestamp null → 跳过
     ];
     expect(calcSignals(klines, { ma: { fast: 5, slow: 20 } })).toHaveLength(0);
+  });
+});
+
+describe('calcSignals — RSI 平盘与缺失价格', () => {
+  it('stops reporting overbought after a prolonged flat run', () => {
+    const bars = Array.from({ length: 4007 }, (_, i) => k(i + 1, { close: 10 + Math.min(6, i) }));
+    const rows = addIndicators(bars, { rsi: { periods: [6] } });
+    const signals = calcSignals(rows, { rsi: { period: 6 } });
+    expect(signals[0].type).toBe('rsi_overbought');
+    expect(rows[4006].rsi?.rsi6).toBe(50);
+    expect(signals[signals.length - 1].index).toBeLessThan(4006);
+  });
+
+  it('flat and all-null close series do not emit false rsi_overbought signals', () => {
+    const flatBars = Array.from({ length: 15 }, (_, i) =>
+      k(i + 1, { open: 10, high: 10, low: 10, close: 10 })
+    );
+    const flatWithRsi = addIndicators(flatBars, { rsi: { periods: [6] } });
+    expect(calcSignals(flatWithRsi, { rsi: { period: 6 } })).toEqual([]);
+
+    const nullBars = Array.from({ length: 15 }, (_, i) => k(i + 1, {}));
+    const nullWithRsi = addIndicators(nullBars, { rsi: { periods: [6] } });
+    expect(calcSignals(nullWithRsi, { rsi: { period: 6 } })).toEqual([]);
   });
 });

@@ -20,8 +20,9 @@ const run = (exe, args, input) =>
 try {
   const [packed] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', temp]));
   assert.ok(
-    packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|LICENSE$|package\.json$)/.test(path))
+    packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|THIRD_PARTY_NOTICES\.txt$|LICENSE$|package\.json$)/.test(path))
   );
+  assert.ok(packed.files.some(({ path }) => path === 'THIRD_PARTY_NOTICES.txt'));
   writeFileSync(join(temp, 'package.json'), '{"private":true,"type":"module"}');
   run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', './' + packed.filename]);
   writeFileSync(
