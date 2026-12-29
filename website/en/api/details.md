@@ -1,6 +1,24 @@
-# Node Extensions API <Badge type="tip" text="Node Only · stock-node-sdk" />
+# Node SDK API details
 
-The following namespaces are exclusive to `stock-node-sdk`. All methods are orchestrated by `SourceRouter` with unified output schemas and accept an optional trailing `RouteOptions` parameter (e.g., `{ source: 'cninfo' }`).
+Methods marked with `route?` accept a trailing `RouteOptions` argument such as `{ source: 'cninfo' }`.
+
+## Mainland stocks and sentiment
+
+These methods use the Node router for Shanghai, Shenzhen and Beijing A-shares. Pass codes such as `600519` or `sh600519`. Board and concept lookups deduplicate stocks and return flat rows in input order.
+
+| Method | Data and scope |
+|---|---|
+| `sdk.board.byStock(codes, options?)` | Eastmoney board membership. Filter by `type` using `all` (default), `industry`, `region`, `concept` or `other`. The original label is in `rawType`. |
+| `sdk.board.concept.byStock(codes, options?)` | `conceptSource` selects Eastmoney precise concepts (`eastmoney`, default) or Tonghuashun (`ths`). There is no fallback between classifications. Concept IDs and reasons can be null. |
+| `sdk.reference.shareCapital(symbol, options?)` | Eastmoney counts in shares. Listed A-shares and unrestricted shares are separate. The effective dates include both `startDate` and `endDate`. Use `order: 'asc'` for oldest first. |
+| `sdk.reference.listingDates(options?)` | Pass a single `symbol` or join the current A-share directory with Eastmoney on code and exchange. Missing or conflicting records retain the code with a null date. Keep `linkdiary` enabled for the directory and unmatched single stocks. |
+| `sdk.sentiment.popularity(options?)` | Eastmoney top 100 with Tencent quotes for the requested page. Set `includeQuotes: false` to skip quotes. Unavailable quotes leave prices null and preserve rank. `rankChange` is currently null. |
+| `sdk.sentiment.hotStocks(options?)` | Tonghuashun hourly top 100. Set `includeAnalysis: true` to include available original analysis. |
+| `sdk.sentiment.hotBoards(options?)` | Tonghuashun top 20 with optional related ETFs. Set `type` to `concept` (default) or `industry`. The board IDs only work with Tonghuashun. Eastmoney requires its own BK codes. |
+
+Capital history, listings and rankings accept one-based `page` and `pageSize`. Omit both to get all available rows. Date timestamps are milliseconds at Shanghai midnight. Rankings are current snapshots with platform-specific scores. Prices and absolute changes are in CNY, percentage changes in percentage points on a 100 scale. No adjustment or imputation is applied.
+
+MCP samples large board and concept responses round-robin by stock. `coverage` records total and returned rows per sampled stock. `omittedStocks` counts stocks absent from the sample.
 
 ## `financial` · Financial Statements & Fundamentals (CN / HK / US)
 

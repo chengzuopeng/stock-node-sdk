@@ -75,6 +75,10 @@ function example(tool: ToolDef) {
     const prop = schema.properties[key];
     args[key] = prop.enum?.[0] ?? prop.default ?? values[key];
   }
+  if (name === 'get_stock_boards' || name === 'get_stock_concepts') args.codes = ['600519'];
+  if (name === 'get_listing_dates') args.symbol = '600519';
+  if (name === 'get_share_capital') args.pageSize = 5;
+  if (['get_hot_boards', 'get_hot_stocks', 'get_stock_popularity'].includes(name)) args.pageSize = 10;
   if (name === 'get_fund_quotes') args.codes = ['510300'];
   if (name === 'get_commodity_option_kline') args.symbol = 'm2609-C-3000';
   if (name === 'get_trading_sessions') Object.assign(args, { market: 'US', startDate: '2026-11-27' });

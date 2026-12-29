@@ -194,9 +194,14 @@ try {
   });
   assert.deepEqual(audited.map((item) => item.name).sort(), tools.map((tool) => tool.name).sort());
   assert(audited.every((item) => item.fixture || item.unavailable));
-  assert.equal(audited.filter((item) => item.fixture).length, 24);
+  const sampled = audited.filter((item) => item.fixture).map((item) => item.name);
+  assert.equal(sampled.length, 31);
+  for (const name of [
+    'get_stock_boards', 'get_stock_concepts', 'get_listing_dates', 'get_share_capital',
+    'get_stock_popularity', 'get_hot_stocks', 'get_hot_boards',
+  ]) assert(sampled.includes(name), name);
   await page.selectOption('#profile', 'samples');
-  assert.equal(await page.locator('#tools button').count(), 24);
+  assert.equal(await page.locator('#tools button').count(), sampled.length);
   await page.selectOption('#profile', 'full');
   await page.fill('#search', 'kline.withIndicators');
   await choose('get_kline_with_indicators');
@@ -320,7 +325,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   console.log(
-    'All ' + tools.length + ' forms, 24 demos, charts, mobile, loopback, paging and error states passed'
+    'All ' + tools.length + ' forms, ' + sampled.length + ' demos, charts, mobile, loopback, paging and error states passed'
   );
 } finally {
   clearTimeout(timeout);

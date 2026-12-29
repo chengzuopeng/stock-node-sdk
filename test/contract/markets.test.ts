@@ -69,7 +69,7 @@ describe('market registry', () => {
       .toEqual(await sdk.kline.us('AAPL', {}, route));
     expect(await sdk.kline.history({market:'JP',symbol:'7203'},route)).toMatchObject([{code:'7203',strict:true}]);
     await expect(sdk.kline.history({market:'JP',symbol:'7203',adjust:'hfq'},route)).rejects.toThrow();
-    expect(NODE_MCP_TOOLS.filter(t => t.tier === 'core')).toHaveLength(32);
+    expect(NODE_MCP_TOOLS.filter(t => t.tier === 'core')).toHaveLength(37);
     await sdk.close();
   });
 });

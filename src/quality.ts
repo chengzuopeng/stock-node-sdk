@@ -89,6 +89,13 @@ export function describeQuality(
       max = Math.max(max, timestamp);
     }
   }
+  // The ranking and its optional quotes have separate provenance. A disabled
+  // or unavailable quote provider must not appear as a successful data source.
+  if (Array.isArray(data) && traces.some((trace) => trace.capability === 'sentiment.popularity')) {
+    for (const row of data) {
+      if (typeof row?.quoteSource === 'string') sources.add(row.quoteSource);
+    }
+  }
   if (requested != null) returned = requested - missingSymbols.length;
   // The router deduplicates and uses provider codes. The public response retains
   // duplicates and disambiguates exchanges and markets in the original order.

@@ -16,6 +16,7 @@ export type ProviderName =
   | 'tencent'
   | 'eastmoney'
   | 'sina'
+  | 'ths'
   | 'cninfo'
   | 'hkexnews'
   | 'cnbc'
@@ -206,6 +207,7 @@ export function inferProviderFromUrl(
 
   try {
     const host = new URL(url).hostname.toLowerCase();
+    if (host === 'basic.10jqka.com.cn' || host === 'dq.10jqka.com.cn') return 'ths';
     if (host.includes('eastmoney.com')) return 'eastmoney';
     if (host.includes('gtimg.cn')) return 'tencent';
     if (host.includes('sina.com.cn') || host.includes('sinajs.cn') || host.includes('sina.cn')) {

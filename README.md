@@ -109,6 +109,20 @@ console.log(result.data.items, result.meta.status)
 
 查看 `validCount`、`coverageRatio` 和 `reason` 后再引用分位。未知的最新值、缺少的历史和无法确定的换算率都可能导致结果为空。
 
+### 沪深北个股与市场情绪（开发版）
+
+```ts
+const boards = await sdk.board.byStock(['600519', '000001'])
+const reasons = await sdk.board.concept.byStock(['600519'], { conceptSource: 'ths' })
+const capital = await sdk.reference.shareCapital('600519', { pageSize: 5 })
+const listings = await sdk.reference.listingDates({ symbol: '600519' })
+const popularity = await sdk.sentiment.popularity({ pageSize: 10, includeQuotes: false })
+const stocks = await sdk.sentiment.hotStocks({ includeAnalysis: true })
+const sectors = await sdk.sentiment.hotBoards({ type: 'industry' })
+```
+
+个股概念默认取东财精准概念，同花顺需显式选择。两套分类不会互相回退。人气排名与补充行情分别标注来源，报价缺失时保留排名。详见[字段含义与分页规则](website/api/details.md)。
+
 ## 识别部分结果
 
 `await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。
@@ -133,7 +147,7 @@ const access = sdk.capabilities.check('reference.indexWeights')
 
 ## 按任务选择工具
 
-MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。默认 `core` 保留 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
+MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。开发版默认 `core` 启用 37 个工具，包含 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
 
 ```sh
 STOCK_SDK_MCP_TOOLS=screening node dist/cli.js mcp
@@ -156,7 +170,7 @@ node dist/cli.js playground
 
 [中文入口](website/index.md) · [English](website/en/index.md) · [MCP 配置](website/mcp/index.md) · [数据口径](website/guide/quality.md) · [Agent 工具](docs/agent-tools.md)
 
-在文档站的 Playground 选择「带模拟样本」，可试用 24 个工具和 6 组研究场景。所有工具都能生成 TypeScript、CLI 和 MCP 调用。在线演示只使用合成数据，参数超出样本范围时会显示提示。切换到「诊断」可查看数据缺失、来源尝试与截断信息。
+在文档站的 Playground 选择「带模拟样本」，可试用 31 个工具和 6 组研究场景。所有工具都能生成 TypeScript、CLI 和 MCP 调用。在线演示只使用合成数据，参数超出样本范围时会显示提示。切换到「诊断」可查看数据缺失、来源尝试与截断信息。
 
 本地版由开发版 CLI 提供，默认监听 `127.0.0.1` 随机端口。安装独立 tarball 后也可运行 `stock-node-sdk playground`。打开终端输出的地址，点击「本机查询」才能发起实际调用。提供方凭据仅从启动进程的环境读取。详见[使用说明](website/guide/cli.md#playground)。
 

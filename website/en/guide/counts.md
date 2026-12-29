@@ -1,1 +1,1 @@
-143 SDK methods and CLI commands · 142 MCP tools · 32 enabled by default
+150 SDK methods and CLI commands · 149 MCP tools · 37 enabled by default
