@@ -68,3 +68,15 @@ try {
 `await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。
 
 新 MCP 统一查询工具默认输出上述结构。已有工具保持首段数据格式，缺失时追加可读提示，路由摘要放在 `_meta`。设置 `STOCK_SDK_MCP_QUALITY=1` 可让已有工具也使用结构化输出。
+
+## 按任务选择工具
+
+MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。默认 `core` 保留 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
+
+```sh
+STOCK_SDK_MCP_TOOLS=screening node dist/cli.js mcp
+node dist/cli.js agent compareStocks CN:600519 HK:00700 US:AAPL --fields price,changePercent --quality
+node dist/cli.js agent screenStocks --market CN --minChange 2.5 --pageSize 20 --quality
+```
+
+`sdk.agent` 提供个股概览、跨市场比较、市场概览、财务摘要、近期公告、板块表现和选股。复合查询在本机投影字段、排序和分页，每页最多 50 条。市场排名只代表有效报价的覆盖范围。以 `coverage.observed`、`matched` 和 `returned` 区分已获取、筛选命中和实际返回的数量。

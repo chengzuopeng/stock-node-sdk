@@ -4,6 +4,7 @@
  * 与 `methods.ts` 中的 `METHOD_SPECS`（基础 方法）严格分离：
  * - `stock-node-sdk` CLI / MCP / 文档同时消费 `METHOD_SPECS` + `NODE_METHOD_SPECS`。
  */
+import { AGENT_METHODS } from './agentMethods';
 import { ADJUST, PERIOD_DWM, METHOD_SPECS, SUPPORTED_MARKETS, type MethodSpec, type ParamSpec } from './methods';
 
 const NODE_PAGE: ParamSpec = {
@@ -30,6 +31,7 @@ const STATEMENT_PERIOD: ParamSpec = {
 const CN_EXCHANGE: ParamSpec = { flag: 'exchange', type: 'enum', enum: ['SSE', 'SZSE', 'BSE'], upper: true, desc: 'A 股交易所' };
 
 export const NODE_METHOD_SPECS: MethodSpec[] = [
+  ...AGENT_METHODS,
   {
     path: ['quotes', 'get'], toolName: 'get_quotes', tier: 'full', runtime: 'node',
     summary: '跨市场批量行情，按请求顺序返回报价和缺失标的',

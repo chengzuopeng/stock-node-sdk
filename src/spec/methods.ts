@@ -25,6 +25,7 @@ export interface ParamSpec {
   field?: string;
   /** MCP inputSchema 属性名（缺省 `field ?? flag`；如 recentDays vs --ndays）。 */
   jsonKey?: string;
+  decimal?: boolean;
   type: 'string' | 'number' | 'boolean' | 'enum' | 'number[]';
   /** enum 类型的 CLI 取值；MCP 线上枚举 = 各取值经 `map` 映射（none→''）。 */
   enum?: string[];

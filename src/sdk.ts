@@ -1,3 +1,4 @@
+import { AgentService } from './services/agentService';
 import { describeQuality, type QualityResult } from './quality';
 import { MarketRegistry, MarketService } from './markets';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -112,6 +113,7 @@ export interface ResultWithMeta<T> {
  * - 扩展 `financial`（财报/指标/预告/快报）、`news`（7×24 快讯/公告）、`corporate`（股东）、`bond`（可转债）。
  */
 export class StockNodeSDK {
+  readonly agent = new AgentService(this);
   readonly markets = new MarketRegistry();
   private readonly marketService: MarketService;
   readonly client: NodeHttpClient;

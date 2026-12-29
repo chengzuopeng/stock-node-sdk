@@ -32,7 +32,7 @@ export function mcpEnumOf(p: ParamSpec): string[] | undefined {
 
 /** ParamSpec → JSON Schema 属性（亦供手写工具复用片段，保证枚举/文案同源）。 */
 export function paramProp(p: ParamSpec): JsonSchemaProp {
-  const type = JSON_TYPE[p.type];
+  const type = p.decimal ? 'number' : JSON_TYPE[p.type];
   if (!type) throw new Error(`参数 --${p.flag} 的类型 ${p.type} 不能派生 MCP schema（请标记 mcp:false）`);
   const prop: JsonSchemaProp = { type };
   const en = mcpEnumOf(p);
