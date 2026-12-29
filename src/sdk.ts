@@ -1,3 +1,4 @@
+import { MarketRegistry, MarketService } from './markets';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { clearClientScopedCaches } from './core';
 import {
@@ -110,6 +111,8 @@ export interface ResultWithMeta<T> {
  * - 扩展 `financial`（财报/指标/预告/快报）、`news`（7×24 快讯/公告）、`corporate`（股东）、`bond`（可转债）。
  */
 export class StockNodeSDK {
+  readonly markets = new MarketRegistry();
+  private readonly marketService: MarketService;
   readonly client: NodeHttpClient;
   readonly router: SourceRouter;
 
@@ -183,6 +186,7 @@ export class StockNodeSDK {
       },
       this.router
     );
+    this.marketService = new MarketService(this.markets, this.router, this.klineService);
     this.futuresService = new FuturesService(this.client);
     this.optionsService = new OptionsService(this.client);
     this.indicatorService = new IndicatorService(this.klineService, this.quoteService);
@@ -267,6 +271,7 @@ export class StockNodeSDK {
       const s = this.quoteService;
       const quotes = this.nodeQuoteService;
       return {
+        get: this.marketService.get.bind(this.marketService),
         cn: quotes.cn.bind(quotes),
         cnSimple: quotes.cnSimple.bind(quotes),
         hk: quotes.hk.bind(quotes),
@@ -325,6 +330,7 @@ export class StockNodeSDK {
       const k = this.klineService;
       const ind = this.indicatorService;
       return {
+        history: this.marketService.history.bind(this.marketService),
         cn: k.getHistoryKline.bind(k),
         cnMinute: k.getMinuteKline.bind(k),
         hk: k.getHKHistoryKline.bind(k),
