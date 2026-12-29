@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "RUN_INTEGRATION=1 vitest run",
+    "test:parity": "tsx scripts/check-upstream.ts",
     "test:pack": "node scripts/check-pack.mjs",
     "health:check": "tsx scripts/source-health.ts",
     "docs:generate": "tsx scripts/catalog.ts generate",

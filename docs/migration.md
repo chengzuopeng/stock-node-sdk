@@ -6,6 +6,18 @@
 
 `test/contract/beta3.json` 记录 npm 发布包 `stock-node-sdk@0.1.0-beta.3` 的运行时导出和所有 MCP 工具的层级、输入 Schema 摘要。摘要采用省略 description 的 JSON 串的 SHA-256。另从源提交提取 114 个方法声明的摘要，检查路径、参数映射、默认值和选项。使用原测试样本校验方法和选源行为，另用独立消费工程验证 tarball 的双模块格式、类型、CLI 和 MCP。线上数据源实测与离线回归分开运行。
 
+## 拆仓后的行为对照
+
+第二次对照使用 [stock-sdk 6b9d5c8](https://github.com/chengzuopeng/stock-sdk/tree/6b9d5c8f631275b85b1de5a48191556185a3335b)。沿用原仓库的 ISC 许可，保留独立 Node 端的传输、路由、质量报告和工具组。
+
+- [#92](https://github.com/chengzuopeng/stock-sdk/pull/92)、[#93](https://github.com/chengzuopeng/stock-sdk/pull/93)、[#95](https://github.com/chengzuopeng/stock-sdk/pull/95) 的 CCI、BIAS、MACD、交叉信号及 TA-Lib 参考用例，包含 mario4tier、juno-kyojin、Link cheng 和 chengzuopeng 的工作。
+- [#94](https://github.com/chengzuopeng/stock-sdk/pull/94) 的 Cookie 范围、巨潮 HTTPS、MCP 退出与 RSI 边界，来自 linkdiary 和 chengzuopeng。
+- [#96](https://github.com/chengzuopeng/stock-sdk/pull/96) 的东财分页、板块、股本、上市日期和情绪榜单，来自 chengzuopeng。[#98](https://github.com/chengzuopeng/stock-sdk/pull/98) 的美股特殊指数代码回读来自 Boombroke。
+
+`pnpm test` 在独立检出中验证 Beta 3 基线、七个新方法和跨仓行为快照。对照上游时，在两个可信的本地仓库分别安装锁定依赖，再从本仓库运行 `pnpm test:parity ../stock-sdk`。此命令直接加载目标路径下的 TypeScript 源码，用相同的离线响应比对方法声明、CLI 参数、MCP 层级和输入，以及代表性返回值和错误。新增的独立接口可单独演进。
+
+更新基线时，先审查上游差异，再更新 `test/contract/stockSdkCases.ts` 的用例和路径，以及对应的快照。保留已发布版本的 `beta3.json`。测试和运行时都无需把另一个仓库加入工作区。
+
 ## 原始提交与作者
 
 以下索引链接到原仓库的完整提交和署名。原仓库保留更早的 [拆包前历史](https://github.com/chengzuopeng/stock-sdk/commits/e3686ca~1/)。

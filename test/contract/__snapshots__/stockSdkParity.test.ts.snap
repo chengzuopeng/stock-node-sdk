@@ -1,0 +1,555 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pins the seven shared SDK paths, CLI parameters, MCP tiers and inputs 1`] = `
+[
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "codes": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "type": {
+          "default": "all",
+          "enum": [
+            "all",
+            "industry",
+            "region",
+            "concept",
+            "other",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "codes",
+      ],
+      "type": "object",
+    },
+    "method": {
+      "argShape": "codes+options",
+      "codesDesc": "沪深北 A 股代码数组，如 ["600519", "sz000001", "920953.BJ"]。按输入去重保序，不含指数和基金。",
+      "mcpOutput": "byStock",
+      "params": [
+        {
+          "default": "all",
+          "enum": [
+            "all",
+            "industry",
+            "region",
+            "concept",
+            "other",
+          ],
+          "flag": "type",
+          "type": "enum",
+        },
+      ],
+      "path": [
+        "board",
+        "byStock",
+      ],
+      "tier": "core",
+      "toolName": "get_stock_boards",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "codes": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "conceptSource": {
+          "default": "eastmoney",
+          "enum": [
+            "eastmoney",
+            "ths",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "codes",
+      ],
+      "type": "object",
+    },
+    "method": {
+      "argShape": "codes+options",
+      "codesDesc": "沪深北 A 股代码数组，如 ["600519", "sz000001", "920953.BJ"]。按输入去重保序，不含指数和基金。",
+      "mcpOutput": "byStock",
+      "params": [
+        {
+          "default": "eastmoney",
+          "enum": [
+            "eastmoney",
+            "ths",
+          ],
+          "flag": "conceptSource",
+          "type": "enum",
+        },
+      ],
+      "path": [
+        "board",
+        "concept",
+        "byStock",
+      ],
+      "tier": "core",
+      "toolName": "get_stock_concepts",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "endDate": {
+          "type": "string",
+        },
+        "order": {
+          "default": "desc",
+          "enum": [
+            "desc",
+            "asc",
+          ],
+          "type": "string",
+        },
+        "page": {
+          "type": "integer",
+        },
+        "pageSize": {
+          "type": "integer",
+        },
+        "startDate": {
+          "type": "string",
+        },
+        "symbol": {
+          "type": "string",
+        },
+      },
+      "required": [
+        "symbol",
+      ],
+      "type": "object",
+    },
+    "method": {
+      "argShape": "symbol+options",
+      "mcpOutput": "recentSeries",
+      "params": [
+        {
+          "field": "startDate",
+          "flag": "start",
+          "type": "string",
+        },
+        {
+          "field": "endDate",
+          "flag": "end",
+          "type": "string",
+        },
+        {
+          "default": "desc",
+          "enum": [
+            "desc",
+            "asc",
+          ],
+          "flag": "order",
+          "type": "enum",
+        },
+        {
+          "flag": "page",
+          "type": "number",
+        },
+        {
+          "flag": "pageSize",
+          "type": "number",
+        },
+      ],
+      "path": [
+        "reference",
+        "shareCapital",
+      ],
+      "positional": [
+        {
+          "name": "symbol",
+          "required": true,
+        },
+      ],
+      "toolName": "get_share_capital",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "type": "integer",
+        },
+        "pageSize": {
+          "type": "integer",
+        },
+        "symbol": {
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "method": {
+      "argShape": "options",
+      "params": [
+        {
+          "flag": "symbol",
+          "type": "string",
+        },
+        {
+          "flag": "page",
+          "type": "number",
+        },
+        {
+          "flag": "pageSize",
+          "type": "number",
+        },
+      ],
+      "path": [
+        "reference",
+        "listingDates",
+      ],
+      "toolName": "get_listing_dates",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "includeQuotes": {
+          "default": true,
+          "type": "boolean",
+        },
+        "page": {
+          "type": "integer",
+        },
+        "pageSize": {
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "method": {
+      "argShape": "options",
+      "params": [
+        {
+          "flag": "page",
+          "type": "number",
+        },
+        {
+          "flag": "pageSize",
+          "type": "number",
+        },
+        {
+          "default": true,
+          "flag": "includeQuotes",
+          "type": "boolean",
+        },
+      ],
+      "path": [
+        "sentiment",
+        "popularity",
+      ],
+      "tier": "core",
+      "toolName": "get_stock_popularity",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "includeAnalysis": {
+          "default": false,
+          "type": "boolean",
+        },
+        "page": {
+          "type": "integer",
+        },
+        "pageSize": {
+          "type": "integer",
+        },
+      },
+      "type": "object",
+    },
+    "method": {
+      "argShape": "options",
+      "params": [
+        {
+          "flag": "page",
+          "type": "number",
+        },
+        {
+          "flag": "pageSize",
+          "type": "number",
+        },
+        {
+          "default": false,
+          "flag": "includeAnalysis",
+          "type": "boolean",
+        },
+      ],
+      "path": [
+        "sentiment",
+        "hotStocks",
+      ],
+      "tier": "core",
+      "toolName": "get_hot_stocks",
+    },
+  },
+  {
+    "input": {
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "type": "integer",
+        },
+        "pageSize": {
+          "type": "integer",
+        },
+        "type": {
+          "default": "concept",
+          "enum": [
+            "concept",
+            "industry",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
+    "method": {
+      "argShape": "options",
+      "params": [
+        {
+          "default": "concept",
+          "enum": [
+            "concept",
+            "industry",
+          ],
+          "flag": "type",
+          "type": "enum",
+        },
+        {
+          "flag": "page",
+          "type": "number",
+        },
+        {
+          "flag": "pageSize",
+          "type": "number",
+        },
+      ],
+      "path": [
+        "sentiment",
+        "hotBoards",
+      ],
+      "tier": "core",
+      "toolName": "get_hot_boards",
+    },
+  },
+]
+`;
+
+exports[`preserves the shared stock-sdk behavior observed at 6b9d5c8 offline 1`] = `
+{
+  "bias": {
+    "bias2": 0.083,
+  },
+  "boards": [
+    {
+      "boardCode": "BK0012",
+      "boardName": "消费",
+      "code": "600519",
+      "isPrecise": true,
+      "name": "样本",
+      "rank": 2,
+      "rawType": "概念",
+      "source": "eastmoney",
+      "type": "concept",
+    },
+  ],
+  "capital": [
+    {
+      "changeReason": null,
+      "code": "600519",
+      "date": "2025-01-10",
+      "freeShares": null,
+      "limitedShares": 0,
+      "listedAShares": null,
+      "source": "eastmoney",
+      "timestamp": 1736438400000,
+      "totalShares": 1234,
+      "tz": "Asia/Shanghai",
+      "unlimitedShares": null,
+    },
+  ],
+  "cci": {
+    "cci": 0,
+  },
+  "crosses": [
+    [
+      [
+        38,
+        "macd_golden_cross",
+      ],
+      [
+        60,
+        "macd_death_cross",
+      ],
+      [
+        81,
+        "macd_golden_cross",
+      ],
+      [
+        106,
+        "macd_death_cross",
+      ],
+    ],
+    [
+      [
+        38,
+        "macd_golden_cross",
+      ],
+      [
+        60,
+        "macd_death_cross",
+      ],
+      [
+        81,
+        "macd_golden_cross",
+      ],
+      [
+        106,
+        "macd_death_cross",
+      ],
+    ],
+    [
+      [
+        38,
+        "macd_golden_cross",
+      ],
+      [
+        60,
+        "macd_death_cross",
+      ],
+      [
+        81,
+        "macd_golden_cross",
+      ],
+      [
+        106,
+        "macd_death_cross",
+      ],
+    ],
+  ],
+  "dates": [
+    {
+      "code": "600519",
+      "exchange": "SSE",
+      "listDate": "2001-08-27",
+      "name": "样本",
+      "source": "eastmoney",
+      "timestamp": 998841600000,
+      "tz": "Asia/Shanghai",
+    },
+  ],
+  "hotBoards": [
+    {
+      "boardCode": "885001",
+      "boardName": "样本",
+      "changePercent": 0.35,
+      "hotTag": null,
+      "hotValue": 100,
+      "rank": 1,
+      "relatedEtfChangePercent": null,
+      "relatedEtfCode": null,
+      "relatedEtfName": null,
+      "source": "ths",
+      "type": "industry",
+    },
+  ],
+  "hotStocks": [
+    {
+      "analysis": "说明",
+      "changePercent": 0.35,
+      "code": "600519",
+      "conceptTags": [],
+      "hotValue": 100,
+      "name": "样本",
+      "popularityTag": null,
+      "rank": 1,
+      "source": "ths",
+    },
+  ],
+  "incomplete": "UPSTREAM_ERROR",
+  "indices": [
+    [
+      "US",
+      "index",
+      "DJI",
+      "100.DJIA",
+    ],
+    [
+      "US",
+      "index",
+      "INX",
+      "100.SPX",
+    ],
+    [
+      "US",
+      "index",
+      "IXIC",
+      "100.NDX",
+    ],
+  ],
+  "popularity": [
+    {
+      "change": null,
+      "changePercent": null,
+      "code": "600519",
+      "name": null,
+      "price": null,
+      "quoteSource": null,
+      "rank": 1,
+      "rankChange": null,
+      "source": "eastmoney",
+    },
+  ],
+  "precise": [
+    {
+      "code": "600519",
+      "conceptCode": "BK0012",
+      "isPrecise": true,
+      "name": "消费",
+      "rank": 2,
+      "reason": "主营消费品",
+      "source": "eastmoney",
+    },
+  ],
+  "rsi": {
+    "rsi6": 50,
+  },
+  "secureCookie": [
+    true,
+    false,
+  ],
+  "ths": [
+    {
+      "code": "600519",
+      "conceptCode": "885001",
+      "isPrecise": null,
+      "name": "Demo",
+      "rank": null,
+      "reason": "Reason",
+      "source": "ths",
+    },
+  ],
+}
+`;
