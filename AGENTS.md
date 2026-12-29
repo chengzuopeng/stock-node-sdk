@@ -6,3 +6,4 @@
 - 用 pnpm install --frozen-lockfile 安装。提交前运行 pnpm typecheck、pnpm build、pnpm test 和 pnpm test:pack。离线测试用 MSW 或本地适配器，真实上游测试单独运行和报告。
 - /docs/local/ 仅供本地存放私有文档。不得将其加入版本控制、打包产物、网站或生成器输入。凭据只从调用方环境读取。
 - 发布 npm、部署站点和切换仓库可见性需单独安排。
+- 维护 src/spec 中的方法定义，修改后运行 pnpm docs:generate、pnpm build:docs 和 pnpm test:playground。静态页面与 SDK 源码分别位于 playground 和 src，两者仅通过工具清单与本机 JSON 接口通信。

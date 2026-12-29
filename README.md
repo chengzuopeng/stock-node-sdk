@@ -80,3 +80,19 @@ node dist/cli.js agent screenStocks --market CN --minChange 2.5 --pageSize 20 --
 ```
 
 `sdk.agent` 提供个股概览、跨市场比较、市场概览、财务摘要、近期公告、板块表现和选股。复合查询在本机投影字段、排序和分页，每页最多 50 条。市场排名只代表有效报价的覆盖范围。以 `coverage.observed`、`matched` 和 `returned` 区分已获取、筛选命中和实际返回的数量。
+
+## 独立文档与 Playground
+
+```sh
+pnpm docs:generate
+pnpm build:docs
+pnpm dev:docs
+# 在另一个终端启动本地查询
+node dist/cli.js playground
+```
+
+[中文入口](website/index.md) · [English](website/en/index.md) · [MCP 配置](website/mcp/index.md) · [数据口径](website/guide/quality.md) · [Agent 工具](docs/agent-tools.md)
+
+网站上的 Playground 使用六组固定的模拟样本，其余工具支持表单与代码预览。静态站不向数据源发送查询。安装独立 tarball 后，运行 `stock-node-sdk playground` 可在本机执行工具，默认监听 `127.0.0.1` 随机端口。数据源授权信息从本地 Node.js 环境读取。运行 `pnpm test:playground` 检查两种模式，需要 Chromium，亦可设置 `CHROMIUM_PATH`。
+
+变更方法或工具后运行 `pnpm docs:generate`，提交更新的中英文索引。CI 运行 `pnpm docs:check` 核对注册表、参数示例与索引，构建产物含 `tools.json`、`llms.txt` 和 `llms-full.txt`。

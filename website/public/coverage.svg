@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="446" height="318" viewBox="0 0 446 318">
+<rect x="1" y="1" width="444" height="316" rx="21" fill="#102f2a"/>
+<g font-family="ui-monospace,monospace" font-size="14">
+<text x="27" y="40" fill="#9de5c6">sdk.quotes.get(…)</text><text x="340" y="40" fill="#bad0c8" font-size="12">FIXTURE</text>
+<path stroke="#36584d" d="M25 60H421M25 209H421"/>
+<rect x="25" y="78" width="396" height="34" rx="6" fill="#21483e"/>
+<rect x="25" y="122" width="396" height="34" rx="6" fill="#21483e"/>
+<rect x="25" y="166" width="396" height="28" rx="6" fill="#413e2a"/>
+<g fill="#ecfff9"><text x="40" y="100">CN:600519</text><text x="40" y="144">HK:00700</text><text x="40" y="185">US:AAPL</text></g>
+<g fill="#a6eccb"><text x="190" y="100">CNY 1450.25</text><text x="190" y="144">HKD 506.50</text><text x="337" y="100">source A</text><text x="337" y="144">source B</text></g>
+<text x="337" y="185" fill="#ffdb88">missing</text>
+<text x="28" y="243" fill="#f6e3b1">partial: true</text>
+<text x="28" y="280" fill="#edf6f0">2 / 3</text>
+<path stroke="#506b63" stroke-width="7" stroke-linecap="round" d="M104 275H412"/><path stroke="#80dbb3" stroke-width="7" stroke-linecap="round" d="M104 275H309"/>
+</g></svg>

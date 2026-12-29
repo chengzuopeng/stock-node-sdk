@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>Playground · stock-node-sdk</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
+          <rect width="32" height="32" rx="8" fill="#086752" />
+          <path d="M8 12v14M16 5v20M24 7v12" stroke="white" stroke-width="1.4" />
+          <path d="M8 15v7M16 11v9M24 9v6" stroke="#acf4c6" stroke-width="4" />
+        </svg>
+        <strong>stock-node-sdk</strong><span class="divider">/</span>Playground
+      </div>
+      <div class="bar"><span id="mode"></span><button id="locale" type="button">EN</button></div>
+    </header>
+    <main>
+      <aside>
+        <h2 id="directory"></h2>
+        <input id="search" type="search" aria-label="Search tools" placeholder="搜索工具或方法" />
+        <select id="profile" aria-label="Tool profile"></select>
+        <nav id="tools" aria-label="MCP tools"></nav>
+      </aside>
+      <section id="workspace">
+        <div id="intro">
+          <div>
+            <div class="eyebrow" id="namespace"></div>
+            <h1 id="name">Playground</h1>
+            <p id="description"></p>
+          </div>
+          <button type="button" id="reset">重置</button>
+        </div>
+        <div class="notice" id="notice"></div>
+        <div class="columns">
+          <article>
+            <h2 id="request"></h2>
+            <form id="form">
+              <div id="fields"></div>
+              <button type="submit" id="run" disabled>查看样本</button>
+            </form>
+          </article>
+          <article id="response">
+            <h2><span id="result"></span><span id="status" role="status"></span></h2>
+            <div id="stats"></div>
+            <pre id="data" tabindex="0"></pre>
+            <details>
+              <summary id="diagnostic"></summary>
+              <pre id="meta"></pre>
+            </details>
+          </article>
+        </div>
+        <section class="snippets">
+          <div class="bar">
+            <div id="tabs">
+              <button data-tab="ts" aria-pressed="true">TypeScript</button>
+              <button data-tab="cli">CLI</button><button data-tab="mcp">MCP</button>
+            </div>
+            <button id="copy">复制</button>
+          </div>
+          <pre id="code" tabindex="0"></pre>
+        </section>
+        <footer id="footer"></footer>
+      </section>
+    </main>
+  </body>
+</html>

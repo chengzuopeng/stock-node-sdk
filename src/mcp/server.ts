@@ -73,7 +73,7 @@ function matchesJsonSchemaType(v: unknown, type: NonNullable<JsonSchemaProp['typ
 }
 
 /** 按工具声明的 JSON Schema 子集校验参数，并在错误信息中指出字段路径。 */
-function validateArgs(schema: JsonSchemaProp, value: unknown, path = ''): string | null {
+export function validateArgs(schema: JsonSchemaProp, value: unknown, path = ''): string | null {
   if (schema.type && !matchesJsonSchemaType(value, schema.type)) {
     return `参数 "${path}" 类型应为 ${schema.type}`;
   }
