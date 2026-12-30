@@ -20,6 +20,26 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Compare the feed time fields with the market clock
+        run: |
+          node --input-type=module <<'NODE'
+          console.log('UTC now', new Date().toISOString());
+          const read = async (url, referer) => {
+            const response = await fetch(url, { headers: { referer, 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) });
+            console.log('Status', response.status, 'cache age', response.headers.get('age'));
+            if (!response.ok) throw Error('HTTP ' + response.status);
+            return response;
+          };
+          const sina = await read('https://hq.sinajs.cn/list=hk00700','https://finance.sina.com.cn/');
+          const line = new TextDecoder('gbk').decode(await sina.arrayBuffer()).split(',');
+          console.log('Sina HK',JSON.stringify([line[17],line[18]]));
+          const cnbc = await read('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=AAPL&requestMethod=itv&noform=1&exthrs=1&output=json', 'https://www.cnbc.com/');
+          const data = (await cnbc.json()).FormattedQuoteResult.FormattedQuote;
+          const quote = Array.isArray(data) ? data[0] : data;
+          for (const [key, value] of Object.entries(quote)) {
+            if (/(time|date|delay|session|status)/i.test(key) && typeof value !== 'object') console.log('CNBC US',key,JSON.stringify(value).slice(0,80));
+          }
+          NODE
       - run: pnpm health:check
   verify:
     # Playwright 1.58's Chromium fallback has native dependency lists for Ubuntu 24.04.
