@@ -1,34 +1,74 @@
-name: Publish npm beta
+name: Publish npm
 
-# Configure npm Trusted Publishing for stock-node-sdk and this workflow file.
+# npm Trusted Publishing is bound to this repository and release.yml.
 on:
   push:
-    tags: ['v*-beta.*']
+    tags: ['v*', 'stock-node-sdk@*']
+  release:
+    types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency: publish-stock-node-sdk-beta
-
 jobs:
   verify:
-    if: github.repository == 'chengzuopeng/stock-node-sdk' && !github.event.repository.private
+    if: github.repository == 'chengzuopeng/stock-node-sdk' && !github.event.repository.private && !github.event.deleted
     runs-on: ubuntu-latest
     outputs:
+      version: ${{ steps.release.outputs.version }}
+      dist_tag: ${{ steps.release.outputs.dist_tag }}
       sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify tagged release on main
+      - name: Validate release ref and select npm dist-tag
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
+          set -euo pipefail
           version=$(node -p "require('./package.json').version")
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "::error::Expected a beta tag matching package.json"
+          number='(0|[1-9][0-9]*)'
+          identifier="($number|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)"
+          semver="^$number\.$number\.$number(-$identifier(\.$identifier)*)?$"
+          if [[ ! "$version" =~ $semver ]]; then
+            echo "::error::Expected a SemVer version without build metadata in package.json"
             exit 1
           fi
-          git merge-base --is-ancestor HEAD origin/main
+
+          # Both tag pushes and published Releases use the tag ref. Dispatch also accepts main.
+          if [[ "$GITHUB_EVENT_NAME" == release && "$RELEASE_TAG" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::Release tag does not match the workflow ref"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            if [[ "$GITHUB_REF_NAME" != "v$version" && "$GITHUB_REF_NAME" != "stock-node-sdk@$version" ]]; then
+              echo "::error::Expected v$version or stock-node-sdk@$version"
+              exit 1
+            fi
+          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Run manually on main or a matching release tag"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The release commit must be on main"
+            exit 1
+          fi
+
+          prerelease=${version#*-}
+          case "$prerelease" in
+            "$version")    dist_tag=latest ;;
+            alpha|alpha.*) dist_tag=alpha ;;
+            beta|beta.*)   dist_tag=beta ;;
+            rc|rc.*)       dist_tag=rc ;;
+            *)             dist_tag=next ;;
+          esac
+          echo "stock-node-sdk@$version → $dist_tag"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
@@ -43,12 +83,16 @@ jobs:
         uses: ./.github/actions/verify-beta-package
       - uses: actions/upload-artifact@v7
         with:
-          name: checked-beta
+          name: checked-package
           path: ${{ runner.temp }}/stock-node-sdk.tgz
           if-no-files-found: error
 
   publish:
     needs: verify
+    # A tag push and a Release can target the same version, even from different refs.
+    concurrency:
+      group: publish-stock-node-sdk-${{ needs.verify.outputs.version }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -56,7 +100,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: checked-beta
+          name: checked-package
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -65,7 +109,46 @@ jobs:
         env:
           EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
         run: |
-          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          if [[ ! "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]; then
+            echo "::error::Missing or malformed tarball SHA-256"
+            exit 1
+          fi
           echo "$EXPECTED_SHA256  stock-node-sdk.tgz" | sha256sum --check -
       - run: npm install --global --ignore-scripts npm@12.2.3
-      - run: npm publish ./stock-node-sdk.tgz --ignore-scripts --provenance --access public --tag beta
+      - name: Publish once and wait for registry visibility
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          DIST_TAG: ${{ needs.verify.outputs.dist_tag }}
+        run: |
+          set -euo pipefail
+          url="https://registry.npmjs.org/stock-node-sdk/$VERSION"
+          metadata="$RUNNER_TEMP/npm-version.json"
+          # npm can acknowledge a publish minutes before the version is visible.
+          # Hold the version lock during that window. Only the first 404 can publish.
+          for attempt in {0..30}; do
+            if (( attempt > 0 )); then sleep 10; fi
+            status=$(curl --silent --show-error --retry 2 --max-time 15 \
+              -H 'Cache-Control: no-cache' -o "$metadata" -w '%{http_code}' "$url")
+            case "$status" in
+              200)
+                jq -e --arg v "$VERSION" '.name == "stock-node-sdk" and .version == $v' "$metadata" >/dev/null
+                if (( attempt == 0 )); then
+                  echo "::notice::stock-node-sdk@$VERSION already exists. Skipping publication."
+                else
+                  echo "stock-node-sdk@$VERSION is available on npm."
+                fi
+                exit 0
+                ;;
+              404)
+                if (( attempt == 0 )); then
+                  npm publish ./stock-node-sdk.tgz --ignore-scripts --provenance --access public --tag "$DIST_TAG"
+                fi
+                ;;
+              *)
+                echo "::error::Unexpected npm registry response (HTTP $status)"
+                exit 1
+                ;;
+            esac
+          done
+          echo "::error::npm accepted stock-node-sdk@$VERSION but it is not yet visible. Check npm before retrying."
+          exit 1
