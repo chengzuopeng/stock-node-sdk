@@ -33,7 +33,7 @@ features:
 Verify the published New York half day below. Expect `half_day` and a 13:00 local close.
 
 ```sh
-npx -y stock-node-sdk@beta calendar sessions --market US --startDate 2026-11-27 --quality
+npx -y stock-node-sdk@beta calendar sessions --market US --startDate 2026-11-27
 ```
 
 [Get started](/en/guide/start) · [Tool schemas](/tools.json) · [llms.txt](/llms.txt) · [Full text](/llms-full.txt)

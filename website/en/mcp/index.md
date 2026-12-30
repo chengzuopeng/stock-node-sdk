@@ -1,6 +1,8 @@
 # Connect an MCP client
 
-Build locally, then replace the path below with the absolute path to your CLI. Run `node dist/cli.js mcp --help` to see options. The server uses stdio and sends logs to stderr.
+For the default npm tool set, use `npx` as the command and `["-y", "stock-node-sdk@beta", "mcp"]` as the arguments. Keep `STOCK_SDK_MCP_TOOLS` unset on Beta 3. It does not recognize profiles such as `market`.
+
+The following examples use the [Beta 4 source build](/en/guide/start). Replace the path with the absolute path to `dist/cli.js`. The server uses stdio and writes diagnostics to stderr.
 
 ## Codex
 

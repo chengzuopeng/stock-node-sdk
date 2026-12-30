@@ -1,185 +1,185 @@
 # stock-node-sdk
 
-面向 AI Agent 和 Node.js 开发者的金融数据 SDK。通过 MCP、CLI 和 TypeScript API 查询 A 股、港股、美股行情及相关金融数据。调用方默认无需指定数据源，SDK 按查询条件选择可用数据源，并为支持多源的接口提供自动切换。
+[![npm beta](https://img.shields.io/npm/v/stock-node-sdk/beta?label=npm%20beta)](https://www.npmjs.com/package/stock-node-sdk?activeTab=versions)
+[![CI](https://github.com/chengzuopeng/stock-node-sdk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/chengzuopeng/stock-node-sdk/actions/workflows/ci.yml)
+[![Node.js ≥18.17](https://img.shields.io/badge/Node.js-%3E%3D18.17-43853D)](https://nodejs.org/)
+[![ISC](https://img.shields.io/badge/license-ISC-00795b)](LICENSE)
 
-从 `0.1.0-beta.4` 起，Node.js 版在本仓库独立发布。Beta 4 保留 Beta 3 的全部方法，新增跨市场查询、公司研究、行情快照和本机 Playground。详见[版本记录](website/guide/releases.md)和[迁移记录](docs/migration.md)。
+**用 Node.js 或 AI Agent 查询 A 股、港股和美股。** 一次查询可以同时拿到茅台、腾讯和苹果的报价。某只股票缺数据时，SDK 会向可用备源补查，并告诉你哪些标的仍然缺失。
 
-## 安装与使用
+[English](README_EN.md) · [快速开始](#快速开始) · [接入 MCP](#接入-mcp) · [Playground](#playground) · [功能一览](#功能一览) · [API 索引](website/api/index.md) · [版本记录](website/guide/releases.md)
 
-运行时需要 Node.js 18.17 或更高版本。安装时请指定 `beta` 标签。
+**仓库版 Beta 4**　150 个 SDK 方法 · 149 个 MCP 工具 · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/playground-dark-zh.webp">
+  <img src="docs/images/playground-hero-zh.webp" alt="Playground 中的贵州茅台模拟日 K 线，含 MA5、MA20 和成交量">
+</picture>
+
+*Beta 4 Playground 实际界面。图中使用模拟数据。[查看对比、研究和诊断截图](#playground)*
+
+## 快速开始
+
+需要 Node.js 18.17+。安装时请指定 `beta` 标签。先查询一个已知的美股半日市，无需行情源凭据。
 
 ```sh
 npm install stock-node-sdk@beta
+npx stock-node-sdk --version
+npx stock-node-sdk calendar sessions --market US --startDate 2026-11-27
 ```
 
-也可以用 npx 直接启动基于标准输入输出的 MCP 服务。
+结果应包含 `"kind": "half_day"`，纽约当地收盘时间为 `13:00`。查询实时行情可用 `npx stock-node-sdk quotes cn 600519 --pretty`，这条命令会访问上游。
 
-```sh
-npx -y stock-node-sdk@beta mcp
-```
+> **先看版本。** 如果安装到的是 `0.1.0-beta.3`，可使用上面的命令、下方分市场报价和默认 MCP 配置。统一查询、任务工具组和 Playground 从 `0.1.0-beta.4` 开始提供，可[从源码运行](#playground)。
 
-通过 CLI 查询单只股票的行情。
+### JavaScript / TypeScript
 
-```sh
-npx -y stock-node-sdk@beta quotes cn 600519 --pretty
-```
+把下面的代码保存为 `demo.mjs`，运行 `node demo.mjs`。查询其他市场时，改用 `sdk.quotes.hk(['00700'])` 或 `sdk.quotes.us(['AAPL'])`。
 
-[npm 包](https://www.npmjs.com/package/stock-node-sdk?activeTab=versions) · [快速开始](website/guide/start.md) · [Get started](website/en/guide/start.md) · [Releases](website/en/guide/releases.md) · [浏览器直连版 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
-
-## 设计与迁移
-
-- [独立仓库设计与迁移方案](docs/design.md)
-- [市场扩展与统一查询](docs/design.md#市场扩展与统一查询)
-- [Agent 如何识别数据缺失](docs/design.md#面向-agent-的数据契约)
-- [迁移顺序与验收标准](docs/design.md#迁移顺序与验收标准)
-
-## 本地开发
-
-使用 Node.js 22+ 和 pnpm 10.34.4，SDK 运行时仍支持 Node.js 18.17+。
-
-```sh
-pnpm install --frozen-lockfile
-pnpm typecheck
-pnpm build
-pnpm test
-pnpm test:pack
-node dist/cli.js mcp
-```
-
-默认测试使用离线样本。单独运行 `pnpm test:integration` 会访问真实上游，部分接口需要用户自己的数据源授权。
-
-## 统一查询
-
-```ts
+```js
 import { StockNodeSDK } from 'stock-node-sdk'
 
 const sdk = new StockNodeSDK()
 try {
-  const { quotes, missing } = await sdk.quotes.get([
-    { market: 'CN', code: '600519' }, 'HK:00700', 'US:AAPL'
-  ])
-  const bars = await sdk.kline.history({ market: 'US', symbol: 'AAPL', period: 'daily' })
-  console.log(quotes, missing, bars.at(-1))
+  const rows = await sdk.quotes.cn(['600519', '000001'])
+  console.table(rows, ['code', 'name', 'price', 'source'])
 } finally {
   await sdk.close()
 }
 ```
 
-`sdk.markets.list()` 列出当前实例的市场、时区、默认币种、交易所和可查询能力。`A` 是 `CN` 的别名。报价按请求顺序返回，重复输入只取数一次，缺失项在 `missing` 中。无法消除的同码歧义要求指定市场或交易所。日历对已公布范围外的年份返回 `undefined`。
+### 跨市场查询与数据质量 · Beta 4
 
-扩展时用 `sdk.markets.register(definition)` 注册市场，再用 `sdk.registerAdapter()` 注册对应能力。以测试中的 JP 为例，`quotes.jp` 接受 `{ codes }` 并返回 `MarketQuoteRow[]`，`kline.jp.history` 接受 `{ symbol, options, security }` 并返回 `MarketBar[]`。详见[第四市场的离线样本](test/contract/markets.test.ts)。目前仅内置 CN、HK、US。
+在安装了 Beta 4 的项目中或[构建后的仓库根目录](#playground)运行下面的示例。比较涨跌幅时先看缺了哪些股票，再看每条报价的来源和时效。
 
-### 统一行情与分时
+```js
+import { StockNodeSDK } from 'stock-node-sdk'
 
-```ts
-const quotes = await sdk.quotes.get(['CN:600519', 'HK:00700', 'US:AAPL'], {
-  fields: ['prevClose', 'open', 'high', 'low', 'volume', 'amount', 'marketCap', 'peTTM', 'pb'],
-})
-const bars = await sdk.kline.minute({ symbol: 'HK:00700', period: '5', adjust: '' })
-const today = await sdk.kline.intraday({ symbol: 'US:AAPL', extended: true })
-const batch = await sdk.kline.batch(['CN:600519', 'US:AAPL'], {
-  startDate: '2025-01-01', endDate: '2026-10-30', adjust: 'qfq', concurrency: 2,
-})
+const sdk = new StockNodeSDK()
+try {
+  const { data, meta } = await sdk.withQuality(() =>
+    sdk.quotes.get(['CN:600519', 'HK:00700', 'US:AAPL'])
+  )
+  console.table(data.quotes, ['code', 'currency', 'changePercent', 'source', 'freshnessStatus'])
+  console.log(meta.status, meta.missingSymbols, meta.degraded)
+} finally {
+  await sdk.close()
+}
 ```
 
-`fields` 在基础报价上选择附加字段。统一报价和新分钟接口的成交量以股计，成交额、市值和价格使用交易币种，换手率和涨跌幅用百分数。买一、卖一为价格。来源缺字段返回 `null`，交易状态未知为 `unknown`。普通市盈率和滚动市盈率分开提供。旧版分市场接口与历史 K 线保留已有单位。
+`degraded: true` 表示用过备源，数据仍可能齐全。`partial: true` 表示有缺口。`asOf` 是已知报价的观测时间范围，`fetchedAt` 是本次查询完成时间。详见[数据质量与错误](website/guide/quality.md)。
 
-分钟线支持 1、5、15、30、60 分钟，时间按交易所当地时区解释。默认不复权，一分钟仅支持不复权。`intraday` 默认最近一个交易日，`ndays` 可取 1 至 5。可用的分钟历史受上游保存期限约束。港美股增加 Yahoo 不复权备源，美股可用 `extended: true` 单独请求包含盘前盘后的数据。请求指定复权时，只尝试支持该口径的来源。
+## 接入 MCP
 
-`batch` 按输入顺序返回 `items`，每个标的单独给出 `bars` 和 `error`，单次上限 100 个标的，并发 1 至 8。日线给出起止日期且跨度大于 365 天时自动分段，重叠区间价格冲突触发整段切源。未获得报价的日期不会自动补齐。用 `withQuality` 检查日线缺口。
+客户端用 `npx -y stock-node-sdk@beta mcp` 启动服务，通过标准输入输出通信。以下配置使用默认工具组。连接后可以问「查一下贵州茅台和中国平安的最新报价，列出各自的数据源」。
 
-### 在同一批行情上分页
+**Codex** · 写入 `~/.codex/config.toml`。
 
-```ts
-const snapshot = await sdk.market.snapshot({ market: 'CN', ttlMs: 60_000 })
-const query = { snapshotId: snapshot.id, sortBy: 'changePercent', limit: 20 } as const
-const first = await sdk.screener.query({ ...query, page: 1 })
-const second = await sdk.screener.query({ ...query, page: 2 })
-const breadth = await sdk.agent.marketOverview({ snapshotId: snapshot.id })
+```toml
+[mcp_servers.stock]
+command = "npx"
+args = ["-y", "stock-node-sdk@beta", "mcp"]
 ```
 
-首次 `screenStocks` 或 `screener.query` 也会返回 `snapshotId`。同一个 SDK 实例或常驻 MCP 会话内，分页可复用该 ID，跨 CLI 进程不可复用。每个实例最多保存 8 份快照，默认保留 60 秒，最长 5 分钟。到期、被淘汰或清理后查询会报错，需要从第一页重新开始。覆盖范围只包含实际取得、去重后的有效报价，`asOf` 给出观测时间范围。
+**Claude Desktop / Cursor** · 合并到已有的 MCP 配置中。
 
-## 公司研究、指数和持仓
-
-[研究接口指南](docs/research.md) 包含公司资料、财务指标、历史估值与分位、事件日历、指数成分及变更、披露持仓和个股新闻的调用示例与覆盖限制。
-
-```ts
-const result = await sdk.withQuality(() =>
-  sdk.valuation.percentiles('CN:600519', {
-    years: 5, fields: ['peTTM', 'pb'], endDate: '2026-11-30'
-  })
-)
-console.log(result.data.items, result.meta.status)
+```json
+{
+  "mcpServers": {
+    "stock": {
+      "command": "npx",
+      "args": ["-y", "stock-node-sdk@beta", "mcp"]
+    }
+  }
+}
 ```
 
-查看 `validCount`、`coverageRatio` 和 `reason` 后再引用分位。未知的最新值、缺少的历史和无法确定的换算率都可能导致结果为空。
+**OpenClaw** · 使用支持 stdio 的 MCP 客户端或 mcporter 桥接。使用 mcporter 时，把上面的 JSON 合并到它的配置，运行 `mcporter list stock` 检查工具是否可见。
 
-### 沪深北个股与市场情绪
+Beta 3 默认提供 32 个工具，Beta 4 默认提供 37 个。**Beta 4 的 `get_quotes` 和 `compare_stocks` 需要切换工具组**。按任务设置 `STOCK_SDK_MCP_TOOLS`，再重启 MCP 服务。[源码版配置示例](website/mcp/index.md) · [完整工具目录](website/mcp/tools.md)
 
-```ts
-const boards = await sdk.board.byStock(['600519', '000001'])
-const reasons = await sdk.board.concept.byStock(['600519'], { conceptSource: 'ths' })
-const capital = await sdk.reference.shareCapital('600519', { pageSize: 5 })
-const listings = await sdk.reference.listingDates({ symbol: '600519' })
-const popularity = await sdk.sentiment.popularity({ pageSize: 10, includeQuotes: false })
-const stocks = await sdk.sentiment.hotStocks({ includeAnalysis: true })
-const sectors = await sdk.sentiment.hotBoards({ type: 'industry' })
-```
+| 想问 Agent 的问题 | Beta 4 工具组 | 工具 |
+| --- | --- | --- |
+| 对比茅台、腾讯和苹果的涨跌幅，列出未取得报价的股票。 | `market` | `compare_stocks` |
+| 筛选涨幅至少 5% 的 A 股，按涨幅列出前 10 只，并说明覆盖范围。 | `screening` | `screen_stocks` |
+| 茅台的滚动市盈率在近五年处于什么分位？有效样本有多少？ | `research` | `get_valuation_percentiles` |
 
-个股概念默认取东财精准概念，同花顺需显式选择。两套分类不会互相回退。人气排名与补充行情分别标注来源，报价缺失时保留排名。详见[字段含义与分页规则](website/api/details.md)。
+## Playground
 
-## 识别部分结果
-
-`await sdk.withQuality(() => sdk.quotes.cn(['600519', '000001']))` 或 CLI 加 `--quality` 得到 `{ data, meta }`。查看 `missingSymbols` 和 `partial`，再决定哪些股票能参与比较。`degraded` 表示选用了备源，`truncated` 表示输出经过裁剪。报价的 `asOf` 是观测时刻范围，`fetchedAt` 是本次调用完成时间。无法获知的时间、请求数或路由缓存状态为 `null`。
-
-新 MCP 统一查询工具默认输出上述结构。已有工具保持首段数据格式，缺失时追加可读提示，路由摘要放在 `_meta`。设置 `STOCK_SDK_MCP_QUALITY=1` 可让已有工具也使用结构化输出。
-
-### 时效与能力发现
-
-```ts
-const result = await sdk.withQuality(() => sdk.quotes.get(['CN:600519', 'US:AAPL'], {
-  freshness: 'latest', maxAge: 60_000, allowStale: false,
-}))
-const routes = sdk.capabilities.describe('kline.history', { market: 'US', adjust: 'qfq' })
-const access = sdk.capabilities.check('reference.indexWeights')
-```
-
-默认保留各标的第一条有效报价。`latest` 逐个补查过期和时间未知的报价。全部来源耗尽后，默认将它们列入 `missing`，设置 `allowStale: true` 可保留可取得的最近报价。交易期间从当前时刻计算延迟，午休及休市期间以最近收盘为准。盘前盘后行情依赖来源明示。`delaySeconds` 以秒计，`maxAge` 以毫秒计。缺时间或交易日历时，`stale` 为 `null`。报价新鲜不代表已获得实时行情授权。
-
-`withQuality(fn, { minBars, listedOn, suspendedDates, expectedRows })` 的可选参数用于说明所需样本数、已知上市日期、停牌日、当前页应有条数。`meta.issues` 区分日线缺口、异常 OHLC、重复、报表缺项和样本不足，不会自动填数。无数据时查看 `status`，调用失败仍保留原有异常。`capabilities.list()`、`describe()` 和 `check()` 只读本地配置与运行统计，具体日期是否有记录和账户是否获得权限仍需查询上游。
-
-`pnpm health:check` 独立检查三地各报价源，在 `.health/` 保存最近 30 次脱敏统计。工作日定时任务缺少下一年度日历时会提示续期。A 股日历更新时，按交易所公告在 `src/adapters/sseCalendar.ts` 添加全年休市区间和原文链接，运行单测校验日期、顺序与重叠。超出已公布范围时保持未知。
-
-## 按任务选择工具
-
-MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。默认 `core` 启用 37 个工具，包含 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
+在仓库版中体验 31 个模拟示例和 6 组研究场景。源码构建推荐 Node.js 22 和 pnpm 10.34.4。
 
 ```sh
-STOCK_SDK_MCP_TOOLS=screening node dist/cli.js mcp
-node dist/cli.js agent compareStocks CN:600519 HK:00700 US:AAPL --fields price,changePercent --quality
-node dist/cli.js agent screenStocks --market CN --minChange 2.5 --pageSize 20 --quality
-```
-
-`sdk.agent` 提供个股概览、跨市场比较、市场概览、财务摘要、近期公告、板块表现和选股。复合查询在本机投影字段、排序和分页，每页最多 50 条。市场排名只代表有效报价的覆盖范围。以 `coverage.observed`、`matched` 和 `returned` 区分已获取、筛选命中和实际返回的数量。
-
-## 独立文档与 Playground
-
-```sh
+git clone https://github.com/chengzuopeng/stock-node-sdk.git
+cd stock-node-sdk
+pnpm install --frozen-lockfile
 pnpm build
-pnpm docs:generate
-pnpm build:docs
-pnpm dev:docs
-# 在另一个终端启动本地查询
 node dist/cli.js playground
 ```
 
-[中文入口](website/index.md) · [English](website/en/index.md) · [MCP 配置](website/mcp/index.md) · [数据口径](website/guide/quality.md) · [Agent 工具](docs/agent-tools.md)
+打开终端打印的 `127.0.0.1` 地址。默认显示模拟预览，点击「本机查询」才执行 SDK。可切换 TypeScript、CLI、MCP 复制调用代码。已安装 Beta 4 时，直接运行 `npx stock-node-sdk playground`。
 
-在文档站的 Playground 选择「带模拟样本」，可试用 31 个工具和 6 组研究场景。所有工具都能生成 TypeScript、CLI 和 MCP 调用。在线演示只使用合成数据，参数超出样本范围时会显示提示。切换到「诊断」可查看数据缺失、来源尝试与截断信息。
+<details>
+<summary>跨市场对比 · 同时查看涨跌幅和交易币种</summary>
 
-运行 `npx -y stock-node-sdk@beta playground` 可直接启动本地版，默认监听 `127.0.0.1` 随机端口。打开终端输出的地址，点击「本机查询」才能发起实际调用。提供方凭据仅从启动进程的环境读取。详见[使用说明](website/guide/cli.md#playground)。
+![对比茅台、腾讯和苹果的模拟涨跌幅](docs/images/playground-compare-zh.webp)
 
-先构建 SDK 和文档站，再用 `pnpm test:playground` 检查两种模式。测试需要 Chromium，可通过 `CHROMIUM_PATH` 指定路径。
+</details>
 
-变更方法或工具后运行 `pnpm docs:generate`，提交更新的中英文索引。CI 运行 `pnpm docs:check` 核对注册表、参数示例与索引，构建产物含 `tools.json`、`llms.txt` 和 `llms-full.txt`。
+<details>
+<summary>研究场景 · 从公司资料到财务、估值和持仓</summary>
+
+![六组可逐步执行的研究场景](docs/images/playground-recipes-zh.webp)
+
+</details>
+
+<details>
+<summary>查询诊断 · 主源超时后，哪些标的仍缺失？</summary>
+
+![模拟请求三只股票，备源返回两只，诊断列出缺失的苹果和每次来源尝试](docs/images/playground-quality-zh.webp)
+
+</details>
+
+## 功能一览
+
+| 任务 | 常用入口（Beta 4） |
+| --- | --- |
+| 报价、日线、分时与批量历史 | `quotes.get` · `kline.history` · `kline.minute` · `kline.intraday` · `kline.batch` |
+| 快照、条件选股与市场概览 | `market.snapshot` · `screener.query` · `agent.marketOverview` |
+| 公司研究、历史估值与披露 | `company.profile` · `financial.metrics` · `valuation.percentiles` · `news.announcements` |
+| 指数成分、机构持仓与事件 | `indices.constituents` · `holdings.positions` · `calendar.events` |
+| A 股板块、股本与市场情绪 | `board.byStock` · `reference.shareCapital` · `sentiment.hotStocks` |
+| 技术指标、交易信号与回测 | `kline.withIndicators` · `kline.signals` · `backtest`（从 `stock-node-sdk/screener` 导入） |
+
+[市场与行情示例](website/guide/markets.md) · [公司研究与持仓](docs/research.md) · [财报与参考数据](website/api/details.md) · [CLI](website/guide/cli.md) · [Agent 工具](docs/agent-tools.md)
+
+## 数据源与授权
+
+腾讯、新浪、东方财富等公开行情接口可以直接试用。支持多源的查询按请求条件选源，指定复权时只使用支持该口径的来源。在 Beta 4 中用 `sdk.capabilities.check('kline.history', { market: 'US' })` 检查本地配置，实际权限和历史覆盖取决于上游。
+
+| 可选来源 | 数据示例 | 进程环境变量 |
+| --- | --- | --- |
+| Tushare Pro | A 股估值、指数权重、基金持仓 | `TUSHARE_TOKEN` |
+| Financial Modeling Prep | 公司资料、新闻、美股市值 | `FMP_API_KEY` |
+| Alpaca | 美股行情与拆股 | `APCA_API_KEY_ID`、`APCA_API_SECRET_KEY` |
+| FRED | 宏观经济序列 | `FRED_API_KEY` |
+
+凭据只放在调用进程的环境中。访问 SEC 时用 `SEC_USER_AGENT` 提供有效联系信息。数据可能延迟或缺失，使用、缓存及再分发前请核对提供方许可。示例仅用于说明接口，不构成投资建议。
+
+## 开发与贡献
+
+按上面的步骤安装依赖后，在仓库根目录运行以下检查。提交修改前请补充相应测试，保留现有 SDK、CLI 和 MCP 调用方式。
+
+```sh
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm test:pack
+```
+
+`pnpm test` 使用离线样本。`pnpm test:integration` 和 `pnpm health:check` 会访问真实上游。修改 `src/spec` 后依次运行 `pnpm docs:generate`、`pnpm build:docs` 和 `pnpm test:playground`。后者需要 Chromium，可用 `CHROMIUM_PATH` 指定路径。运行 `pnpm dev:docs` 预览[文档站](website/index.md)。
+
+[贡献与反馈](https://github.com/chengzuopeng/stock-node-sdk/issues) · [设计](docs/design.md) · [迁移记录](docs/migration.md) · [浏览器端 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+
+## 许可证
+
+[ISC](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt)

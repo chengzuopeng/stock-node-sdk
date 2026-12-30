@@ -1,6 +1,8 @@
 # 接入 MCP
 
-本地构建后，将下方路径替换为实际的绝对路径。先运行 `node dist/cli.js mcp --help` 检查参数。服务使用 stdio，诊断日志写到 stderr。
+使用 npm 默认工具组时，命令为 `npx`，参数为 `["-y", "stock-node-sdk@beta", "mcp"]`。Beta 3 不识别 `market` 等任务工具组，请保留默认配置，不设置 `STOCK_SDK_MCP_TOOLS`。
+
+以下示例使用[从源码构建的 Beta 4](/guide/start)。将示例路径替换为本机 `dist/cli.js` 的绝对路径。服务使用 stdio，诊断日志写到 stderr。
 
 ## Codex
 

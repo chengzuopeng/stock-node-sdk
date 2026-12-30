@@ -33,7 +33,7 @@ features:
 用这条命令检查纽约交易所半日市。结果中的 `kind` 应为 `half_day`，当地收盘时间为 13:00。
 
 ```sh
-npx -y stock-node-sdk@beta calendar sessions --market US --startDate 2026-11-27 --quality
+npx -y stock-node-sdk@beta calendar sessions --market US --startDate 2026-11-27
 ```
 
 [安装与使用](/guide/start) · [下载工具 Schema](/tools.json) · [llms.txt](/llms.txt) · [完整文本](/llms-full.txt)
