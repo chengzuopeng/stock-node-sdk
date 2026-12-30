@@ -131,3 +131,24 @@ it.each([
     await client.close();
   }
 });
+
+it('does not invent a midnight timestamp for a date-only CNBC close', async () => {
+  server.use(http.get('https://quote.cnbc.com/*', () => HttpResponse.json({
+    FormattedQuoteResult: { FormattedQuote: [
+      { symbol: 'AAPL', name: 'Apple', last: '100', last_time: '2026-12-29' },
+      { symbol: 'MSFT', name: 'Microsoft', last: '200', last_time: '2026-12-29T16:00:03-0500' },
+    ] },
+  })));
+  const client = new StockNodeSDK({ retry: { maxRetries: 0 } });
+  try {
+    const result = await client.quotes.get(['US:AAPL', 'US:MSFT'], { source: 'cnbc' });
+    expect(result.quotes[0]).toMatchObject({
+      code: 'AAPL', price: 100, timestamp: null, stale: null, freshnessStatus: 'unknown',
+    });
+    expect(result.quotes[1]).toMatchObject({
+      code: 'MSFT', timestamp: Date.parse('2026-12-29T21:00:03Z'),
+    });
+  } finally {
+    await client.close();
+  }
+});
