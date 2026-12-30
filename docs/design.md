@@ -276,10 +276,10 @@ Node 站拟使用独立域名，候选为 `stock-node-sdk.linkdiary.cn`。首页
 ### 阶段二　独立文档与发布
 
 - [ ] 建立独立 CI、数据源健康检查、双语文档、文档一致性校验、打包及部署流程。文档只检查本项目的发布版本。
-- [ ] 沿用 npm 包名 `stock-node-sdk`，更新 `repository`、`homepage`、`bugs` 和安装示例。首个独立版本暂定为 `0.1.0-beta.4`，发布前重新检查版本占用和 dist-tag。
+- [x] 沿用 npm 包名 `stock-node-sdk`，更新 `repository`、`homepage`、`bugs` 和安装示例。首个独立开发版为 `0.1.0-beta.4`，尚未发布。
 - [ ] 核对旧工作流没有待发布任务，停用旧仓库的 Node 发布入口，再将 npm Trusted Publisher 指向新仓库和实际发布工作流。确保同一时间只有一处可以发布 Node 包。
 - [ ] 仓库初期保持私有。公开仓库、部署公开站点及发布 npm 包分别安排。公开发布前检查访问范围、包内容、来源证明和链接可访问性。
-- [ ] 经发布确认后使用 `beta` 标签，保留现有安装路径。用公开 registry 安装实际发布版本，验证 CLI、MCP、类型和文档链接。正式版发布单独决定 `latest` 的切换。
+- [ ] 公开仓库并配置 npm Trusted Publisher 后，核对版本未占用、`beta` 和 `latest` 指向，更新双语版本记录与 README 的发布状态。确认发布时，仅给已通过 CI 的 `main` 提交打与 `package.json` 匹配的 `vX.Y.Z-beta.N` 标签。独立仓库的 [release.yml](../.github/workflows/release.yml) 会重新校验并通过 OIDC 发布到 `beta`，保留现有安装路径。用公开 registry 安装实际发布版本，验证 CLI、MCP、类型和文档链接。正式版发布单独决定 `latest` 的切换。
 
 ### 阶段三　原仓库恢复前端定位
 

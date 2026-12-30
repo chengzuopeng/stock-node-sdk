@@ -560,8 +560,11 @@ async function fetchSinaUsQuotes(client: NodeHttpClient, codes: string[]): Promi
     const high = safeNumber(f[6]);
     const low = safeNumber(f[7]);
     const totalCapDollar = safeNumberOrNull(f[12]);
-    const timeStr = (f[3] ?? '').trim();
-    const meta = buildTimeMeta(timeStr, MARKET_TZ.US);
+    // gb_* 的第 4 列是北京时间，输出按美东时区展示，保留原始秒数。
+    const { timestamp } = buildTimeMeta((f[3] ?? '').trim(), MARKET_TZ.CN);
+    const time = timestamp === null
+      ? ''
+      : formatInTz(timestamp, MARKET_TZ.US) + ':' + String(new Date(timestamp).getUTCSeconds()).padStart(2, '0');
 
     result.push(retainDetails<USQuote>({
       marketId: '200',
@@ -571,9 +574,9 @@ async function fetchSinaUsQuotes(client: NodeHttpClient, codes: string[]): Promi
       prevClose,
       open: safeNumber(f[5]),
       volume: safeNumber(f[10]),
-      time: timeStr,
-      timestamp: meta.timestamp,
-      tz: meta.tz,
+      time,
+      timestamp,
+      tz: MARKET_TZ.US,
       change: safeNumber(f[4]),
       changePercent: safeNumber(f[2]),
       high,

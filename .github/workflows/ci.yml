@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright 1.58's Chromium fallback has native dependency lists for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -19,7 +20,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
-      - run: pnpm test:pack
       - run: pnpm build:docs
       - name: Check static and local Playground
         run: |
@@ -29,3 +29,4 @@ jobs:
             pnpm exec playwright install --with-deps --only-shell chromium
           fi
           pnpm test:playground
+      - uses: ./.github/actions/verify-beta-package

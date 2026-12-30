@@ -1,0 +1,27 @@
+name: Verify beta tarball
+description: Pack with the development toolchain and test the same bytes with the publishing toolchain.
+outputs:
+  sha256:
+    description: SHA-256 of the tested tarball
+    value: ${{ steps.recheck.outputs.sha256 }}
+runs:
+  using: composite
+  steps:
+    - name: Test and save the package on Node 22
+      shell: bash
+      run: pnpm test:pack
+      env:
+        CHECKED_TARBALL: ${{ runner.temp }}/stock-node-sdk.tgz
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        package-manager-cache: false
+    - name: Recheck the same tarball with the release npm CLI
+      id: recheck
+      shell: bash
+      run: |
+        npm install --global --ignore-scripts npm@12.2.3
+        npm --version
+        tarball="$RUNNER_TEMP/stock-node-sdk.tgz"
+        node scripts/check-pack.mjs "$tarball"
+        echo "sha256=$(sha256sum "$tarball" | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"

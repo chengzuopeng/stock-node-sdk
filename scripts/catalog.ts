@@ -156,6 +156,8 @@ if (mode === 'assets') {
   for (const en of [false, true]) {
     const prefix = en ? '/en/' : '/';
     const root = 'website' + prefix;
+    const releases = readFileSync(root + 'guide/releases.md', 'utf8');
+    assert.equal(releases.match(/^## ([^\s]+)/m)?.[1], version, root + 'guide/releases.md must start with ' + version);
     const heading = en ? '# API reference' : '# API 索引';
     const summary = en
       ? `${counts[0]} SDK methods and CLI commands · ${counts[1]} MCP tools · ${counts[2]} enabled by default`
@@ -236,7 +238,7 @@ if (mode === 'assets') {
     'guide/releases',
   ];
   const short =
-    '# stock-node-sdk\n\nNode.js · CN / HK / US · MCP, CLI and TypeScript. Development build based on ' +
+    '# stock-node-sdk\n\nNode.js · CN / HK / US · MCP, CLI and TypeScript. Development build ' +
     version +
     '. Check missingSymbols before ranking and separate data time from retrieval time.\n\n' +
     pages

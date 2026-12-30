@@ -81,3 +81,74 @@ it.each([['BRK.B', 'BRK-B'], ['BRK-B', 'BRK.B']])(
     expect(calls).toBe(1);
   }
 );
+
+it('matches Tencent US exchange suffixes only against the requested key, preserving share classes', async () => {
+  const line = (key: string, code: string) => {
+    const fields = Array(38).fill('1');
+    fields[0] = '200';
+    fields[1] = 'Example';
+    fields[2] = code;
+    fields[30] = '2026-12-29 16:00:01';
+    return `v_us${key}="${fields.join('~')}";`;
+  };
+  server.use(http.get('https://qt.gtimg.cn/*', () => HttpResponse.text([
+    line('AAPL', 'AAPL.OQ'),
+    line('BABA', 'BABA.N'),
+    line('BRK.B', 'BRK.B.N'),
+    line('MSFT', 'MSFT'),
+    line('AMD', 'OTHER.OQ'),
+  ].join('\n'))));
+  const client = sdk();
+  try {
+    const result = await client.quotes.get(['US:AAPL', 'US:BABA', 'US:BRK.B', 'US:MSFT', 'US:AMD'], {
+      source: 'tencent', freshness: 'any',
+    });
+    expect(result.quotes.map(q => q.code)).toEqual(['AAPL', 'BABA', 'BRK.B', 'MSFT']);
+    expect(result.missing.map(s => s.code)).toEqual(['AMD']);
+    expect(result.quotes[0].timestamp).toBe(Date.parse('2026-12-29T21:00:01Z'));
+  } finally {
+    await client.close();
+  }
+});
+
+it.each([
+  ['2026-12-30 13:46:31', '2026-12-30 00:46:31', '2026-12-30T05:46:31Z'],
+  ['2026-07-01 04:00:05', '2026-06-30 16:00:05', '2026-06-30T20:00:05Z'],
+  ['-', '', null],
+])('reads the Sina US quote clock in Beijing and reports New York time for %s', async (raw, time, utc) => {
+  const fields = Array(38).fill('1');
+  fields[0] = 'Apple';
+  fields[3] = raw;
+  server.use(http.get('https://hq.sinajs.cn/*', () =>
+    HttpResponse.text(`var hq_str_gb_aapl="${fields.join(',')}";`)));
+  const client = sdk();
+  try {
+    const [row] = await client.quotes.us(['AAPL'], { source: 'sina' });
+    expect(row).toMatchObject({
+      code: 'AAPL', time, tz: 'America/New_York', timestamp: utc === null ? null : Date.parse(utc),
+    });
+  } finally {
+    await client.close();
+  }
+});
+
+it('does not invent a midnight timestamp for a date-only CNBC close', async () => {
+  server.use(http.get('https://quote.cnbc.com/*', () => HttpResponse.json({
+    FormattedQuoteResult: { FormattedQuote: [
+      { symbol: 'AAPL', name: 'Apple', last: '100', last_time: '2026-12-29' },
+      { symbol: 'MSFT', name: 'Microsoft', last: '200', last_time: '2026-12-29T16:00:03-0500' },
+    ] },
+  })));
+  const client = new StockNodeSDK({ retry: { maxRetries: 0 } });
+  try {
+    const result = await client.quotes.get(['US:AAPL', 'US:MSFT'], { source: 'cnbc' });
+    expect(result.quotes[0]).toMatchObject({
+      code: 'AAPL', price: 100, timestamp: null, stale: null, freshnessStatus: 'unknown',
+    });
+    expect(result.quotes[1]).toMatchObject({
+      code: 'MSFT', timestamp: Date.parse('2026-12-29T21:00:03Z'),
+    });
+  } finally {
+    await client.close();
+  }
+});

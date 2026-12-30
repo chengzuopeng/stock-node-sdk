@@ -106,7 +106,12 @@ function parseNasdaqQuoteTime(raw: string | undefined): number | null {
     const hour = String(Number(wall[2]) % 12 + (wall[5].toUpperCase() === 'PM' ? 12 : 0)).padStart(2, '0');
     return buildTimeMeta(`${new Date(date).toISOString().slice(0, 10)} ${hour}:${wall[3]}:${wall[4] ?? '00'}`, MARKET_TZ.US).timestamp;
   }
-  if (!/\d{2}:\d{2}/.test(raw) || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) return null;
+  return parseOffsetQuoteTime(raw);
+}
+
+// CNBC can send only the last trading date overnight. It is not a UTC midnight trade.
+function parseOffsetQuoteTime(raw: string | undefined): number | null {
+  if (!raw || !/\d{2}:\d{2}/.test(raw) || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) return null;
   const timestamp = Date.parse(raw);
   return Number.isFinite(timestamp) ? timestamp : null;
 }
@@ -247,7 +252,6 @@ async function fetchCnbcHkQuotes(client: NodeHttpClient, codes: string[]): Promi
     const changePercent =
       parseFormattedNumber(q.change_pct) ??
       (prevClose > 0 ? round2((change / prevClose) * 100) : 0);
-    const ts = q.last_time ? Date.parse(q.last_time) : NaN;
     out.push(retainDetails<HKQuote>({
       marketId: '128',
       name: q.name ?? q.shortName ?? code5,
@@ -257,7 +261,7 @@ async function fetchCnbcHkQuotes(client: NodeHttpClient, codes: string[]): Promi
       open: parseFormattedNumber(q.open) ?? 0,
       volume: parseFormattedNumber(q.volume) ?? 0,
       time: q.last_time ?? '',
-      timestamp: Number.isFinite(ts) ? ts : null,
+      timestamp: parseOffsetQuoteTime(q.last_time),
       tz: MARKET_TZ.HK,
       change,
       changePercent,
@@ -302,7 +306,6 @@ async function fetchCnbcUsQuotes(client: NodeHttpClient, codes: string[]): Promi
       (prevClose > 0 ? round2((change / prevClose) * 100) : 0);
     const high = parseFormattedNumber(q.high) ?? price;
     const low = parseFormattedNumber(q.low) ?? price;
-    const ts = q.last_time ? Date.parse(q.last_time) : NaN;
     return retainDetails<USQuote>({
       marketId: '105',
       name: q.name ?? q.shortName ?? code,
@@ -312,7 +315,7 @@ async function fetchCnbcUsQuotes(client: NodeHttpClient, codes: string[]): Promi
       open: parseFormattedNumber(q.open) ?? 0,
       volume: parseFormattedNumber(q.volume) ?? 0,
       time: q.last_time ?? '',
-      timestamp: Number.isFinite(ts) ? ts : null,
+      timestamp: parseOffsetQuoteTime(q.last_time),
       tz: MARKET_TZ.US,
       change,
       changePercent,

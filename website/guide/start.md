@@ -1,6 +1,6 @@
 # 快速开始
 
-本文档面向独立仓库的开发版。npm 的 `stock-node-sdk@beta` 仍是原有版本。要使用本页的统一查询、场景工具组和 Playground，请从已授权的源码目录构建。
+本文档适用于待发布的独立开发版 `0.1.0-beta.4`。目前 `stock-node-sdk@beta` 安装的是 `0.1.0-beta.3`。要使用本页的统一查询、场景工具组和 Playground，请从已授权的源码目录构建。
 
 SDK 运行时要求 Node.js 18.17+。本地开发推荐 Node.js 22 和 pnpm 10.34.4。
 
