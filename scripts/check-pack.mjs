@@ -18,9 +18,21 @@ const run = (exe, args, input) =>
     input,
   });
 try {
-  const [packed] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', temp]));
+  // npm 10/11 return an array. npm 12 keys the same entries by package name.
+  const target = process.argv[2] ?? '.';
+  const report = JSON.parse(execFileSync('npm', [
+    'pack', '--ignore-scripts', '--json', '--pack-destination', temp, target,
+  ]));
+  const packages = Object.values(report);
+  assert.equal(packages.length, 1, 'Expected exactly one stock-node-sdk package');
+  const [packed] = packages;
   assert.equal(packed.name, 'stock-node-sdk');
   assert.equal(packed.version, pkg.version);
+  assert.equal(packed.filename, `${pkg.name}-${pkg.version}.tgz`);
+  const tarball = join(temp, packed.filename);
+  if (target !== '.') {
+    assert.ok(readFileSync(tarball).equals(readFileSync(target)), 'Checked tarball contents changed');
+  }
   assert.ok(
     packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|THIRD_PARTY_NOTICES\.txt$|LICENSE$|package\.json$)/.test(path))
   );
@@ -139,7 +151,7 @@ try {
   }
   // The release job publishes these exact bytes after verification.
   if (process.env.CHECKED_TARBALL) {
-    copyFileSync(join(temp, packed.filename), process.env.CHECKED_TARBALL);
+    copyFileSync(tarball, process.env.CHECKED_TARBALL);
   }
   console.log('Packed ESM, CommonJS, Node types, CLI, MCP and Playground passed');
 } catch (error) {

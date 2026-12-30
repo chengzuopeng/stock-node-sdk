@@ -6,6 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
+  inspect-us-quotes:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 10 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Verify public quote keys and provider timestamps
+        run: |
+          node --input-type=module <<'NODE'
+          const read = async (url, referer) => {
+            const r = await fetch(url, { headers: { referer, 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) });
+            if (!r.ok) throw Error('HTTP ' + r.status);
+            return new TextDecoder('gbk').decode(await r.arrayBuffer());
+          };
+          console.log('Probe time', new Date().toISOString());
+          for (const symbols of ['usAAPL', 'usAAPL,usMSFT,usBABA,usBRK.B', 'usAAPL.OQ,usBABA.N']) {
+            const s = await read('https://qt.gtimg.cn/?q=' + encodeURIComponent(symbols), 'https://gu.qq.com/');
+            for (const m of s.matchAll(/v_([^=]+)="([^"]*)"/g)) {
+              const f = m[2].split('~');
+              console.log('Tencent', JSON.stringify({key:m[1],fields:f.length,code:f[2],time:f[30]}));
+            }
+          }
+          const s = await read('https://hq.sinajs.cn/list=gb_aapl,gb_msft,gb_baba', 'https://finance.sina.com.cn/');
+          for (const m of s.matchAll(/hq_str_([^=]+)="([^"]*)"/g)) {
+            const f = m[2].split(',');
+            console.log('Sina', JSON.stringify({key:m[1],fields:f.length,time:f[3],session:f[24],regular:f[25]}));
+          }
+          NODE
   verify:
     runs-on: ubuntu-latest
     steps:
