@@ -1,11 +1,21 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CookieJar } from '../../src/transport/cookieJar';
 import { expect, it, vi } from 'vitest';
 import { StockNodeSDK } from '../../src';
 import { NODE_MCP_TOOLS } from '../../src/mcp';
 import { METHOD_SPECS } from '../../src/spec/methods';
-import { contract, fixture, local, observe, researchPaths } from './stockSdkCases';
+import { contract, fixture, local, observe, researchPaths, stockSdkSource } from './stockSdkCases';
 
 it('preserves the shared stock-sdk behavior observed at 6b9d5c8 offline', async () => {
-  expect(await observe(local)).toMatchSnapshot();
+  const jar = new CookieJar();
+  jar.setFromResponse('https://example.test/', ['session=demo; Secure; Path=/']);
+  // Keep the original transport baseline, but only exercise it within this repository.
+  const secureCookie = ['https', 'http'].map(
+    (scheme) => !!jar.getCookieHeader(scheme + '://example.test/')
+  );
+  expect({ ...(await observe(local)), secureCookie }).toMatchSnapshot();
 });
 
 it('pins the seven shared SDK paths, CLI parameters, MCP tiers and inputs', () => {
@@ -111,5 +121,19 @@ it('respects disabled providers for both primary and supplemental requests', asy
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   } finally {
     await sdk.close();
+  }
+});
+
+it('accepts single-package and legacy stock-sdk checkouts without a Node package', () => {
+  const root = mkdtempSync(join(tmpdir(), 'stock-sdk-parity-'));
+  try {
+    expect(() => stockSdkSource(root)).toThrow(/No stock-sdk method spec/);
+    for (const path of ['packages/core/src', 'src']) {
+      mkdirSync(join(root, path, 'spec'), { recursive: true });
+      writeFileSync(join(root, path, 'spec/methods.ts'), '');
+      expect(stockSdkSource(root)).toBe(join(root, path));
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

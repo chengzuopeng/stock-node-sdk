@@ -14,7 +14,7 @@
 - [#94](https://github.com/chengzuopeng/stock-sdk/pull/94) 的 Cookie 范围、巨潮 HTTPS、MCP 退出与 RSI 边界，来自 linkdiary 和 chengzuopeng。
 - [#96](https://github.com/chengzuopeng/stock-sdk/pull/96) 的东财分页、板块、股本、上市日期和情绪榜单，来自 chengzuopeng。[#98](https://github.com/chengzuopeng/stock-sdk/pull/98) 的美股特殊指数代码回读来自 Boombroke。
 
-`pnpm test` 在独立检出中验证 Beta 3 基线、七个新方法和跨仓行为快照。对照上游时，在两个可信的本地仓库分别安装锁定依赖，再从本仓库运行 `pnpm test:parity ../stock-sdk`。此命令直接加载目标路径下的 TypeScript 源码，用相同的离线响应比对方法声明、CLI 参数、MCP 层级和输入，以及代表性返回值和错误。新增的独立接口可单独演进。
+`pnpm test` 在独立检出中验证 Beta 3 基线、七个新方法和跨仓行为快照。对照上游时，在两个可信的本地仓库分别安装锁定依赖，再从本仓库运行 `pnpm test:parity ../stock-sdk`。此命令优先加载单包仓库的 `src`，也兼容旧版 `packages/core/src`。当前对照 101 个共享方法、100 个 MCP 工具和 14 组离线行为，包括 CLI 参数、输入 Schema、返回值及错误。原有 20 个 Node 扩展的契约由本仓库的 Beta 3 基线验证。Cookie、代理和会话仅在本仓库测试，运行对照命令无需原仓库保留任何 Node 包源码。
 
 更新基线时，先审查上游差异，再更新 `test/contract/stockSdkCases.ts` 的用例和路径，以及对应的快照。保留已发布版本的 `beta3.json`。测试和运行时都无需把另一个仓库加入工作区。
 

@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { NODE_MCP_TOOLS } from '../../src/mcp';
-import { ALL_NODE_METHOD_SPECS } from '../../src/spec/nodeMethods';
+import { NODE_METHOD_SPECS, ALL_NODE_METHOD_SPECS } from '../../src/spec/nodeMethods';
 import baseline from './beta3.json';
 
 // Captured from the public stock-node-sdk@0.1.0-beta.3 tarball. Descriptive
@@ -39,4 +39,33 @@ it('preserves SDK paths, CLI flags, defaults and argument mappings from 20970b5'
       ['desc', 'mcpDesc', 'summary'].includes(key) ? undefined : value);
     expect(createHash('sha256').update(declaration).digest('hex'), name).toBe(digest);
   }
+});
+
+// The original Node extensions are covered by the hashes above. Their ownership
+// remains local even when stock-sdk no longer carries any Node manifest.
+it('keeps the twenty published Node extensions in the Node registry', () => {
+  const extensions = NODE_METHOD_SPECS.map((spec) => spec.path.join('.'))
+    .filter((name) => Object.hasOwn(baseline.methods, name));
+  expect(extensions.sort()).toEqual([
+    'batch.cnDaily',
+    'bond.convertibleList',
+    'calendar.sessions',
+    'corporate.actions',
+    'corporate.adjustmentFactors',
+    'corporate.holderCount',
+    'corporate.topHolders',
+    'financial.balance',
+    'financial.cashflow',
+    'financial.express',
+    'financial.forecast',
+    'financial.income',
+    'financial.indicators',
+    'kline.usBars',
+    'macro.fx',
+    'macro.series',
+    'news.announcements',
+    'news.flash',
+    'reference.indexWeights',
+    'reference.securities',
+  ]);
 });

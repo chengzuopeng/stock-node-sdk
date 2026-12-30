@@ -3,7 +3,8 @@ import { StockNodeSDK } from '../../src/sdk';
 import * as indicators from '../../src/indicators';
 import { calcSignals } from '../../src/signals';
 import * as symbols from '../../src/symbols';
-import { CookieJar } from '../../src/transport/cookieJar';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fetchEastmoneyF10 } from '../../src/providers/eastmoney/f10';
 import type { HistoryKline } from '../../src/types';
 
@@ -12,7 +13,7 @@ export const local = {
   indicators,
   calcSignals,
   symbols,
-  CookieJar,
+  RequestClient,
   fetchEastmoneyF10,
 };
 
@@ -90,9 +91,7 @@ export async function observe(api: typeof local) {
     const s = api.symbols.normalizeSymbol(secid);
     return [s.market, s.assetType, s.code, api.symbols.toEastmoneySecid(s)];
   });
-  const jar = new api.CookieJar();
-  jar.setFromResponse('https://example.test/', ['session=demo; Secure; Path=/']);
-  const client = new RequestClient({
+  const client = new api.RequestClient({
     fetchImpl: async () =>
       Response.json({ code: 0, result: { count: 3, pages: 2, data: [stock] } }),
   });
@@ -108,9 +107,6 @@ export async function observe(api: typeof local) {
       rsi: calcRSI(Array(15).fill(10), { periods: [6] }).at(-1),
       cci: calcCCI(Array(14).fill({ high: 10.1, low: 10.1, close: 10.1 })).at(-1),
       bias: calcBIAS([0.6, 0.601], { periods: [2] }).at(-1),
-      secureCookie: ['https', 'http'].map(
-        (scheme) => !!jar.getCookieHeader(scheme + '://example.test/')
-      ),
       incomplete,
       boards: await sdk.board.byStock(['600519', 'sh600519']),
       precise: await sdk.board.concept.byStock(['600519']),
@@ -142,3 +138,12 @@ export const researchPaths = [
   'sentiment.hotStocks',
   'sentiment.hotBoards',
 ];
+
+// Only recognize a stock-sdk source tree. A stale packages/ directory is not sufficient.
+export function stockSdkSource(root: string) {
+  for (const subdir of ['src', 'packages/core/src']) {
+    const source = resolve(root, subdir);
+    if (existsSync(resolve(source, 'spec/methods.ts'))) return source;
+  }
+  throw new Error('No stock-sdk method spec under src or packages/core/src in ' + root);
+}
