@@ -2,10 +2,11 @@
 
 面向 AI Agent 和 Node.js 开发者的金融数据 SDK。通过 MCP、CLI 和 TypeScript API 查询 A 股、港股、美股行情及相关金融数据。调用方默认无需指定数据源，SDK 按查询条件选择可用数据源，并为支持多源的接口提供自动切换。
 
-**独立开发中，尚未发版。** 本仓库已迁入 Node 版及其测试。[迁移记录](docs/migration.md)保留了源码基线和作者信息。现有 npm Beta 版本仍来自 [stock-sdk 单仓双包工程](https://github.com/chengzuopeng/stock-sdk/tree/20970b5b5e90f2bf42986ce66c61046c5f7f691e/packages/stock-node-sdk)。
+**独立开发版 `0.1.0-beta.4` 尚未发布。** npm 的 `stock-node-sdk@beta` 目前为 `0.1.0-beta.3`。要使用新功能，请按下方的本地开发步骤构建源码。[迁移记录](docs/migration.md)保留了源码基线和作者信息。现有 npm Beta 版本仍来自 [stock-sdk 单仓双包工程](https://github.com/chengzuopeng/stock-sdk/tree/20970b5b5e90f2bf42986ce66c61046c5f7f691e/packages/stock-node-sdk)。
 
 ## 设计与迁移
 
+- [版本记录](website/guide/releases.md) · [Releases](website/en/guide/releases.md)
 - [独立仓库设计与迁移方案](docs/design.md)
 - [市场扩展与统一查询](docs/design.md#市场扩展与统一查询)
 - [Agent 如何识别数据缺失](docs/design.md#面向-agent-的数据契约)
@@ -25,7 +26,7 @@ npx -y stock-node-sdk@beta mcp
 npx -y stock-node-sdk@beta quotes cn 600519 --pretty
 ```
 
-[npm 包](https://www.npmjs.com/package/stock-node-sdk) · [现有 Beta 指南](https://stock-sdk.linkdiary.cn/guide/node-sdk) · [浏览器直连版 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+[npm 包](https://www.npmjs.com/package/stock-node-sdk) · [Beta 3 指南](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/guide/node-sdk.md) · [Beta 3 API](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/api/node-extensions.md) · [Beta 3 guide](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/en/guide/node-sdk.md) · [Beta 3 API in English](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/en/api/node-extensions.md) · [浏览器直连版 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
 
 ## 本地开发
 

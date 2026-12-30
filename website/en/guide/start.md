@@ -1,6 +1,6 @@
 # Get started
 
-These pages describe the standalone development build. The published `stock-node-sdk@beta` predates the new queries, task profiles and Playground. Build from an authorized source checkout to try them.
+These pages describe the unreleased standalone build `0.1.0-beta.4`. The current npm package `stock-node-sdk@beta` installs `0.1.0-beta.3`, which predates the new queries, task profiles and Playground. Build from an authorized source checkout to try them.
 
 The SDK runs on Node.js 18.17+. Use Node.js 22 and pnpm 10.34.4 for development.
 

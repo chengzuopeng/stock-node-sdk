@@ -47,8 +47,15 @@ const forecasts = await sdk.financial.forecast({ reportDate: '2026-12-31', pageS
 ### 美股按申报日期取财报
 
 ```ts
+import { StockNodeSDK } from 'stock-node-sdk';
+
 const sdk = new StockNodeSDK({ secUserAgent: 'My Research research@example.com' });
-const income = await sdk.financial.income('AAPL', { asOf: '2024-11-01', period: 'annual', pageSize: 4 });
+try {
+  const income = await sdk.financial.income('AAPL', { asOf: '2024-11-01', period: 'annual', pageSize: 4 });
+  console.table(income);
+} finally {
+  await sdk.close();
+}
 ```
 
 美股三大表可传 `asOf`，按 SEC 的申报日期包含当天。每行 `filing` 保留原始申报编号、日期、表格类型、起始日期和币种。同一申报与币种缺少某项科目时返回 `null`。利润表和现金流量表支持 `period: 'annual' | 'quarterly' | 'ytd'`，其中 `ytd` 表示跨季度累计。仅有累计数据的报告期，单季现金流查询可能为空。 [SEC EDGAR Company Facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)

@@ -1,7 +1,7 @@
 // Exercise the tarball from a separate project. No workspace or source imports.
 import { once } from 'node:events';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,8 @@ const run = (exe, args, input) =>
   });
 try {
   const [packed] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', temp]));
+  assert.equal(packed.name, 'stock-node-sdk');
+  assert.equal(packed.version, pkg.version);
   assert.ok(
     packed.files.every(({ path }) => /^(dist\/|README(?:\.md)?$|THIRD_PARTY_NOTICES\.txt$|LICENSE$|package\.json$)/.test(path))
   );
@@ -65,6 +67,18 @@ try {
       .filter((k) => k !== 'index')
       .map((k) => "import 'stock-node-sdk/" + k + "'"),
   ].join('\n');
+  // Compile standalone API examples with the installed package, without contacting providers.
+  const examples = [];
+  for (const locale of ['', 'en/']) {
+    const page = readFileSync('website/' + locale + 'api/details.md', 'utf8');
+    const blocks = [...page.matchAll(/^```ts\n(import [\s\S]*?)^```$/gm)];
+    assert.ok(blocks.length, 'Missing standalone example in ' + locale + 'api/details.md');
+    for (const [, code] of blocks) {
+      const file = 'example-' + examples.length + '.mts';
+      writeFileSync(join(temp, file), code);
+      examples.push(file);
+    }
+  }
   for (const ext of ['mts', 'cts']) writeFileSync(join(temp, 'consumer.' + ext), sample);
   run(process.execPath, [
     join(process.cwd(), 'node_modules/typescript/bin/tsc'),
@@ -82,9 +96,17 @@ try {
     'node',
     'consumer.mts',
     'consumer.cts',
+    ...examples,
   ]);
   const cli = 'node_modules/stock-node-sdk/dist/cli.js';
   assert.equal(run(process.execPath, [cli, '--version']).trim().split(' ').pop(), pkg.version);
+  const initialize = JSON.stringify({
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'pack-check', version: '1' } },
+  });
+  const { serverInfo } = JSON.parse(run(process.execPath, [cli, 'mcp'], initialize + '\n')).result;
+  assert.equal(serverInfo.name, pkg.name);
+  assert.equal(serverInfo.version, pkg.version);
   const ping = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' });
   assert.deepEqual(JSON.parse(run(process.execPath, [cli, 'mcp'], ping + '\n')).result, {});
   const local = spawn(process.execPath, [cli, 'playground'], {
@@ -114,6 +136,10 @@ try {
   } finally {
     clearTimeout(timer);
     local.kill();
+  }
+  // The release job publishes these exact bytes after verification.
+  if (process.env.CHECKED_TARBALL) {
+    copyFileSync(join(temp, packed.filename), process.env.CHECKED_TARBALL);
   }
   console.log('Packed ESM, CommonJS, Node types, CLI, MCP and Playground passed');
 } catch (error) {

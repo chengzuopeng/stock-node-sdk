@@ -1,0 +1,63 @@
+name: Publish npm beta
+
+# Configure npm Trusted Publishing for stock-node-sdk and this workflow file.
+on:
+  push:
+    tags: ['v*-beta.*']
+
+permissions:
+  contents: read
+
+concurrency: publish-stock-node-sdk-beta
+
+jobs:
+  verify:
+    if: github.repository == 'chengzuopeng/stock-node-sdk' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify tagged release on main
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected a beta tag matching package.json"
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm build:docs
+      - run: pnpm test:pack
+        env:
+          CHECKED_TARBALL: ${{ runner.temp }}/stock-node-sdk.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-beta
+          path: ${{ runner.temp }}/stock-node-sdk.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-beta
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm publish ./stock-node-sdk.tgz --ignore-scripts --provenance --access public --tag beta

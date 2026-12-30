@@ -47,8 +47,15 @@ const forecasts = await sdk.financial.forecast({ reportDate: '2026-12-31', pageS
 ### SEC statements as of a filing date
 
 ```ts
+import { StockNodeSDK } from 'stock-node-sdk';
+
 const sdk = new StockNodeSDK({ secUserAgent: 'My Research research@example.com' });
-const income = await sdk.financial.income('AAPL', { asOf: '2024-11-01', period: 'annual', pageSize: 4 });
+try {
+  const income = await sdk.financial.income('AAPL', { asOf: '2024-11-01', period: 'annual', pageSize: 4 });
+  console.table(income);
+} finally {
+  await sdk.close();
+}
 ```
 
 The US statement methods accept `asOf`, an inclusive filing date for day-level backtests. Each record carries a `filing` with the accession number, date, form, period start, and unit. Missing line items in that accession and unit are `null`. Income and cash flow support `period: 'annual' | 'quarterly' | 'ytd'`. `ytd` selects multi-quarter cumulative figures. A quarterly cash-flow query may be empty when SEC supplies cumulative figures only. [SEC EDGAR Company Facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
