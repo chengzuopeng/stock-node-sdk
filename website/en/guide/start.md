@@ -1,24 +1,23 @@
 # Get started
 
-These pages describe the unreleased standalone build `0.1.0-beta.4`. The current npm package `stock-node-sdk@beta` installs `0.1.0-beta.3`, which predates the new queries, task profiles and Playground. Build from an authorized source checkout to try them.
+Install the standalone SDK with the `beta` tag. Version `0.1.0-beta.4` includes cross-market queries, task profiles and the local Playground.
 
 The SDK runs on Node.js 18.17+. Use Node.js 22 and pnpm 10.34.4 for development.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-node dist/cli.js --help
-node dist/cli.js playground
+npm install stock-node-sdk@beta
+npx stock-node-sdk --help
+npx stock-node-sdk playground
 ```
 
 Open the loopback URL printed by the CLI. Select `get_trading_sessions` and run the preset US half-day example. Stop with Ctrl+C. The local service reads its process environment. Never paste credentials into the form.
 
 ## Query three markets
 
-Save this as `demo.mjs` at the repository root and run `node demo.mjs`. If you installed the local tarball, import from `stock-node-sdk`.
+Save the following code as `demo.mjs` in the project where you installed the SDK. Run `node demo.mjs`.
 
 ```js
-import { StockNodeSDK } from './dist/index.js'
+import { StockNodeSDK } from 'stock-node-sdk'
 
 const sdk = new StockNodeSDK()
 try {

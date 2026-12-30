@@ -1,24 +1,23 @@
 # 快速开始
 
-本文档适用于待发布的独立开发版 `0.1.0-beta.4`。目前 `stock-node-sdk@beta` 安装的是 `0.1.0-beta.3`。要使用本页的统一查询、场景工具组和 Playground，请从已授权的源码目录构建。
+从 `0.1.0-beta.4` 开始，使用 `beta` 标签安装独立版 SDK，即可使用统一查询、场景工具组和本机 Playground。
 
 SDK 运行时要求 Node.js 18.17+。本地开发推荐 Node.js 22 和 pnpm 10.34.4。
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm build
-node dist/cli.js --help
-node dist/cli.js playground
+npm install stock-node-sdk@beta
+npx stock-node-sdk --help
+npx stock-node-sdk playground
 ```
 
 从终端打开打印出的回环地址。选择 `get_trading_sessions`，运行预设的美股半日市查询。按 Ctrl+C 退出。本地服务使用当前进程环境，不需要把授权信息填入网页。
 
 ## 查询三地报价
 
-在仓库根目录创建 `demo.mjs` 并运行 `node demo.mjs`。使用已安装的独立包时，将导入路径换为 `stock-node-sdk`。
+在安装 SDK 的项目目录创建 `demo.mjs`，保存以下代码后运行 `node demo.mjs`。
 
 ```js
-import { StockNodeSDK } from './dist/index.js'
+import { StockNodeSDK } from 'stock-node-sdk'
 
 const sdk = new StockNodeSDK()
 try {

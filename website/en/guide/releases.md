@@ -1,8 +1,8 @@
 # Releases
 
-## 0.1.0-beta.4 · Standalone development build, unreleased
+## 0.1.0-beta.4 · First release from the standalone repository
 
-This build retains all 114 Beta 3 methods and adds 36, bringing the total to 150 SDK methods and 149 MCP tools, with 37 enabled by default. [Build from source](/en/guide/start) to use the new features.
+This build retains all 114 Beta 3 methods and adds 36, bringing the total to 150 SDK methods and 149 MCP tools, with 37 enabled by default. [Get started](/en/guide/start) with `npm install stock-node-sdk@beta`.
 
 ### Added
 

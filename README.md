@@ -2,31 +2,36 @@
 
 面向 AI Agent 和 Node.js 开发者的金融数据 SDK。通过 MCP、CLI 和 TypeScript API 查询 A 股、港股、美股行情及相关金融数据。调用方默认无需指定数据源，SDK 按查询条件选择可用数据源，并为支持多源的接口提供自动切换。
 
-**独立开发版 `0.1.0-beta.4` 尚未发布。** npm 的 `stock-node-sdk@beta` 目前为 `0.1.0-beta.3`。要使用新功能，请按下方的本地开发步骤构建源码。[迁移记录](docs/migration.md)保留了源码基线和作者信息。现有 npm Beta 版本仍来自 [stock-sdk 单仓双包工程](https://github.com/chengzuopeng/stock-sdk/tree/20970b5b5e90f2bf42986ce66c61046c5f7f691e/packages/stock-node-sdk)。
+从 `0.1.0-beta.4` 起，Node.js 版在本仓库独立发布。Beta 4 保留 Beta 3 的全部方法，新增跨市场查询、公司研究、行情快照和本机 Playground。详见[版本记录](website/guide/releases.md)和[迁移记录](docs/migration.md)。
 
-## 设计与迁移
+## 安装与使用
 
-- [版本记录](website/guide/releases.md) · [Releases](website/en/guide/releases.md)
-- [独立仓库设计与迁移方案](docs/design.md)
-- [市场扩展与统一查询](docs/design.md#市场扩展与统一查询)
-- [Agent 如何识别数据缺失](docs/design.md#面向-agent-的数据契约)
-- [迁移顺序与验收标准](docs/design.md#迁移顺序与验收标准)
+运行时需要 Node.js 18.17 或更高版本。安装时请指定 `beta` 标签。
 
-## 使用现有 Beta
+```sh
+npm install stock-node-sdk@beta
+```
 
-在 Node.js 18.17 或更高版本中，可以直接启动基于标准输入输出的 MCP 服务。
+也可以用 npx 直接启动基于标准输入输出的 MCP 服务。
 
 ```sh
 npx -y stock-node-sdk@beta mcp
 ```
 
-也可以先通过 CLI 查询单只股票的行情。
+通过 CLI 查询单只股票的行情。
 
 ```sh
 npx -y stock-node-sdk@beta quotes cn 600519 --pretty
 ```
 
-[npm 包](https://www.npmjs.com/package/stock-node-sdk) · [Beta 3 指南](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/guide/node-sdk.md) · [Beta 3 API](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/api/node-extensions.md) · [Beta 3 guide](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/en/guide/node-sdk.md) · [Beta 3 API in English](https://github.com/chengzuopeng/stock-sdk/blob/20970b5b5e90f2bf42986ce66c61046c5f7f691e/website/en/api/node-extensions.md) · [浏览器直连版 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+[npm 包](https://www.npmjs.com/package/stock-node-sdk?activeTab=versions) · [快速开始](website/guide/start.md) · [Get started](website/en/guide/start.md) · [Releases](website/en/guide/releases.md) · [浏览器直连版 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+
+## 设计与迁移
+
+- [独立仓库设计与迁移方案](docs/design.md)
+- [市场扩展与统一查询](docs/design.md#市场扩展与统一查询)
+- [Agent 如何识别数据缺失](docs/design.md#面向-agent-的数据契约)
+- [迁移顺序与验收标准](docs/design.md#迁移顺序与验收标准)
 
 ## 本地开发
 
@@ -43,7 +48,7 @@ node dist/cli.js mcp
 
 默认测试使用离线样本。单独运行 `pnpm test:integration` 会访问真实上游，部分接口需要用户自己的数据源授权。
 
-## 统一查询（开发版）
+## 统一查询
 
 ```ts
 import { StockNodeSDK } from 'stock-node-sdk'
@@ -110,7 +115,7 @@ console.log(result.data.items, result.meta.status)
 
 查看 `validCount`、`coverageRatio` 和 `reason` 后再引用分位。未知的最新值、缺少的历史和无法确定的换算率都可能导致结果为空。
 
-### 沪深北个股与市场情绪（开发版）
+### 沪深北个股与市场情绪
 
 ```ts
 const boards = await sdk.board.byStock(['600519', '000001'])
@@ -148,7 +153,7 @@ const access = sdk.capabilities.check('reference.indexWeights')
 
 ## 按任务选择工具
 
-MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。开发版默认 `core` 启用 37 个工具，包含 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
+MCP 服务读取 `STOCK_SDK_MCP_TOOLS`。默认 `core` 启用 37 个工具，包含 Beta 3 的 32 个工具。也可选 `market`、`research`、`technical`、`screening`、`macro`、`full` 或逗号分隔的工具名。仅在依赖齐全时显示对应 Prompt。
 
 ```sh
 STOCK_SDK_MCP_TOOLS=screening node dist/cli.js mcp
@@ -173,7 +178,7 @@ node dist/cli.js playground
 
 在文档站的 Playground 选择「带模拟样本」，可试用 31 个工具和 6 组研究场景。所有工具都能生成 TypeScript、CLI 和 MCP 调用。在线演示只使用合成数据，参数超出样本范围时会显示提示。切换到「诊断」可查看数据缺失、来源尝试与截断信息。
 
-本地版由开发版 CLI 提供，默认监听 `127.0.0.1` 随机端口。安装独立 tarball 后也可运行 `stock-node-sdk playground`。打开终端输出的地址，点击「本机查询」才能发起实际调用。提供方凭据仅从启动进程的环境读取。详见[使用说明](website/guide/cli.md#playground)。
+运行 `npx -y stock-node-sdk@beta playground` 可直接启动本地版，默认监听 `127.0.0.1` 随机端口。打开终端输出的地址，点击「本机查询」才能发起实际调用。提供方凭据仅从启动进程的环境读取。详见[使用说明](website/guide/cli.md#playground)。
 
 先构建 SDK 和文档站，再用 `pnpm test:playground` 检查两种模式。测试需要 Chromium，可通过 `CHROMIUM_PATH` 指定路径。
 
