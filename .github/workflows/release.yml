@@ -14,6 +14,8 @@ jobs:
   verify:
     if: github.repository == 'chengzuopeng/stock-node-sdk' && !github.event.repository.private
     runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,10 +39,9 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       - run: pnpm build:docs
-      - run: pnpm test:pack
-        env:
-          CHECKED_TARBALL: ${{ runner.temp }}/stock-node-sdk.tgz
-      - uses: actions/upload-artifact@v4
+      - id: package
+        uses: ./.github/actions/verify-beta-package
+      - uses: actions/upload-artifact@v7
         with:
           name: checked-beta
           path: ${{ runner.temp }}/stock-node-sdk.tgz
@@ -53,11 +54,18 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: checked-beta
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Verify the downloaded tarball
+        env:
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+        run: |
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          echo "$EXPECTED_SHA256  stock-node-sdk.tgz" | sha256sum --check -
+      - run: npm install --global --ignore-scripts npm@12.2.3
       - run: npm publish ./stock-node-sdk.tgz --ignore-scripts --provenance --access public --tag beta

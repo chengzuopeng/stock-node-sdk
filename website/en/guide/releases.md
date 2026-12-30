@@ -14,6 +14,7 @@ This build retains all 114 Beta 3 methods and adds 36, bringing the total to 150
 
 ### Fixed
 
+- Match Tencent US exchange suffixes without losing share classes and convert Sina US timestamps from Beijing to New York time.
 - Validate Eastmoney F10 pagination, align SEC 13F holdings fields and recognize US index identifiers when reading them back.
 - Handle flat RSI and CCI inputs and retain intermediate precision for BIAS and MACD.
 - Enforce cookie scope and wait for pending MCP requests when standard input closes.

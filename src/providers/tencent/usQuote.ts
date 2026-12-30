@@ -27,7 +27,13 @@ export async function getUSQuotes(
   const data = await client.getTencentQuote(keys.join(','));
   // 腾讯无匹配时会回 v_pv_none_match="1"，按 key 精确过滤
   const wanted = new Set(keys);
-  return filterTencentRows(data, wanted, US_QUOTE_MIN_FIELDS).map((d) =>
-    parseUSQuote(d.fields)
-  );
+  return filterTencentRows(data, wanted, US_QUOTE_MIN_FIELDS).map(({ key, fields }) => {
+    const quote = parseUSQuote(fields);
+    // 腾讯按 usAAPL 返回 AAPL.OQ、按 usBRK.B 返回 BRK.B.N。只移除与请求键吻合的交易所后缀。
+    const symbol = key.slice(2);
+    if (quote.code === symbol + '.OQ' || quote.code === symbol + '.N') {
+      quote.code = symbol;
+    }
+    return quote;
+  });
 }

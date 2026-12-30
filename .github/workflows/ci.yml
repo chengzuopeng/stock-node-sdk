@@ -6,35 +6,26 @@ on:
 permissions:
   contents: read
 jobs:
-  inspect-us-quotes:
+  verify-current-feeds:
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 10 && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    permissions: {}
-    steps:
-      - name: Verify public quote keys and provider timestamps
-        run: |
-          node --input-type=module <<'NODE'
-          const read = async (url, referer) => {
-            const r = await fetch(url, { headers: { referer, 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(10000) });
-            if (!r.ok) throw Error('HTTP ' + r.status);
-            return new TextDecoder('gbk').decode(await r.arrayBuffer());
-          };
-          console.log('Probe time', new Date().toISOString());
-          for (const symbols of ['usAAPL', 'usAAPL,usMSFT,usBABA,usBRK.B', 'usAAPL.OQ,usBABA.N']) {
-            const s = await read('https://qt.gtimg.cn/?q=' + encodeURIComponent(symbols), 'https://gu.qq.com/');
-            for (const m of s.matchAll(/v_([^=]+)="([^"]*)"/g)) {
-              const f = m[2].split('~');
-              console.log('Tencent', JSON.stringify({key:m[1],fields:f.length,code:f[2],time:f[30]}));
-            }
-          }
-          const s = await read('https://hq.sinajs.cn/list=gb_aapl,gb_msft,gb_baba', 'https://finance.sina.com.cn/');
-          for (const m of s.matchAll(/hq_str_([^=]+)="([^"]*)"/g)) {
-            const f = m[2].split(',');
-            console.log('Sina', JSON.stringify({key:m[1],fields:f.length,time:f[3],session:f[24],regular:f[25]}));
-          }
-          NODE
-  verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm health:check
+  verify:
+    # Playwright 1.58's Chromium fallback has native dependency lists for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -46,7 +37,6 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
-      - run: pnpm test:pack
       - run: pnpm build:docs
       - name: Check static and local Playground
         run: |
@@ -56,3 +46,30 @@ jobs:
             pnpm exec playwright install --with-deps --only-shell chromium
           fi
           pnpm test:playground
+      - id: package
+        uses: ./.github/actions/verify-beta-package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checked-beta
+          path: ${{ runner.temp }}/stock-node-sdk.tgz
+          if-no-files-found: error
+          retention-days: 1
+  check-beta-handoff:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: checked-beta
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verify the downloaded tarball
+        env:
+          EXPECTED_SHA256: ${{ needs.verify.outputs.sha256 }}
+        run: |
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          echo "$EXPECTED_SHA256  stock-node-sdk.tgz" | sha256sum --check -
+      - run: npm install --global --ignore-scripts npm@12.2.3
+      - run: npm --version
