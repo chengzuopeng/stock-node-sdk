@@ -19,6 +19,10 @@ const notices: Record<string, SseYear> = {
     notice: 'https://www.sse.com.cn/disclosure/dealinstruc/closed/c/c_20251222_10802510.shtml',
     closed: ['01-01/01-03', '02-15/02-23', '04-04/04-06', '05-01/05-05', '06-19', '09-25', '10-01/10-07'],
   },
+  '2027': {
+    notice: 'https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml',
+    closed: ['01-01/01-03', '02-05/02-13', '04-03/04-05', '05-01/05-05', '06-09', '09-15', '10-01/10-07'],
+  },
 };
 export function validateSseYear(year: string, data: SseYear) {
   if (

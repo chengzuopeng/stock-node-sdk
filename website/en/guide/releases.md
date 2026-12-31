@@ -1,5 +1,13 @@
 # Releases
 
+## 0.1.0-beta.5
+
+### Fixed
+
+- Add the official 2027 A-share trading calendar based on the [SSE holiday notice](https://www.sse.com.cn/disclosure/announcement/general/c/c_20261223_10841920.shtml) and the matching SZSE notice. The year contains 243 trading dates and 122 closed dates, including holidays and compensatory work weekends.
+- `calendar.marketStatus` now returns `closed` on 2027 exchange holidays rather than estimating from weekdays and regular trading hours. `calendar.sessions` supports official sessions spanning 2026–2027 and the entire 2027 calendar year.
+- Update the documented calendar coverage and add regression tests for the full year, holidays, the year boundary, and other markets. The Hong Kong and US calendar data and public API remain unchanged.
+
 ## 0.1.0-beta.4 · First release from the standalone repository
 
 This build retains all 114 Beta 3 methods and adds 36, bringing the total to 150 SDK methods and 149 MCP tools, with 37 enabled by default. [Get started](/en/guide/start) with the npm version check and source build instructions.
