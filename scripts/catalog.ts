@@ -117,6 +117,7 @@ const tools = NODE_MCP_TOOLS.map((tool) => {
     example: example(tool),
   };
 });
+const marketCount = sdk.markets.list().length;
 await sdk.close();
 
 const save = (file: string, value: string, tracked = false) => {
@@ -158,6 +159,23 @@ if (mode === 'assets') {
     const root = 'website' + prefix;
     const releases = readFileSync(root + 'guide/releases.md', 'utf8');
     assert.equal(releases.match(/^## ([^\s]+)/m)?.[1], version, root + 'guide/releases.md must start with ' + version);
+    const readme = en ? 'README_EN.md' : 'README.md';
+    const text = readFileSync(readme, 'utf8');
+    const start = '<!-- sdk-summary:start -->';
+    const end = '<!-- sdk-summary:end -->';
+    assert(text.split(start).length === 2 && text.split(end).length === 2 &&
+      text.indexOf(start) < text.indexOf(end), readme + ' needs one SDK summary block');
+    const current = en
+      ? '**Repository version ' + version + '** · ' + specs.length + ' SDK methods · ' + tools.length +
+        ' MCP tools (' + core.length + ' enabled by default) · ' + marketCount + ' built-in markets · ESM, CommonJS and TypeScript'
+      : '**仓库版本 ' + version + '** · ' + specs.length + ' 个 SDK 方法 · ' + tools.length +
+        ' 个 MCP 工具（默认启用 ' + core.length + ' 个） · ' + marketCount + ' 个内置市场 · 支持 ESM、CommonJS 和 TypeScript';
+    save(readme, text.slice(0, text.indexOf(start) + start.length) + '\n' + current + '\n' +
+      text.slice(text.indexOf(end)), true);
+    for (const file of [readme, root + 'index.md', root + 'guide/start.md']) {
+      assert(readFileSync(file, 'utf8').includes('](https://github.com/chengzuopeng/stock-sdk)'),
+        file + ' needs a browser SDK link');
+    }
     const heading = en ? '# API reference' : '# API 索引';
     const summary = en
       ? `${counts[0]} SDK methods and CLI commands · ${counts[1]} MCP tools · ${counts[2]} enabled by default`
@@ -186,6 +204,9 @@ if (mode === 'assets') {
         en
           ? 'Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.'
           : '将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。',
+        en
+          ? '[Quotes and bars](/en/api/quotes-kline) · [Indicators and backtesting](/en/api/analysis) · [Request controls](/en/guide/requests)'
+          : '[行情与 K 线](/api/quotes-kline) · [指标、选股与回测](/api/analysis) · [请求治理](/guide/requests)',
         ['SDK | ' + (en ? 'Purpose' : '功能') + ' | CLI | MCP', '--- | --- | --- | ---', ...rows].join(
           '\n'
         ),
@@ -228,11 +249,14 @@ if (mode === 'assets') {
   const pages = [
     'guide/start',
     'guide/quality',
+    'guide/requests',
     'guide/markets',
     'guide/cli',
     'mcp/index',
     'skills/catalog',
     'api/index',
+    'api/quotes-kline',
+    'api/analysis',
     'api/details',
     'mcp/tools',
     'guide/releases',
@@ -252,7 +276,7 @@ if (mode === 'assets') {
           ')'
       )
       .join('\n') +
-    '\n- [MCP Schema](/tools.json)\n';
+    '\n- [MCP Schema](/tools.json)\n- [Browser SDK](https://github.com/chengzuopeng/stock-sdk)\n';
   save('website/public/llms.txt', short);
   save(
     'website/public/llms-full.txt',

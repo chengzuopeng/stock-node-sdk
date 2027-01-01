@@ -8,6 +8,8 @@ export {
   type ResultWithMeta,
 } from './sdk';
 
+export { TradingCalendarService, FundService } from './sdk/index';
+
 // Node 专属传输层与存储层
 export {
   NodeHttpClient,
@@ -105,6 +107,8 @@ export { generateSearchExternalLinks } from './externalLinks';
 export {
   decodeGBK,
   parseResponse,
+  parseJsVars,
+  extractJsonFromJsonp,
   safeNumber,
   safeNumberOrNull,
   chunkArray,

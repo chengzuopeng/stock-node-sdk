@@ -30,6 +30,8 @@ features:
 
 <!--@include: ./guide/counts.md-->
 
+For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more providers, keep API keys on the server and retry missing quotes across eligible sources.
+
 Verify the published New York half day below. Expect `half_day` and a 13:00 local close.
 
 ```sh

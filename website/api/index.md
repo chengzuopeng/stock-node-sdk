@@ -4,6 +4,8 @@
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
+[行情与 K 线](/api/quotes-kline) · [指标、选股与回测](/api/analysis) · [请求治理](/guide/requests)
+
 SDK | 功能 | CLI | MCP
 --- | --- | --- | ---
 `sdk.quotes.cn` | A股全量行情(含五档) | `quotes cn <codes...>` | `get_a_share_quotes`

@@ -166,6 +166,8 @@ const { data, trace } = await sdk.withMeta(() => sdk.quotes.us(['AAPL', 'MSFT'])
 console.log(sessions, data, trace?.coverage);
 ```
 
+`isTradingDay`、`nextTradingDay` 和 `prevTradingDay` 共用 A 股场次日历。时间戳按上海日期解释，向前或向后查找均不含输入当天。超出历史覆盖范围的工作日会报错。`reference.tradingCalendar()` 保留 LinkDiary 原始列表，更新可能滞后。
+
 `calendar.sessions` 返回每个自然日的类型、IANA 时区、常规交易时段和 UTC 毫秒时间戳。单次最多查询 366 天。内置日历覆盖 A 股 2024–2027、港股 2024–2027、美股 2024–2028。A 股其他日期可查 LinkDiary 历史档案，日期须落在档案覆盖范围内。同步的 `calendar.marketStatus` 在内置年份读取相同的安排，其他年份按常规时段估算。 [上交所](https://www.sse.com.cn/disclosure/dealinstruc/closed/) · [港交所](https://www.hkex.com.hk/News/HKEX-Calendar?sc_lang=en) · [纽交所](https://www.nyse.com/trade/hours-calendars)
 
 `quotes.cn`、`quotes.cnSimple`、`quotes.hk`、`quotes.us` 和 `batch.byCodes` 按标的补齐，优先保留第一个合格报价。结果按去重后的请求顺序排列。`withMeta()` 的 `trace.coverage.quotes` 记录 `symbol`、`provider` 和 `timestamp`，`missingSymbols` 列出剩余未覆盖的标的。分片调用可查看 `traces` 中各片的覆盖情况。

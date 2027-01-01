@@ -166,6 +166,8 @@ const { data, trace } = await sdk.withMeta(() => sdk.quotes.us(['AAPL', 'MSFT'])
 console.log(sessions, data, trace?.coverage);
 ```
 
+`isTradingDay`, `nextTradingDay` and `prevTradingDay` use the same A-share sessions. They interpret timestamps in Shanghai and exclude the input day when searching forward or backward. A missing weekday outside historical coverage raises an error. `reference.tradingCalendar()` returns the original LinkDiary list, which can lag the published schedule.
+
 `calendar.sessions` returns the session kind, IANA time zone, regular trading periods, and UTC epoch milliseconds for each calendar date. Each query covers up to 366 days. Bundled schedules cover A shares in 2024–2027, HK in 2024–2027, and the US in 2024–2028. Other A-share dates use the LinkDiary archive within its available range. The synchronous `calendar.marketStatus` uses bundled dates when available and estimates regular hours elsewhere. [SSE](https://www.sse.com.cn/disclosure/dealinstruc/closed/) · [HKEX](https://www.hkex.com.hk/News/HKEX-Calendar?sc_lang=en) · [NYSE](https://www.nyse.com/trade/hours-calendars)
 
 `quotes.cn`, `quotes.cnSimple`, `quotes.hk`, `quotes.us`, and `batch.byCodes` fill gaps per symbol. The first valid quote wins and results follow deduplicated request order. `withMeta().trace.coverage.quotes` records each `symbol`, `provider`, and `timestamp`. `missingSymbols` lists the remaining symbols. For chunked calls, inspect each entry in `traces`.

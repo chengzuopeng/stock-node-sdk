@@ -14,7 +14,9 @@
 - [#94](https://github.com/chengzuopeng/stock-sdk/pull/94) 的 Cookie 范围、巨潮 HTTPS、MCP 退出与 RSI 边界，来自 linkdiary 和 chengzuopeng。
 - [#96](https://github.com/chengzuopeng/stock-sdk/pull/96) 的东财分页、板块、股本、上市日期和情绪榜单，来自 chengzuopeng。[#98](https://github.com/chengzuopeng/stock-sdk/pull/98) 的美股特殊指数代码回读来自 Boombroke。
 
-`pnpm test` 在独立检出中验证 Beta 3 基线、七个新方法和跨仓行为快照。对照上游时，在两个可信的本地仓库分别安装锁定依赖，再从本仓库运行 `pnpm test:parity ../stock-sdk`。此命令优先加载单包仓库的 `src`，也兼容旧版 `packages/core/src`。当前对照 101 个共享方法、100 个 MCP 工具和 14 组离线行为，包括 CLI 参数、输入 Schema、返回值及错误。原有 20 个 Node 扩展的契约由本仓库的 Beta 3 基线验证。Cookie、代理和会话仅在本仓库测试，运行对照命令无需原仓库保留任何 Node 包源码。
+`pnpm test` 在独立检出中验证 Beta 3 基线、七个新方法和跨仓行为快照。对照上游时，在两个可信的本地仓库分别安装锁定依赖，再从本仓库运行 `pnpm test:parity ../stock-sdk`。此命令优先加载单包仓库的 `src`，也兼容旧版 `packages/core/src`。当前对照 101 个共享方法、111 个 CLI 命令（含快捷命令）、100 个实际注册的共享 MCP 工具和 22 组离线行为。检查参数、别名、工具分级和输入 Schema，也覆盖美股代码、复权降级、休市、半日市及指标计算。原有 20 个 Node 扩展的契约由本仓库的 Beta 3 基线验证。Cookie、代理和会话仅在本仓库测试，运行对照命令无需原仓库保留任何 Node 包源码。
+
+[跨仓检查](../.github/workflows/stock-sdk-parity.yml) 每周一及手动触发时读取 `stock-sdk/master`。差异会列在任务摘要并使该任务失败。独立 PR 不依赖另一个仓库的分支或检查结果。任务只使用固定仓库和本地样本，不写入上游。
 
 更新基线时，先审查上游差异，再更新 `test/contract/stockSdkCases.ts` 的用例和路径，以及对应的快照。保留已发布版本的 `beta3.json`。测试和运行时都无需把另一个仓库加入工作区。
 

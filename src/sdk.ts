@@ -56,7 +56,6 @@ import { HoldingsService, type HoldingResolver } from './research/holdings';
 import { StockNewsService } from './research/news';
 import { OVERSEAS_PROVIDERS, registerDefaultNodeAdapters } from './adapters';
 import { NodeQuoteService } from './services/nodeQuoteService';
-import { NodeCalendarService } from './services/nodeCalendarService';
 import { NodeDataService } from './services/nodeDataService';
 import type { TushareOptions } from './adapters/tushareClient';
 import type { AlpacaOptions } from './adapters/alpaca';
@@ -144,7 +143,6 @@ export class StockNodeSDK {
 
   private readonly quoteService: QuoteService;
   private readonly nodeQuoteService: NodeQuoteService;
-  private readonly nodeCalendarService: NodeCalendarService;
   private readonly nodeDataService: NodeDataService;
   private readonly boardService: BoardService;
   private readonly klineService: KlineService;
@@ -228,8 +226,7 @@ export class StockNodeSDK {
     this.marketEventService = new MarketEventService(this.client, this.quoteService);
     this.dragonTigerService = new DragonTigerService(this.client);
     this.dataService = new DataService(this.client);
-    this.tradingCalendarService = new TradingCalendarService(this.quoteService);
-    this.nodeCalendarService = new NodeCalendarService(this.router, this.tradingCalendarService);
+    this.tradingCalendarService = new TradingCalendarService(this.router);
     this.fundService = new FundService(this.client);
 
     this.financialService = new FinancialService(this.router, options.cache);
@@ -618,8 +615,8 @@ export class StockNodeSDK {
         isTradingDay: c.isTradingDay.bind(c),
         nextTradingDay: c.nextTradingDay.bind(c),
         prevTradingDay: c.prevTradingDay.bind(c),
-        marketStatus: this.nodeCalendarService.marketStatus.bind(this.nodeCalendarService),
-        sessions: this.nodeCalendarService.sessions.bind(this.nodeCalendarService),
+        marketStatus: c.getMarketStatus.bind(c),
+        sessions: c.sessions.bind(c),
       };
     });
   }

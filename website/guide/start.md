@@ -1,5 +1,7 @@
 # 快速开始
 
+网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的数据源，将密钥留在服务端，并按标的补查缺失行情。
+
 需要 Node.js 18.17+。先安装 npm 的 `beta` 版本，再查询一个已知的美股半日市。这个例子无需访问行情源。
 
 ```sh
@@ -8,11 +10,11 @@ npx stock-node-sdk --version
 npx stock-node-sdk calendar sessions --market US --startDate 2026-11-27
 ```
 
-结果应包含 `half_day`，纽约当地收盘时间为 `13:00`。Beta 3 可以用 `npx stock-node-sdk quotes cn 600519 --pretty` 查询实际报价。跨市场查询、任务工具组和 Playground 需要 **Beta 4**。
+结果应包含 `half_day`，纽约当地收盘时间为 `13:00`。Beta 3 可以用 `npx stock-node-sdk quotes cn 600519 --pretty` 查询实际报价。跨市场查询、任务工具组和 Playground 需要 **0.1.0-beta.4 或更高版本**。
 
 ## 启动 Playground
 
-已安装 Beta 4 时，运行 `npx stock-node-sdk playground`。如果 npm 安装的是 `0.1.0-beta.3`，可用 Node.js 22 和 pnpm 10.34.4 从源码构建独立版。
+已安装支持 Playground 的版本时，运行 `npx stock-node-sdk playground`。如果 npm 安装的是 `0.1.0-beta.3`，可用 Node.js 22 和 pnpm 10.34.4 从源码构建独立版。
 
 ```sh
 git clone https://github.com/chengzuopeng/stock-node-sdk.git
@@ -26,7 +28,7 @@ node dist/cli.js playground
 
 ## 查询三地报价
 
-在安装了 Beta 4 的项目目录或构建后的仓库根目录中，将代码保存为 `demo.mjs`，运行 `node demo.mjs`。
+在安装了上述兼容版本的项目目录或构建后的仓库根目录中，将代码保存为 `demo.mjs`，运行 `node demo.mjs`。
 
 ```js
 import { StockNodeSDK } from 'stock-node-sdk'

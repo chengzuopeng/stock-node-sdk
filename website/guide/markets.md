@@ -10,7 +10,7 @@
 
 ## 跨市场报价与 K 线
 
-以下示例使用[快速开始](/guide/start)中的 Beta 4 实例 `sdk`，放在 `sdk.close()` 前执行。`sdk.markets.list()` 列出各市场、交易所和可查询能力。同码有歧义时需指定市场或交易所。`quotes.get` 按请求顺序返回，重复输入只取数一次，未取得的标的列在 `missing`。
+以下示例使用[快速开始](/guide/start)中的实例 `sdk`，放在 `sdk.close()` 前执行。`sdk.markets.list()` 列出各市场、交易所和可查询能力。同码有歧义时需指定市场或交易所。`quotes.get` 按请求顺序返回，重复输入只取数一次，未取得的标的列在 `missing`。
 
 ```ts
 const quotes = await sdk.quotes.get(['CN:600519', 'HK:00700', 'US:AAPL'], {
