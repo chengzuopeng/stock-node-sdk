@@ -1,9 +1,9 @@
-import { UpstreamError } from '../core';
+import { addDays, UpstreamError } from '../core';
 import { tencent } from '../providers';
 import type { SourceAdapter } from '../router';
 import type { TradingSession } from '../dataTypes';
 import { isoDate } from '../dateRange';
-import type { CalendarInput } from '../services/nodeCalendarService';
+import type { CalendarInput } from '../sdk/tradingCalendarService';
 import type { NodeHttpClient } from '../transport/nodeHttpClient';
 import { buildTradingSession, getPublishedSession, hasPublishedSchedule } from './exchangeSchedules';
 
@@ -31,7 +31,14 @@ export function createCalendarAdapters(client: NodeHttpClient): SourceAdapter<un
     fetch: async ({ market, dates }) => {
       if (market !== 'A') throw new UpstreamError(`Historical A-share calendar unavailable for ${market}`);
       const calendar = (await tencent.getTradingCalendar(client)).map(isoDate).filter((date) => date !== null).sort();
-      if (calendar.length === 0 || dates[0] < calendar[0] || dates[dates.length - 1] > calendar[calendar.length - 1]) {
+      if (calendar.length === 0) throw new UpstreamError('Empty historical A-share calendar', 'linkdiary');
+      // The historical feed lists open dates only. The weekend next to its
+      // first Monday / last Friday is known, even at a calendar-year boundary.
+      const first = calendar[0];
+      const last = calendar[calendar.length - 1];
+      const from = new Date(first).getUTCDay() === 1 ? addDays(first, -2) : first;
+      const to = new Date(last).getUTCDay() === 5 ? addDays(last, 2) : last;
+      if (dates[0] < from || dates[dates.length - 1] > to) {
         throw new UpstreamError('Requested dates are outside the historical A-share calendar', 'linkdiary');
       }
       const openDates = new Set(calendar);

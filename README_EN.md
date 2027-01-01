@@ -9,14 +9,20 @@
 
 [简体中文](README.md) · [Quick start](#quick-start) · [MCP setup](#mcp-setup) · [Playground](#playground) · [Features](#features) · [API reference](website/en/api/index.md) · [Releases](website/en/guide/releases.md)
 
-**Beta 4 in this repository** · 150 SDK methods · 149 MCP tools · 3 built-in markets · ESM, CommonJS and TypeScript
+<!-- sdk-summary:start -->
+**Repository version 0.1.0-beta.5** · 150 SDK methods · 149 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
+<!-- sdk-summary:end -->
+
+For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more providers, keep API keys on the server and retry missing quotes across eligible sources.
+
+[Quotes and bars](website/en/api/quotes-kline.md) · [Indicators, screening and backtesting](website/en/api/analysis.md) · [Request controls](website/en/guide/requests.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/playground-dark-en.webp">
   <img src="docs/images/playground-hero-en.webp" alt="Playground showing daily candles, 5-day and 20-day moving averages and volume for Kweichow Moutai">
 </picture>
 
-*Beta 4 Playground running with simulated data. [See comparisons, research workflows and diagnostics](#playground).*
+*Playground running with simulated data. [See comparisons, research workflows and diagnostics](#playground).*
 
 ## Quick start
 
@@ -30,7 +36,7 @@ npx stock-node-sdk calendar sessions --market US --startDate 2026-11-27
 
 Look for `"kind": "half_day"` and a closing time of `13:00` in New York. For a quote from a live provider, run `npx stock-node-sdk quotes cn 600519 --pretty`.
 
-> **Check the installed version.** If you see `0.1.0-beta.3`, the commands above, the single-market example and default MCP configuration below work with that version. Cross-market queries, tool profiles and Playground require `0.1.0-beta.4` or later. You can [run Beta 4 from source](#playground).
+> **Check the installed version.** If you see `0.1.0-beta.3`, the commands above, the single-market example and default MCP configuration below work with that version. Cross-market queries, tool profiles and Playground require `0.1.0-beta.4` or later. You can [build from source](#playground).
 
 ### JavaScript / TypeScript
 
@@ -48,9 +54,9 @@ try {
 }
 ```
 
-### Cross-market quotes and data quality · Beta 4
+### Cross-market quotes and data quality
 
-Run this example in a project with Beta 4 installed or at the root of the [built repository](#playground). Before comparing percentage changes, check for missing symbols and inspect each quote’s source and freshness.
+Run this example in a project with version `0.1.0-beta.4` or later or at the root of the [built repository](#playground). Before comparing percentage changes, check for missing symbols and inspect each quote’s source and freshness.
 
 ```js
 import { StockNodeSDK } from 'stock-node-sdk'
@@ -96,9 +102,9 @@ args = ["-y", "stock-node-sdk@beta", "mcp"]
 
 **OpenClaw** · Use a stdio-capable MCP client or a bridge such as mcporter. For mcporter, merge the JSON above into its configuration and run `mcporter list stock` to check tool discovery.
 
-Beta 3 enables 32 tools by default and Beta 4 enables 37. **To use `get_quotes` or `compare_stocks` in Beta 4, select a tool profile** with `STOCK_SDK_MCP_TOOLS` and restart the MCP server. [Source build configuration](website/en/mcp/index.md) · [Tool directory](website/en/mcp/tools.md)
+**To use `get_quotes` or `compare_stocks`, select a tool profile** with `STOCK_SDK_MCP_TOOLS` and restart the MCP server. [Source build configuration](website/en/mcp/index.md) · [Tool directory](website/en/mcp/tools.md)
 
-| Ask your agent | Beta 4 profile | Tool |
+| Ask your agent | Profile | Tool |
 | --- | --- | --- |
 | Compare percentage changes for Moutai, Tencent and Apple. Flag missing quotes. | `market` | `compare_stocks` |
 | Show the top 10 A shares up at least 5%, ranked by percentage gain. How many stocks did the data cover? | `screening` | `screen_stocks` |
@@ -116,7 +122,7 @@ pnpm build
 node dist/cli.js playground
 ```
 
-Open the `127.0.0.1` URL printed by the CLI. Previews use simulated data. Click **Run locally** to execute the SDK. Switch between TypeScript, CLI and MCP to copy the current call. With Beta 4 installed, run `npx stock-node-sdk playground` directly.
+Open the `127.0.0.1` URL printed by the CLI. Previews use simulated data. Click **Run locally** to execute the SDK. Switch between TypeScript, CLI and MCP to copy the current call. With a compatible version installed, run `npx stock-node-sdk playground` directly.
 
 <details>
 <summary>Compare percentage changes and currencies across markets</summary>
@@ -141,7 +147,7 @@ Open the `127.0.0.1` URL printed by the CLI. Previews use simulated data. Click 
 
 ## Features
 
-| Task | Common Beta 4 methods |
+| Task | Common methods |
 | --- | --- |
 | Quotes, daily bars, intraday data and batch history | `quotes.get` · `kline.history` · `kline.minute` · `kline.intraday` · `kline.batch` |
 | Snapshots, stock screening and market breadth | `market.snapshot` · `screener.query` · `agent.marketOverview` |
@@ -154,7 +160,7 @@ Open the `127.0.0.1` URL printed by the CLI. Previews use simulated data. Click 
 
 ## Providers and access
 
-Try public quotes from Tencent, Sina or Eastmoney. For multi-source queries, the SDK selects providers that support the requested options, including the price adjustment method. In Beta 4, `sdk.capabilities.check('kline.history', { market: 'US' })` checks local configuration. Account permissions and historical coverage depend on the provider.
+Try public quotes from Tencent, Sina or Eastmoney. For multi-source queries, the SDK selects providers that support the requested options, including the price adjustment method. `sdk.capabilities.check('kline.history', { market: 'US' })` checks local configuration. Account permissions and historical coverage depend on the provider.
 
 | Optional provider | Example data | Environment variables |
 | --- | --- | --- |

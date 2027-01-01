@@ -48,12 +48,20 @@ try {
     for (const [entry, keys] of Object.entries(${JSON.stringify(surface)})) {
       const spec = entry === 'index' ? 'stock-node-sdk' : 'stock-node-sdk/' + entry;
       for (const mod of [require(spec), await import(spec)]) {
+        if (entry === 'index') {
+          for (const name of ['TradingCalendarService', 'FundService', 'parseJsVars', 'extractJsonFromJsonp'])
+            assert.equal(typeof mod[name], 'function', 'Missing ' + name);
+          assert.deepEqual(mod.parseJsVars('var prices=[1,2];', ['prices']), { prices: [1, 2] });
+          assert.equal(mod.extractJsonFromJsonp('cb(42)'), 42);
+        }
         for (const key of keys) assert.ok(key in mod, spec + ' missing ' + key);
       }
     }
-    const { StockNodeSDK } = await import('stock-node-sdk');
+    const { StockNodeSDK, TradingCalendarService, FundService } = await import('stock-node-sdk');
     const sdk = new StockNodeSDK();
     assert.equal((await sdk.calendar.sessions({market:'US', startDate:'2026-11-27'}))[0].kind, 'half_day');
+    assert.equal(await new TradingCalendarService(sdk.router).nextTradingDay('2026-12-31'), '2027-01-04');
+    assert.equal(typeof new FundService(sdk.client).getFundProfile, 'function');
     await sdk.close();
   `
   );
@@ -79,16 +87,27 @@ try {
       .filter((k) => k !== 'index')
       .map((k) => "import 'stock-node-sdk/" + k + "'"),
   ].join('\n');
-  // Compile standalone API examples with the installed package, without contacting providers.
+  // Check runnable JS/TS examples in both languages using only the packed
+  // declarations. Short snippets use the shared SDK from Get started.
   const examples = [];
   for (const locale of ['', 'en/']) {
-    const page = readFileSync('website/' + locale + 'api/details.md', 'utf8');
-    const blocks = [...page.matchAll(/^```ts\n(import [\s\S]*?)^```$/gm)];
-    assert.ok(blocks.length, 'Missing standalone example in ' + locale + 'api/details.md');
-    for (const [, code] of blocks) {
-      const file = 'example-' + examples.length + '.mts';
-      writeFileSync(join(temp, file), code);
-      examples.push(file);
+    const pages = [
+      locale ? 'README_EN.md' : 'README.md',
+      ...['api/details', 'api/quotes-kline', 'api/analysis', 'guide/start', 'guide/quality',
+        'guide/markets', 'guide/requests'].map(page => 'website/' + locale + page + '.md'),
+    ];
+    for (const path of pages) {
+      const page = readFileSync(path, 'utf8');
+      const blocks = [...page.matchAll(/^```(?:ts|js|typescript|javascript)\n([\s\S]*?)^```$/gm)]
+        .map(([, code]) => code).filter(code => !code.startsWith('export interface '));
+      assert.ok(blocks.length, 'Missing code examples in ' + path);
+      for (const [i, code] of blocks.entries()) {
+        const file = path.replaceAll('/', '-').replace('.md', '-' + (i + 1) + '.mts');
+        const setup = /\b(?:const|let) sdk\s*=/.test(code) ? '' :
+          "declare const sdk: import('stock-node-sdk').StockNodeSDK;\n";
+        writeFileSync(join(temp, file), setup + code);
+        examples.push(file);
+      }
     }
   }
   for (const ext of ['mts', 'cts']) writeFileSync(join(temp, 'consumer.' + ext), sample);
@@ -110,6 +129,7 @@ try {
     'consumer.cts',
     ...examples,
   ]);
+  console.log('Type-checked', examples.length, 'documentation examples and', calls.length, 'Playground forms');
   const cli = 'node_modules/stock-node-sdk/dist/cli.js';
   assert.equal(run(process.execPath, [cli, '--version']).trim().split(' ').pop(), pkg.version);
   const initialize = JSON.stringify({

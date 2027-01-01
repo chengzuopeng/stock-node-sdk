@@ -10,7 +10,7 @@ Routing is automatic. Pass `{ source: "tencent" }` to restrict sources. The rout
 
 ## Cross-market quotes and bars
 
-The examples use a Beta 4 `sdk` instance from [Get started](/en/guide/start). Run each block before closing the instance. `sdk.markets.list()` lists available markets, exchanges and capabilities. Pass a market or exchange for ambiguous symbols. `quotes.get` fetches duplicate inputs once, preserves input order and reports missing symbols in `missing`.
+The examples use the `sdk` instance from [Get started](/en/guide/start). Run each block before closing the instance. `sdk.markets.list()` lists available markets, exchanges and capabilities. Pass a market or exchange for ambiguous symbols. `quotes.get` fetches duplicate inputs once, preserves input order and reports missing symbols in `missing`.
 
 ```ts
 const quotes = await sdk.quotes.get(['CN:600519', 'HK:00700', 'US:AAPL'], {

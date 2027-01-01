@@ -134,3 +134,68 @@ describe('Exchange sessions', () => {
     await expect(sdk.calendar.sessions({ startDate: '2023-06-13' })).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
   });
 });
+
+describe('Trading-day helpers and session coverage', () => {
+  const url = 'https://assets.linkdiary.cn/shares/trade-data-list.txt';
+
+  it('keeps the raw list unchanged and uses the published calendar even when the list is stale', async () => {
+    const handler = vi.fn(() => HttpResponse.text('2026-12-30,2026-12-31'));
+    server.use(http.get(url, handler));
+    const sdk = createSdk();
+    try {
+      expect(await sdk.calendar.nextTradingDay('20261231')).toBe('2027-01-04');
+      expect(await sdk.calendar.prevTradingDay('2027-01-04')).toBe('2026-12-31');
+      expect(await sdk.calendar.isTradingDay(new Date('2027-01-03T16:00:00Z'))).toBe(true);
+      expect(await sdk.calendar.nextTradingDay('2027-02-04')).toBe('2027-02-15');
+      expect(await sdk.calendar.prevTradingDay('20270215')).toBe('2027-02-04');
+      for (const { date, kind } of await sdk.calendar.sessions({ startDate: '20270204', endDate: '20270215' })) {
+        expect(await sdk.calendar.isTradingDay(date)).toBe(kind !== 'closed');
+        expect(sdk.calendar.marketStatus('A', new Date(date + 'T02:00Z'))).toBe(kind === 'closed' ? 'closed' : 'open');
+      }
+      expect(handler).not.toHaveBeenCalled();
+      expect(await sdk.reference.tradingCalendar()).toEqual(['2026-12-30', '2026-12-31']);
+      await expect(sdk.calendar.sessions({ startDate: '2027-01-04' }, { source: 'linkdiary' }))
+        .rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+      expect(handler).toHaveBeenCalledOnce();
+    } finally {
+      await sdk.close();
+    }
+  });
+
+  it('honors a forced source and rejects a mismatched calendar response', async () => {
+    const sdk = new StockNodeSDK({
+      routing: { forcedSource: 'custom' },
+      customAdapters: [{
+        id: 'custom:calendar.sessions', capability: 'calendar.sessions', provider: 'custom', priority: 99,
+        providedFields: new Set(['market', 'date', 'kind']), supports: () => true,
+        fetch: async () => [{ market: 'A', date: '2027-01-05', kind: 'regular' }],
+      }],
+    });
+    try {
+      expect(await sdk.calendar.isTradingDay('2027-01-05')).toBe(true);
+      await expect(sdk.calendar.isTradingDay('2027-01-04')).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+    } finally {
+      await sdk.close();
+    }
+  });
+
+  it('joins historical sessions and the published year without inferring missing weekdays', async () => {
+    const handler = vi.fn(() => HttpResponse.text('2023-12-28,2023-12-29'));
+    server.use(http.get(url, handler));
+    const sdk = createSdk();
+    try {
+      const dates = await sdk.calendar.sessions({ startDate: '2023-12-29', endDate: '2024-01-02' });
+      expect(dates.map(s => [s.source, s.kind])).toEqual([
+        ['linkdiary', 'regular'], ['linkdiary', 'closed'], ['linkdiary', 'closed'],
+        ['sse', 'closed'], ['sse', 'regular'],
+      ]);
+      expect(await sdk.calendar.isTradingDay('2023-12-29')).toBe(true);
+      expect(await sdk.calendar.nextTradingDay('2023-12-29')).toBe('2024-01-02');
+      expect(await sdk.calendar.prevTradingDay('2024-01-02')).toBe('2023-12-29');
+      await expect(sdk.calendar.isTradingDay('2028-01-03')).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+      expect(handler).toHaveBeenCalledOnce();
+    } finally {
+      await sdk.close();
+    }
+  });
+});

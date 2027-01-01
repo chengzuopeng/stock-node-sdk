@@ -1,0 +1,38 @@
+name: stock-sdk parity
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 1 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: stock-node-sdk
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: chengzuopeng/stock-sdk
+          ref: master
+          path: stock-sdk
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: stock-node-sdk/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install locked dependencies without lifecycle scripts
+        run: |
+          pnpm --dir stock-node-sdk install --frozen-lockfile --ignore-scripts
+          pnpm --dir stock-sdk install --frozen-lockfile --ignore-scripts
+      - name: Compare shared SDK, CLI, MCP and offline fixtures
+        working-directory: stock-node-sdk
+        run: pnpm test:parity ../stock-sdk

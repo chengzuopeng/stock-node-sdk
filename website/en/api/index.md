@@ -4,6 +4,8 @@
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
+[Quotes and bars](/en/api/quotes-kline) · [Indicators and backtesting](/en/api/analysis) · [Request controls](/en/guide/requests)
+
 SDK | Purpose | CLI | MCP
 --- | --- | --- | ---
 `sdk.quotes.cn` | a share quotes | `quotes cn <codes...>` | `get_a_share_quotes`

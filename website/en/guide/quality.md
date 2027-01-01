@@ -27,7 +27,9 @@ const result = await sdk.withQuality(() => sdk.quotes.get(['CN:600519', 'US:AAPL
 }))
 const routes = sdk.capabilities.describe('kline.history', { market: 'US', adjust: 'qfq' })
 const access = sdk.capabilities.check('reference.indexWeights')
-```By default the first valid quote wins. With `freshness: 'latest'`, the SDK checks other eligible sources for stale or undated quotes. If none qualifies, the symbol remains in `missing`. Set `allowStale: true` to retain the most recent available fallback. During trading the clock uses the current time. During breaks and closures it uses the last session close. Missing times or an unknown trading calendar produce `stale: null`. Freshness does not establish real-time data rights.
+```
+
+By default the first valid quote wins. With `freshness: 'latest'`, the SDK checks other eligible sources for stale or undated quotes. If none qualifies, the symbol remains in `missing`. Set `allowStale: true` to retain the most recent available fallback. During trading the clock uses the current time. During breaks and closures it uses the last session close. Missing times or an unknown trading calendar produce `stale: null`. Freshness does not establish real-time data rights.
 
 `capabilities.list()`, `describe()` and `check()` inspect local configuration and runtime statistics. Query the provider to confirm access and coverage for a date.
 

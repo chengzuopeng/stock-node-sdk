@@ -9,14 +9,20 @@
 
 [English](README_EN.md) · [快速开始](#快速开始) · [接入 MCP](#接入-mcp) · [Playground](#playground) · [功能一览](#功能一览) · [API 索引](website/api/index.md) · [版本记录](website/guide/releases.md)
 
-**仓库版 Beta 4**　150 个 SDK 方法 · 149 个 MCP 工具 · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+<!-- sdk-summary:start -->
+**仓库版本 0.1.0-beta.5** · 150 个 SDK 方法 · 149 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+<!-- sdk-summary:end -->
+
+网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的数据源，将密钥留在服务端，并按标的补查缺失行情。
+
+[行情与 K 线](website/api/quotes-kline.md) · [指标、选股与回测](website/api/analysis.md) · [请求治理](website/guide/requests.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/playground-dark-zh.webp">
   <img src="docs/images/playground-hero-zh.webp" alt="Playground 中的贵州茅台模拟日 K 线，含 MA5、MA20 和成交量">
 </picture>
 
-*Beta 4 Playground 实际界面。图中使用模拟数据。[查看对比、研究和诊断截图](#playground)*
+*Playground 实际界面。图中使用模拟数据。[查看对比、研究和诊断截图](#playground)*
 
 ## 快速开始
 
@@ -48,9 +54,9 @@ try {
 }
 ```
 
-### 跨市场查询与数据质量 · Beta 4
+### 跨市场查询与数据质量
 
-在安装了 Beta 4 的项目中或[构建后的仓库根目录](#playground)运行下面的示例。比较涨跌幅时先看缺了哪些股票，再看每条报价的来源和时效。
+在安装了上述版本或更高版本的项目中或[构建后的仓库根目录](#playground)运行下面的示例。比较涨跌幅时先看缺了哪些股票，再看每条报价的来源和时效。
 
 ```js
 import { StockNodeSDK } from 'stock-node-sdk'
@@ -96,9 +102,9 @@ args = ["-y", "stock-node-sdk@beta", "mcp"]
 
 **OpenClaw** · 使用支持 stdio 的 MCP 客户端或 mcporter 桥接。使用 mcporter 时，把上面的 JSON 合并到它的配置，运行 `mcporter list stock` 检查工具是否可见。
 
-Beta 3 默认提供 32 个工具，Beta 4 默认提供 37 个。**Beta 4 的 `get_quotes` 和 `compare_stocks` 需要切换工具组**。按任务设置 `STOCK_SDK_MCP_TOOLS`，再重启 MCP 服务。[源码版配置示例](website/mcp/index.md) · [完整工具目录](website/mcp/tools.md)
+**`get_quotes` 和 `compare_stocks` 需要切换工具组**。按任务设置 `STOCK_SDK_MCP_TOOLS`，再重启 MCP 服务。[源码版配置示例](website/mcp/index.md) · [完整工具目录](website/mcp/tools.md)
 
-| 想问 Agent 的问题 | Beta 4 工具组 | 工具 |
+| 想问 Agent 的问题 | 工具组 | 工具 |
 | --- | --- | --- |
 | 对比茅台、腾讯和苹果的涨跌幅，列出未取得报价的股票。 | `market` | `compare_stocks` |
 | 筛选涨幅至少 5% 的 A 股，按涨幅列出前 10 只，并说明覆盖范围。 | `screening` | `screen_stocks` |
@@ -116,7 +122,7 @@ pnpm build
 node dist/cli.js playground
 ```
 
-打开终端打印的 `127.0.0.1` 地址。默认显示模拟预览，点击「本机查询」才执行 SDK。可切换 TypeScript、CLI、MCP 复制调用代码。已安装 Beta 4 时，直接运行 `npx stock-node-sdk playground`。
+打开终端打印的 `127.0.0.1` 地址。默认显示模拟预览，点击「本机查询」才执行 SDK。可切换 TypeScript、CLI、MCP 复制调用代码。已安装支持 Playground 的版本时，直接运行 `npx stock-node-sdk playground`。
 
 <details>
 <summary>跨市场对比 · 同时查看涨跌幅和交易币种</summary>
@@ -141,7 +147,7 @@ node dist/cli.js playground
 
 ## 功能一览
 
-| 任务 | 常用入口（Beta 4） |
+| 任务 | 常用入口 |
 | --- | --- |
 | 报价、日线、分时与批量历史 | `quotes.get` · `kline.history` · `kline.minute` · `kline.intraday` · `kline.batch` |
 | 快照、条件选股与市场概览 | `market.snapshot` · `screener.query` · `agent.marketOverview` |
@@ -154,7 +160,7 @@ node dist/cli.js playground
 
 ## 数据源与授权
 
-腾讯、新浪、东方财富等公开行情接口可以直接试用。支持多源的查询按请求条件选源，指定复权时只使用支持该口径的来源。在 Beta 4 中用 `sdk.capabilities.check('kline.history', { market: 'US' })` 检查本地配置，实际权限和历史覆盖取决于上游。
+腾讯、新浪、东方财富等公开行情接口可以直接试用。支持多源的查询按请求条件选源，指定复权时只使用支持该口径的来源。用 `sdk.capabilities.check('kline.history', { market: 'US' })` 检查本地配置，实际权限和历史覆盖取决于上游。
 
 | 可选来源 | 数据示例 | 进程环境变量 |
 | --- | --- | --- |

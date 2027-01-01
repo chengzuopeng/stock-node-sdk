@@ -5,6 +5,7 @@ import { RequestClient } from '../../core';
 import type { USQuote } from '../../types';
 import { tryToTencentSymbols } from '../../symbols';
 import { parseUSQuote, filterTencentRows, US_QUOTE_MIN_FIELDS } from './parsers';
+import { canonicalUsQuoteCode } from '../../quoteIdentity';
 
 /**
  * 获取美股行情
@@ -27,13 +28,18 @@ export async function getUSQuotes(
   const data = await client.getTencentQuote(keys.join(','));
   // 腾讯无匹配时会回 v_pv_none_match="1"，按 key 精确过滤
   const wanted = new Set(keys);
-  return filterTencentRows(data, wanted, US_QUOTE_MIN_FIELDS).map(({ key, fields }) => {
+  const quotes: USQuote[] = [];
+  for (const { key, fields } of filterTencentRows(data, wanted, US_QUOTE_MIN_FIELDS)) {
     const quote = parseUSQuote(fields);
-    // 腾讯按 usAAPL 返回 AAPL.OQ、按 usBRK.B 返回 BRK.B.N。只移除与请求键吻合的交易所后缀。
     const symbol = key.slice(2);
-    if (quote.code === symbol + '.OQ' || quote.code === symbol + '.N') {
-      quote.code = symbol;
-    }
-    return quote;
-  });
+    // 逐行核对请求键，防止串码。只在去掉交易所后缀后仍与请求匹配时才接受。
+    const expected = canonicalUsQuoteCode(symbol);
+    if (
+      canonicalUsQuoteCode(quote.code) !== expected &&
+      canonicalUsQuoteCode(quote.code.replace(/\.(OQ|N)$/i, '')) !== expected
+    ) continue;
+    quote.code = symbol;
+    quotes.push(quote);
+  }
+  return quotes;
 }

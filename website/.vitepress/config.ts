@@ -15,7 +15,10 @@ function theme(en = false) {
     target: '_self',
   };
   return {
-    nav: [first, mcp, api, playground],
+    nav: [first, mcp, api, playground, {
+      text: en ? 'Browser SDK' : '浏览器 SDK',
+      link: 'https://github.com/chengzuopeng/stock-sdk',
+    }],
     sidebar: [
       {
         text: en ? 'Essentials' : '使用指南',
@@ -23,6 +26,7 @@ function theme(en = false) {
           first,
           item('市场与数据源', 'Markets and sources', 'guide/markets'),
           item('数据质量与错误', 'Quality and errors', 'guide/quality'),
+          item('请求治理', 'Request controls', 'guide/requests'),
           item('命令行', 'CLI', 'guide/cli'),
           playground,
         ],
@@ -40,6 +44,8 @@ function theme(en = false) {
         text: 'SDK',
         items: [
           api,
+          item('行情与 K 线', 'Quotes and bars', 'api/quotes-kline'),
+          item('指标、选股与回测', 'Indicators and backtesting', 'api/analysis'),
           item('财报与参考数据', 'Financial and reference data', 'api/details'),
           item('版本记录', 'Releases', 'guide/releases'),
         ],

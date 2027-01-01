@@ -1,66 +1,39 @@
-import { describe, it, expect, vi } from 'vitest';
-import { TradingCalendarService } from '../../../src/sdk/tradingCalendarService';
-import type { QuoteService } from '../../../src/sdk/quoteService';
-import { InvalidArgumentError } from '../../../src/core';
-
-/**
- * 用一个最小 fake QuoteService 来驱动 TradingCalendarService 的测试,
- * 避免真实发请求。
- */
-function makeFakeQuote(calendar: string[]): QuoteService {
-  return {
-    getTradingCalendar: vi.fn().mockResolvedValue(calendar),
-  } as unknown as QuoteService;
-}
+import { afterAll, describe, it, expect, vi } from 'vitest';
+import { StockNodeSDK, TradingCalendarService } from '../../../src';
 
 describe('TradingCalendarService', () => {
-  // 模拟 2024 年国庆假期前后的交易日
-  const calendar = [
-    '2024-09-26',
-    '2024-09-27',
-    '2024-09-30',
-    // 10-01 ~ 10-07 是国庆假期
-    '2024-10-08',
-    '2024-10-09',
-    '2024-10-10',
-    '2024-10-11',
-    '2024-10-14',
-  ];
+  const sdk = new StockNodeSDK({ routing: { disabledProviders: ['linkdiary'] } });
+  const svc = new TradingCalendarService(sdk.router);
+  afterAll(() => sdk.close());
 
   describe('isTradingDay', () => {
     it('returns true for a known trading day', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.isTradingDay('2024-09-30')).toBe(true);
       expect(await svc.isTradingDay('2024-10-08')).toBe(true);
     });
 
     it('returns false for a holiday', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.isTradingDay('2024-10-01')).toBe(false);
       expect(await svc.isTradingDay('2024-10-05')).toBe(false);
     });
 
     it('returns false for a weekend', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.isTradingDay('2024-10-12')).toBe(false); // Sat
       expect(await svc.isTradingDay('2024-10-13')).toBe(false); // Sun
     });
 
     it('accepts YYYYMMDD format', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.isTradingDay('20240930')).toBe(true);
       expect(await svc.isTradingDay('20241001')).toBe(false);
     });
 
     it('accepts Date object', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       // 2024-09-30 09:00 UTC = 2024-09-30 17:00 CN  → CN 当日 = 2024-09-30
       const d = new Date('2024-09-30T09:00:00Z');
       expect(await svc.isTradingDay(d)).toBe(true);
     });
 
     it('throws for unparseable string', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       await expect(svc.isTradingDay('not a date')).rejects.toThrow(/Unsupported date input/);
     });
 
@@ -68,7 +41,6 @@ describe('TradingCalendarService', () => {
       // UTC 2024-09-29 20:00(周日) = 北京 2024-09-30 04:00(周一,交易日)
       vi.useFakeTimers({ now: Date.UTC(2024, 8, 29, 20, 0), toFake: ['Date'] });
       try {
-        const svc = new TradingCalendarService(makeFakeQuote(calendar));
         expect(await svc.isTradingDay()).toBe(true);
       } finally {
         vi.useRealTimers();
@@ -76,46 +48,47 @@ describe('TradingCalendarService', () => {
     });
   });
 
+  it('validates calendar dates and invalid Date objects', async () => {
+    for (const date of ['2027-02-29', '20261301', new Date(NaN)]) {
+      await expect(svc.isTradingDay(date)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+      await expect(svc.prevTradingDay(date)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    }
+  });
+
+  it('uses weekday hours outside the published schedule for synchronous status only', () => {
+    expect(svc.getMarketStatus('A', new Date('2028-01-03T02:00:00Z'))).toBe('open');
+    expect(svc.getMarketStatus('A', new Date('2028-01-02T02:00:00Z'))).toBe('closed');
+  });
+
   describe('nextTradingDay', () => {
     it('jumps to the next trading day when target is a trading day', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.nextTradingDay('2024-09-30')).toBe('2024-10-08');
     });
 
     it('returns the first trading day after a holiday', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.nextTradingDay('2024-10-03')).toBe('2024-10-08');
     });
 
-    it('throws InvalidArgumentError when target exceeds calendar range', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
-      await expect(svc.nextTradingDay('2024-12-31')).rejects.toThrow(
-        InvalidArgumentError
-      );
+    it('reports INVALID_ARGUMENT with historical routing disabled when target exceeds calendar range', async () => {
+      await expect(svc.nextTradingDay('2027-12-31')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     });
   });
 
   describe('prevTradingDay', () => {
     it('jumps to the previous trading day when target is a trading day', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.prevTradingDay('2024-10-08')).toBe('2024-09-30');
     });
 
     it('returns the last trading day before a holiday', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       expect(await svc.prevTradingDay('2024-10-05')).toBe('2024-09-30');
     });
 
-    it('throws InvalidArgumentError when target is earlier than calendar start', async () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
-      await expect(svc.prevTradingDay('2020-01-01')).rejects.toThrow(
-        InvalidArgumentError
-      );
+    it('reports INVALID_ARGUMENT with historical routing disabled when target is earlier than calendar start', async () => {
+      await expect(svc.prevTradingDay('2020-01-01')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     });
   });
 
   describe('getMarketStatus - A share (Asia/Shanghai)', () => {
-    const svc = new TradingCalendarService(makeFakeQuote(calendar));
 
     // 用 UTC 构造一个明确对应 Asia/Shanghai 壁钟时间的 Date
     // CN = UTC + 8h
@@ -167,7 +140,6 @@ describe('TradingCalendarService', () => {
   });
 
   describe('getMarketStatus - HK (Asia/Hong_Kong)', () => {
-    const svc = new TradingCalendarService(makeFakeQuote(calendar));
 
     // HK 也是 UTC+8
     const hkAt = (h: number, m: number) => {
@@ -199,7 +171,6 @@ describe('TradingCalendarService', () => {
   });
 
   describe('getMarketStatus - US (America/New_York)', () => {
-    const svc = new TradingCalendarService(makeFakeQuote(calendar));
 
     it('returns "open" at 10:00 EDT (DST)', () => {
       // 2024-07-15 (Mon) 10:00 EDT = 14:00 UTC
@@ -208,8 +179,8 @@ describe('TradingCalendarService', () => {
     });
 
     it('returns "open" at 10:00 EST (no DST)', () => {
-      // 2024-01-15 (Mon) 10:00 EST = 15:00 UTC
-      const d = new Date('2024-01-15T15:00:00Z');
+      // 2024-01-22 (Mon) 10:00 EST = 15:00 UTC
+      const d = new Date('2024-01-22T15:00:00Z');
       expect(svc.getMarketStatus('US', d)).toBe('open');
     });
 
@@ -240,7 +211,6 @@ describe('TradingCalendarService', () => {
 
   describe('getMarketStatus - default market', () => {
     it('defaults to A share when market is omitted', () => {
-      const svc = new TradingCalendarService(makeFakeQuote(calendar));
       // 周一 10:00 CN = 02:00 UTC,A 股 open
       const d = new Date('2024-05-13T02:00:00Z');
       expect(svc.getMarketStatus()).toBeDefined();
