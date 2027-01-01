@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: source-health
+  group: source-health-${{ github.ref }}
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -24,14 +24,15 @@ jobs:
           path: .health/history.json
           key: quotes-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: quotes-${{ github.ref_name }}-
-      - run: pnpm health:check
+      - name: Check automatic routing, individual providers and exchange calendars
+        run: pnpm health:check
       - uses: actions/cache/save@v5
-        if: always() && hashFiles('.health/history.json') != ''
+        if: always() && hashFiles('.health/latest.json') != ''
         with:
           path: .health/history.json
           key: quotes-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && hashFiles('.health/latest.json') != ''
         with:
           name: market-data-checks
           path: .health/*.json

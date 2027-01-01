@@ -62,4 +62,15 @@ The [JP test fixture](https://github.com/chengzuopeng/stock-node-sdk/blob/main/t
 
 ## Provider checks and calendar maintenance
 
-Run `pnpm health:check` to check each quote source independently. The last 30 sanitized reports are kept in `.health/`. The weekday check flags missing calendars for the next year. For mainland China, add the full set of exchange-announced closures and source links to `src/adapters/sseCalendar.ts`. Run `pnpm test` to check dates, ordering and overlaps. Leave unpublished years unknown.
+Run `pnpm health:check` to check mainland, Hong Kong and US quotes. For each market, `quotes.get` first tries automatic routing with a maximum delay of 20 minutes from the current session time or most recent close. Each provider is then checked separately for symbol identity, required fields and freshness. A successful fallback leaves the individual provider results visible.
+
+| Condition | Workflow result |
+| --- | --- |
+| No verified quote after automatic failover, invalid symbol, market, name or price, parse failure, or missing current-year calendar | Fail immediately |
+| A provider times out, loses connectivity, throttles, denies access, returns a server error or no rows, or supplies stale or unverifiable data | Warn twice, then fail from the third consecutive occurrence for that provider. Recovery resets the streak |
+| Outside continuous trading, a date alone matches the most recently completed session | Warn with `date_only`, reset the streak and keep the timestamp unknown |
+| Next year's calendar is missing | Post a reminder |
+
+The GitHub Actions job summary lists attempted providers, quote times, latency, failure streaks and availability over the last 30 runs. Availability counts verified `ok` results divided by samples for each check. A `date_only` result does not count as verified. Rerunning a GitHub run replaces its sample. Sanitized reports are stored in `.health/history.json` and `.health/latest.json` and uploaded as `market-data-checks`. A cache miss starts a new window. Optional research checks still fail immediately.
+
+For mainland China, add the full set of exchange-announced closures and source links to `src/adapters/sseCalendar.ts`. Run `pnpm test` to check dates, ordering and overlaps. Leave unpublished years unknown.
