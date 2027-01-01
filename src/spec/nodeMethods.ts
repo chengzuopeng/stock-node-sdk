@@ -40,7 +40,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
     tier: 'full',
     runtime: 'node',
     argShape: 'none',
-    summary: '离线列出已注册能力、启用的来源和缺少凭据的可选来源',
+    summary: '离线列出已注册能力与启用的公开来源',
   },
   ...(['describe', 'check'] as const).map(
     (method): MethodSpec => ({
@@ -58,7 +58,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
       ],
       summary:
         method === 'describe'
-          ? '查询能力的源、字段、复权和周期组合、凭据状态与本地健康度'
+          ? '查询能力的源、字段、复权和周期组合与本地健康度'
           : '按市场、周期、复权等条件判断本地能否路由，不请求上游',
       params: [
         { flag: 'market', type: 'string', desc: '市场，如 CN / HK / US' },
@@ -67,6 +67,9 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
         START_DATE,
         END_DATE,
         { flag: 'extended', type: 'boolean', desc: '需要美股盘前盘后时段' },
+        { flag: 'series', type: 'string', desc: '宏观指标代码，如 SOFR' },
+        { flag: 'exchange', type: 'enum', enum: ['SSE','SZSE','BSE'], desc: '证券名录所属交易所' },
+        { flag: 'status', type: 'enum', enum: ['listed','delisted','suspended'], desc: '证券名录的上市状态' },
         { flag: 'indexId', type: 'string', desc: '限定指数，如 CN:CSI:000300' },
         { flag: 'weights', type: 'enum', enum: ['required', 'optional', 'omit'], desc: '指数权重要求' },
         { flag: 'on', type: 'string', desc: '指数快照日期' },
@@ -318,19 +321,19 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['batch', 'cnDaily'], toolName: 'get_cn_daily_snapshot', runtime: 'node',
-    summary: 'A 股历史日终快照与同日估值（Tushare Pro）', argShape: 'options',
-    params: [{ flag: 'tradeDate', type: 'string', required: true, desc: '交易日 YYYY-MM-DD' }, CN_EXCHANGE,
+    summary: 'A 股最近一次收盘快照与同日估值，逐条核验交易日', argShape: 'options',
+    params: [{ flag: 'tradeDate', type: 'string', required: true, desc: '最近已收盘的交易日 YYYY-MM-DD' }, CN_EXCHANGE,
       { flag: 'includeValuation', type: 'boolean', default: true, desc: '附带当日市值及估值字段' }],
   },
   {
     path: ['reference', 'securities'], toolName: 'get_security_master', runtime: 'node',
-    summary: 'A 股证券档案、上市和退市日期（Tushare Pro）', argShape: 'options',
+    summary: '交易所公布的 A 股名录，含沪深退市、深市暂停上市及北交所在市证券', argShape: 'options',
     params: [CN_EXCHANGE, { flag: 'activeOn', type: 'string', desc: '按该日的上市有效区间过滤' },
       { flag: 'status', type: 'enum', enum: ['listed', 'delisted', 'suspended'], desc: '当前上市状态' }],
   },
   {
     path: ['reference', 'indexWeights'], toolName: 'get_index_constituent_weights', runtime: 'node',
-    summary: 'A 股指数成分与历史权重快照（Tushare Pro）', argShape: 'symbol+options',
+    summary: '沪深 300、中证 500 最新权重与深证成指定期权重，按文件实际日期过滤', argShape: 'symbol+options',
     positional: [{ name: 'index', required: true, desc: '完整指数代码，如 000300.SH' }], params: REQUIRED_RANGE,
   },
   {
@@ -342,7 +345,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['corporate', 'adjustmentFactors'], toolName: 'get_cn_adjustment_factors', runtime: 'node',
-    summary: 'A 股日度累计复权因子（Tushare Pro）', argShape: 'symbol+options',
+    summary: 'A 股日度后复权累计因子，仅返回实际交易日', argShape: 'symbol+options',
     positional: [{ name: 'symbol', required: true, desc: 'A 股股票代码，如 600519' }], params: [START_DATE, END_DATE],
   },
   {
@@ -353,17 +356,10 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['macro', 'series'], toolName: 'get_macro_series', runtime: 'node',
-    summary: 'FRED 宏观时间序列及历史版本', argShape: 'symbol+options',
-    positional: [{ name: 'series', required: true, desc: 'FRED 序列标识，如 GDP 或 DGS10' }], params: [START_DATE, END_DATE, AS_OF],
+    summary: '美国公开利率和月度就业、物价指标，仅当前修订值', argShape: 'symbol+options',
+    positional: [{ name: 'series', required: true, desc: 'EFFR、SOFR、DGS2、DGS10、UNRATE、CPIAUCSL 或 PAYEMS' }], params: [START_DATE, END_DATE, { ...AS_OF, desc: '仅用于支持历史版本的自定义源，内置源拒绝此参数' }],
   },
-  {
-    path: ['kline', 'usBars'], toolName: 'get_us_feed_daily_bars', runtime: 'node',
-    summary: '美股日线，支持 SIP / IEX 与显式复权口径（Alpaca）', argShape: 'symbol+options',
-    positional: [{ name: 'symbol', required: true, desc: '美股股票代码，如 AAPL' }],
-    params: [...REQUIRED_RANGE,
-      { flag: 'feed', type: 'enum', enum: ['sip', 'iex'], default: 'sip', desc: '成交数据覆盖范围' },
-      { flag: 'adjustment', type: 'enum', enum: ['raw', 'split', 'dividend', 'all'], default: 'raw', desc: '复权方式' }],
-  },
+
 ];
 
 /** `stock-node-sdk` 的全量方法 Spec（universal + node）。 */

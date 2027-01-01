@@ -249,11 +249,11 @@ function diagnostics(meta, data, elapsed) {
         [...new Set([meta.asOf.earliest, meta.asOf.latest])].join(' – ')
     );
   if (data?.evidence?.length) message(t('来源记录　', 'Evidence records · ') + data.evidence.length);
-  if (meta.reason === 'missing_credentials')
+  if (meta.reason === 'unsupported')
     message(
       t(
-        '缺少凭据。请在启动本地服务的终端配置相应环境变量，再重新启动。',
-        'Set the required credentials in the shell and restart the local process.'
+        '暂不支持这组查询条件。请检查市场、日期与数据范围。',
+        'Unsupported query. Check the market, dates and coverage.'
       ),
       true
     );

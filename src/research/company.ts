@@ -157,6 +157,7 @@ export class CompanyService {
                 market: security.market,
                 kind,
                 dateRole: role,
+                includeEstimated: q.includeEstimated,
                 startDate: q.startDate,
                 endDate: q.endDate,
                 asOf: q.asOf,

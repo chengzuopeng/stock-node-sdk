@@ -31,7 +31,7 @@ export interface TradingSession {
 
 export type CnEquityExchange = 'SSE' | 'SZSE' | 'BSE';
 
-/** Query for a single A-share market close, in Asia/Shanghai dates. */
+/** Latest completed A-share snapshot. The requested Shanghai date must match every traded row. */
 export interface CnDailySnapshotOptions {
   tradeDate: string;
   exchange?: CnEquityExchange;
@@ -90,7 +90,7 @@ export interface DateRangeOptions {
   endDate?: string;
 }
 
-/** Inclusive range for historical constituent-weight snapshots. */
+/** Inclusive bounds on the published weight file date. No historical backfill. */
 export interface IndexWeightsOptions extends Required<DateRangeOptions> {}
 
 /** Weight in percent on the provider's snapshot date. */
@@ -102,7 +102,7 @@ export interface IndexWeight {
   source: ProviderId;
 }
 
-/** Cumulative adjustment factor reported for one trading date. */
+/** Cumulative backward adjustment factor on an actual trading date. Compare ratios across dates. */
 export interface AdjustmentFactor {
   symbol: string;
   tradeDate: string;
@@ -183,7 +183,7 @@ export interface FxRate {
 }
 
 export interface MacroSeriesOptions extends DateRangeOptions {
-  /** FRED vintage date, inclusive. */
+  /** Reserved for custom providers with verified point-in-time data. Public feeds reject this. */
   asOf?: string;
 }
 
@@ -193,28 +193,5 @@ export interface MacroObservation {
   value: number | null;
   vintageStart: string | null;
   vintageEnd: string | null;
-  source: ProviderId;
-}
-
-export type UsBarFeed = 'sip' | 'iex';
-export type UsBarAdjustment = 'raw' | 'split' | 'dividend' | 'all';
-
-export interface UsBarsOptions extends Required<DateRangeOptions> {
-  feed?: UsBarFeed;
-  adjustment?: UsBarAdjustment;
-}
-
-export interface UsMarketBar {
-  code: string;
-  date: string;
-  timestamp: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  feed: UsBarFeed;
-  adjustment: UsBarAdjustment;
-  currency: 'USD';
   source: ProviderId;
 }

@@ -176,26 +176,25 @@ console.log(sessions, data, trace?.coverage);
 
 | 方法 | 口径与来源 |
 |---|---|
-| `batch.cnDaily({ tradeDate, exchange?, includeValuation? }, route?)` | Tushare Pro A 股日终截面。不复权 OHLC，成交量以股计，成交额和市值以元计，换手率为百分比。估值取自同日的 `daily_basic`。`includeValuation: false` 只取行情。 |
-| `reference.securities(options?, route?)` | Tushare Pro A 股证券档案。`activeOn` 按上市日至退市前一日过滤，名称和状态取供应商当前档案。 |
-| `reference.indexWeights(index, { startDate, endDate }, route?)` | Tushare Pro 历史指数成分和权重。返回范围内各期快照的实际日期，权重为百分比。 |
-| `corporate.actions(symbol, { type, startDate?, endDate? }, route?)` | `dividend` 支持三地分红，每股计。`repurchase` 和 `shareChange` 走东财 A 股披露，`rights` 走新浪 A 股配股表，`split` 走 Alpaca 美股拆合股。拆合股比例表示每一旧股兑换的新股数。回购按公告日过滤，其他类型优先按生效日。 |
-| `corporate.adjustmentFactors(symbol, options?, route?)` | Tushare Pro 累计复权因子。按日期排序，可与同源原始价格配合，前复权锚点由调用方选定。 |
-| `kline.usBars(symbol, { startDate, endDate, feed?, adjustment? }, route?)` | Alpaca 美股日线，`feed` 支持 `sip` 和 `iex`，默认 `sip`。`adjustment` 支持 `raw`、`split`、`dividend`、`all`，默认 `raw`。结果会带上所用口径。 |
+| `batch.cnDaily({ tradeDate, exchange?, includeValuation? }, route?)` | 东方财富最新收盘截面。不复权 OHLC，成交量以股计，成交额和市值以元计，换手率为百分比。交易日必须与每条成交记录一致。`includeValuation: false` 只取行情。 |
+| `reference.securities(options?, route?)` | 沪深北上市名录、沪深退市名录和深市暂停上市名录。`activeOn` 按已知上市日至退市前一日过滤，不回溯更名、上市状态变化或已退市的北交所股票。 |
+| `reference.indexWeights(index, { startDate, endDate }, route?)` | 沪深 300 或中证 500 最新权重文件，深证成指（399001.SZ）按国证历史文件返回。查询区间须包含实际快照日，权重单位为百分比，不回填历史。 |
+| `corporate.actions(symbol, { type, startDate?, endDate? }, route?)` | `dividend` 支持三地分红，每股计。`repurchase` 和 `shareChange` 走东财 A 股披露，`rights` 走新浪 A 股配股表，`split` 走 Yahoo Finance 美股拆合股。拆合股比例表示每一旧股兑换的新股数。回购按公告日过滤，其他类型优先按生效日。 |
+| `corporate.adjustmentFactors(symbol, options?, route?)` | 新浪后复权累计因子，按实际交易日升序排列。缺少起始因子时拒绝计算。 |
 
 ```ts
-const snapshot = await sdk.batch.cnDaily({ tradeDate: '2024-11-29' });
-const weights = await sdk.reference.indexWeights('000300.SH', { startDate: '2024-11-01', endDate: '2024-11-30' });
+const securities = await sdk.reference.securities({ exchange: 'SSE', status: 'listed' });
+const basket = await sdk.indices.constituents('CN:CSI:000300', { weights: 'required' });
 const rights = await sdk.corporate.actions('000001.SZ', { type: 'rights' });
 ```
 
 ## 汇率与宏观数据
 
-`macro.fx({ base, quote, startDate, endDate }, route?)` 返回每单位 `base` 对应的 `quote` 数量。交叉汇率用 ECB 同日欧元基准数据计算，两侧数据齐备时才返回该日。`macro.series(series, { startDate?, endDate?, asOf? }, route?)` 返回 FRED 观测值，`asOf` 选取当天可见的数据版本，缺测值为 `null`。 [ECB 参考汇率](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) · [FRED Observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
+`macro.fx({ base, quote, startDate, endDate }, route?)` 返回每单位 `base` 对应的 `quote` 数量。交叉汇率用 ECB 同日欧元基准数据计算，两侧数据齐备时才返回该日。`macro.series` 只返回当前修订值，内置源拒绝 `asOf`。日度 EFFR、SOFR 来自[纽约联储](https://markets.newyorkfed.org/static/docs/markets-api.html)，DGS2、DGS10 使用[美国财政部](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed)公布的 2 年、10 年期国债收益率。利率以百分比计。[BLS](https://www.bls.gov/developers/api_signature.htm) 的季调月度数据用月初标记，UNRATE 为失业率百分比，CPIAUCSL 是消费价格指数（1982–1984 年为 100），PAYEMS 为非农就业人数，单位为千人。默认从结束日前 365 天开始，单次最多跨 10 个自然年。
 
 ```ts
 const fx = await sdk.macro.fx({ base: 'USD', quote: 'CNY', startDate: '2024-11-25', endDate: '2024-11-29' });
-const gdp = await sdk.macro.series('GDP', { startDate: '2023-10-01', endDate: '2023-10-01', asOf: '2024-01-26' });
+const daily = await sdk.macro.series('SOFR', { startDate: '2025-01-13', endDate: '2025-01-17' });
 ```
 
 ## `StockNodeSDKOptions` 构造配置摘要
@@ -204,11 +203,8 @@ const gdp = await sdk.macro.series('GDP', { startDate: '2023-10-01', endDate: '2
 
 | 选项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `overseas` | `boolean` | `true` | 是否启用海外源（`cnbc` / `nasdaq` / `sec` / `alpaca` / `ecb` / `fred`）；中国大陆无代理直连环境可设为 `false` 一键关闭 |
+| `overseas` | 开启或关闭海外公开源，包括 SEC、Nasdaq、Yahoo、ECB、纽约联储、BLS、美国财政部及标普公开数据集。 |
 | `secUserAgent` | `string` | 内置合规 UA | 访问 SEC EDGAR 官方接口的自定义合规 `User-Agent` |
-| `tushare` | `{ token: string }` | `TUSHARE_TOKEN` | Tushare Pro |
-| `fredApiKey` | `string` | `FRED_API_KEY` | FRED |
-| `alpaca` | `{ keyId: string; secretKey: string }` | `APCA_API_KEY_ID` / `APCA_API_SECRET_KEY` | Alpaca |
 | `proxy` | `ProxyConfig` | — | 单代理 URL、代理池数组或按 URL 动态解析函数 |
 | `useEnvProxy` | `boolean` | `false` | 是否读取环境变量 `HTTP_PROXY` / `HTTPS_PROXY` |
 | `cache` | `NodeCacheConfig` | — | 可注入 `FileCacheStore` 或自定义 `CacheStore` |

@@ -5,9 +5,9 @@ import type { DividendAction } from '../dataTypes';
 import type { EventRecord, ResearchInput } from '../research/types';
 import { hash, localDate } from '../research/common';
 import type { ActionInput } from './corporateActions';
-import { adapter, day, emRows, secGet, type Raw } from './research';
+import { adapter, day, emRows, secGet } from './research';
 import { resolveSecCompany } from './secCompany';
-import type { TushareClient } from './tushareClient';
+import { valid } from '../research/common';
 import type { MarketSymbol } from '../markets';
 export const cnCode = (s: MarketSymbol) =>
   s.code + '.' + (s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ');
@@ -28,7 +28,10 @@ export function dividendEvents(
       !(source.provider === 'sina' && q.dateRole === 'payment') &&
       source.supports({ symbol: wire(q.security), options: { type: 'dividend' } }),
     async fetch(q, ctx) {
-      const rows = await source.fetch({ symbol: wire(q.security!), options: { type: 'dividend' } }, ctx);
+      const rows = await source.fetch(
+        { symbol: wire(q.security!), options: { type: 'dividend' } },
+        ctx
+      );
       return rows.map((r) => {
         const id = hash([r.symbol, r.announcementDate, r.recordDate, r.effectiveDate]);
         return {
@@ -46,7 +49,8 @@ export function dividendEvents(
             ? 'cancelled'
             : !r.effectiveDate
               ? 'estimated'
-              : r.effectiveDate <= localDate(q.market === 'US' ? 'America/New_York' : 'Asia/Shanghai')
+              : r.effectiveDate <=
+                  localDate(q.market === 'US' ? 'America/New_York' : 'Asia/Shanghai')
                 ? 'occurred'
                 : 'confirmed',
         };
@@ -54,7 +58,7 @@ export function dividendEvents(
     },
   };
 }
-export function eventAdapters(client: NodeHttpClient, api?: TushareClient) {
+export function eventAdapters(client: NodeHttpClient) {
   const events = [
     adapter<EventRecord>(
       'sec',
@@ -91,15 +95,53 @@ export function eventAdapters(client: NodeHttpClient, api?: TushareClient) {
     adapter<EventRecord>(
       'eastmoney',
       'calendar.events',
-      ['earnings'],
-      (q) => ['CN', 'HK'].includes(q.market) && q.kind === 'earnings' && !q.asOf,
+      ['earnings', 'unlock', 'suspension', 'resumption'],
+      (q) =>
+        !q.asOf &&
+        ((q.market === 'HK' && q.kind === 'earnings') ||
+          (q.market === 'CN' && !!q.kind && q.kind !== 'dividend')),
       async (q) => {
-        const code = q.security!.code,
-          rows = await emRows(
+        const code = q.security!.code;
+        if (q.market === 'CN' && q.kind !== 'earnings') return mainlandEvents(client, q);
+        if (q.market === 'CN' && q.includeEstimated && q.dateRole !== 'announcement') {
+          const planned = await emRows(
             client,
-            q.market === 'CN' ? 'RPT_LICO_FN_CPD' : 'RPT_HKF10_FN_MAININDICATOR',
-            code
+            'RPT_PUBLIC_BS_APPOIN',
+            code,
+            '',
+            'FIRST_APPOINT_DATE'
           );
+          if (planned.length)
+            return planned.map((r) => {
+              const end = day(r.REPORT_DATE),
+                actual = day(r.ACTUAL_PUBLISH_DATE);
+              const effectiveDate =
+                actual ??
+                day(r.THIRD_CHANGE_DATE) ??
+                day(r.SECOND_CHANGE_DATE) ??
+                day(r.FIRST_CHANGE_DATE) ??
+                day(r.FIRST_APPOINT_DATE);
+              valid(
+                r.SECURITY_CODE === code && end && effectiveDate,
+                'Invalid disclosure schedule'
+              );
+              return {
+                eventId: code + ':' + end,
+                kind: 'earnings' as const,
+                status: actual ? ('occurred' as const) : ('estimated' as const),
+                periodEnd: end,
+                effectiveDate,
+                announcementDate: actual,
+                publishedDate: actual,
+                nativeId: code + ':' + end,
+              };
+            });
+        }
+        const rows = await emRows(
+          client,
+          q.market === 'CN' ? 'RPT_LICO_FN_CPD' : 'RPT_HKF10_FN_MAININDICATOR',
+          code
+        );
         return rows.flatMap((r) => {
           const end = day(r.REPORT_DATE),
             d = day(r.NOTICE_DATE);
@@ -122,83 +164,56 @@ export function eventAdapters(client: NodeHttpClient, api?: TushareClient) {
       20
     ),
   ];
-  if (api)
-    events.push(
-      adapter<EventRecord>(
-        'tushare',
-        'calendar.events',
-        ['earnings', 'unlock', 'suspension', 'resumption'],
-        (q) => q.market === 'CN' && !!q.kind && q.kind !== 'dividend' && !q.asOf,
-        async (q) => {
-          const kind = q.kind!,
-            ts_code = cnCode(q.security!),
-            params = {
-              ts_code,
-              start_date: q.startDate!.replaceAll('-', ''),
-              end_date: q.endDate!.replaceAll('-', ''),
-            };
-          if (kind === 'earnings') {
-            const rows = await api.query('disclosure_date', { ts_code }, [
-              'ts_code',
-              'ann_date',
-              'end_date',
-              'pre_date',
-              'actual_date',
-            ]);
-            return rows
-              .filter((r) => r.ts_code === ts_code)
-              .map((r) => ({
-                kind,
-                eventId: ts_code + ':' + r.end_date,
-                periodEnd: day(r.end_date),
-                announcementDate: day(r.ann_date),
-                effectiveDate: day(r.actual_date) ?? day(r.pre_date),
-                status: day(r.actual_date) ? 'occurred' : 'confirmed',
-              }));
-          }
-          if (kind === 'unlock') {
-            const rows = await api.query('share_float', { ts_code }, [
-              'ts_code',
-              'ann_date',
-              'float_date',
-              'float_share',
-              'float_ratio',
-              'holder_name',
-            ]);
-            return rows
-              .filter((r) => r.ts_code === ts_code)
-              .map((r) => {
-                const n = toNumberSafe(r.float_share);
-                return {
-                  kind,
-                  eventId: hash([ts_code, r.holder_name, r.float_date]),
-                  status: 'confirmed',
-                  announcementDate: day(r.ann_date),
-                  effectiveDate: day(r.float_date),
-                  shares: n == null ? null : n * 10000,
-                  ratioPct: toNumberSafe(r.float_ratio),
-                };
-              });
-          }
-          const rows = await api.query('suspend_d', params, [
-            'ts_code',
-            'trade_date',
-            'suspend_type',
-            'suspend_timing',
-          ]);
-          return rows
-            .filter(
-              (r: Raw) => r.ts_code === ts_code && r.suspend_type === (kind === 'suspension' ? 'S' : 'R')
-            )
-            .map((r) => ({
-              kind,
-              eventId: hash(r),
-              status: 'occurred',
-              effectiveDate: day(r.trade_date),
-              time: typeof r.suspend_timing === 'string' ? r.suspend_timing : null,
-            }));
-        }
-      )
-    );
   return events;
+}
+
+async function mainlandEvents(client: NodeHttpClient, q: ResearchInput): Promise<EventRecord[]> {
+  const code = q.security!.code,
+    kind = q.kind!;
+  const unlock = kind === 'unlock';
+  const rows = await emRows(
+    client,
+    unlock ? 'RPT_LIFT_STAGE' : 'RPT_CUSTOM_SUSPEND_DATA_INTERFACE',
+    code,
+    '',
+    unlock ? 'FREE_DATE' : 'SUSPEND_START_DATE'
+  );
+  const today = localDate('Asia/Shanghai');
+  const events = new Map<string, EventRecord>();
+  for (const r of rows) {
+    valid(r.SECURITY_CODE === code, 'Unexpected event security');
+    const announcementDate = day(r.NOTICE_DATE);
+    if (unlock) {
+      const effectiveDate = day(r.FREE_DATE);
+      valid(effectiveDate, 'Missing unlock date');
+      const actual = toNumberSafe(r.CURRENT_FREE_SHARES);
+      const occurred = effectiveDate <= today && actual !== null && actual > 0;
+      const eventId = hash([code, effectiveDate, r.FREE_SHARES_TYPE]);
+      events.set(eventId, {
+        kind,
+        eventId,
+        effectiveDate,
+        announcementDate,
+        status: occurred ? 'occurred' : 'estimated',
+        shares: occurred ? actual : toNumberSafe(r.ABLE_FREE_SHARES),
+        ratioPct: toNumberSafe(r.TOTAL_RATIO),
+      });
+    } else {
+      const start = day(r.SUSPEND_START_DATE);
+      valid(start, 'Missing suspension date');
+      const actual = day(r.RESUME_DATE);
+      const effectiveDate = kind === 'suspension' ? start : (actual ?? day(r.EXPECTED_RESUME_DATE));
+      if (!effectiveDate) continue;
+      const estimated = kind === 'resumption' && !actual;
+      const eventId = hash([code, kind, r.SUSPEND_START_DATE]);
+      events.set(eventId, {
+        kind,
+        eventId,
+        effectiveDate,
+        announcementDate,
+        status: estimated ? 'estimated' : effectiveDate <= today ? 'occurred' : 'confirmed',
+      });
+    }
+  }
+  return [...events.values()];
 }

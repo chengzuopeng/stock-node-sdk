@@ -1,5 +1,14 @@
 # Releases
 
+::: info Unreleased
+
+- Built-in data providers now use public endpoints without user API keys. The source tree has 149 methods and 148 MCP tools. The 37 default tools are unchanged.
+- The venue-specific US daily feed and its CLI and MCP entries have been retired. Use `kline.us` or `kline.history` for general daily bars. A named venue or consolidated feed is no longer selectable.
+- Full-market A-share closes and CSI weights require the date of the available snapshot. Built-in macro series reject historical vintages. Refresh fund filing IDs with `holdings.filings` and inspect `weightBasis` before comparing weights.
+- See [public providers and coverage](/en/guide/markets) for source-specific restrictions.
+
+:::
+
 ## 0.1.0-beta.5
 
 ### Fixed

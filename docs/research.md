@@ -74,10 +74,10 @@ const articles = await sdk.news.stock('CN:600519', {
 ```ts
 const directory = await sdk.indices.list({ market: 'CN', query: '沪深300' })
 const basket = await sdk.indices.constituents('CN:CSI:000300', {
-  on: '2025-03-31', match: 'previous', maxLagDays: 10, weights: 'required'
+  weights: 'required'
 })
-const movements = await sdk.indices.changes('CN:CSI:000300', {
-  startDate: '2025-01-01', endDate: '2025-03-31', mode: 'observed'
+const movements = await sdk.indices.changes('US:SPDJI:SPX', {
+  startDate: '2025-01-01', endDate: '2025-03-31', mode: 'announced'
 })
 
 const reports = await sdk.holdings.filings('US:CIK:0001067983', {
@@ -92,7 +92,7 @@ const sample = await sdk.holdings.bySecurity('CN:600519', {
 })
 ```
 
-`indices.list` 返回编制方限定的指数 ID。内置目录仅含沪深 300、中证 500、恒生指数和标普 500。目录可见不代表有权取得成分。指定日期默认 exact，previous 必须传入 1–31 天的回溯上限。`weightPct` 为百分数，缺失不补零。`announced` 查询来源公布的变更，`observed` 只比较完整快照并返回观测区间。
+`indices.list` 返回编制方限定的指数 ID。内置目录仅含沪深 300、中证 500、深证成指、恒生指数和标普 500。请分别检查目录与成分是否有适用源。指定日期默认 exact，previous 必须传入 1–31 天的回溯上限。`weightPct` 为百分数，缺失不补零。`announced` 查询来源公布的变更，`observed` 只比较完整快照并返回观测区间，内置源可查询深证成指，区间内需至少两个快照。
 
 `filings` 按公开日期筛选，最长三年。`positions` 只读指定版本。13F 的 SH、PRN、期权方向、原始金额及金额单位保留，无法确认单位时标准金额为空。`bySecurity` 限同一市场 1–20 个持有人，按报告期和截止日处理重述及新增行。样本内没有记录不能证明已卖出。美股反查需调用方通过构造参数 `resolveHolding(nativeId, periodEnd, securityClass)` 提供有权使用的历史映射，返回 `MarketSymbol` 或 `null`。没有映射时保留原行并报告未映射。
 
@@ -102,14 +102,17 @@ const sample = await sdk.holdings.bySecurity('CN:600519', {
 | --- | --- | --- |
 | 东方财富 | 公司资料、合并财报、A 股历史估值、个股新闻等 | 公开接口可能限流或调整格式。缺失完整版本信息时不承诺历史回放 |
 | SEC EDGAR | 美股发行人、财报事实、实际披露和 13F | 建议设置符合 SEC 要求的 `secUserAgent`。只解析受支持的机器可读文件 |
-| Tushare Pro | A 股公司资料、日估值、基金持仓、沪深 300 和中证 500 权重、事件 | `TUSHARE_TOKEN`，权限依接口而定 |
-| Financial Modeling Prep | 美股及可用港股资料和新闻、美股历史市值、标普 500 成分及变更 | `FMP_API_KEY`，需相应套餐。历史市值不能作为历史 PE 使用 |
+| 中证指数 | 沪深 300 和中证 500 的成分、权重 | 使用最新成分文件或权重文件的快照日，日期不自动回填 |
+| 国证指数 | 深证成指成分与权重 | 只返回完整的已公布快照，同一区间至少有两个快照才能比较调样 |
+| 天天基金 | 国内公募定期报告及股票持仓 | 按实际披露日过滤。`fund_nav` 为占净值百分比，季报仅取前十。无法确认的版本不拼接 |
+| Nasdaq、Yahoo Finance、百度股市通 | 美股资料、拆股、港美股英文新闻及美股历史市值 | RSS 覆盖近期，市值需确认美元单位，按交易日返回 |
+| [公开成分表](https://github.com/datasets/s-and-p-500-companies)与 [Wikipedia](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) | 标普 500 成分与部分变更 | 社区名单只支持当前查询，按份额类别保留证券。变更仅含所列事件，不推断公布日期。[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
 新上游路径仍待生产网络逐项核验。恒生指数公司成分与权重、香港 CCASS 参与者数据和全市场机构反向索引没有内置可用源。可通过 `registerAdapter` 接入有权使用的数据。应用应自行确认数据展示、缓存及再分发权限。
 
 ## 质量、分页和 Agent
 
-`sdk.capabilities.check('indices.constituents', { indexId: 'CN:CSI:000300', weights: 'required' })` 只检查本地适配器与配置。无法验证实时连通性、授权范围和历史深度。
+`sdk.capabilities.check('indices.constituents', { indexId: 'CN:CSI:000300', weights: 'required' })` 只检查本地适配器与配置。无法验证实时连通性和历史深度。
 
 - 记录用 `evidenceIds` 引用 `evidence` 中的来源、版本、原文和获取时间。`coverage.partial` 表示查询有缺口，`truncated` 表示本次没有输出全部行。`withQuality` 附带脱敏尝试记录。合格源均失败时抛出 SDK 错误。
 - 列表一般用 `pageSize` 和 `pageToken`，默认 50 行，最多 200 行。新闻以 `limit` 控制每页 1–100 条。除固定文件外，游标限同一 SDK 实例或 MCP 会话，最多保留 32 个，2 分钟到期。CLI 单次命令无法继续可变快照，请缩小区间。估值分位在分页前计算。

@@ -57,8 +57,6 @@ import { StockNewsService } from './research/news';
 import { OVERSEAS_PROVIDERS, registerDefaultNodeAdapters } from './adapters';
 import { NodeQuoteService } from './services/nodeQuoteService';
 import { NodeDataService } from './services/nodeDataService';
-import type { TushareOptions } from './adapters/tushareClient';
-import type { AlpacaOptions } from './adapters/alpaca';
 import {
   BondService,
   CorporateService,
@@ -91,16 +89,8 @@ export interface StockNodeSDKOptions extends NodeHttpClientOptions {
    * 可选持久化/外部缓存配置（如内置 `FileCacheStore` 或自定义 Redis/SQLite `CacheStore`）。
    */
   cache?: NodeCacheConfig;
-  /** Optional Tushare Pro credentials for A-share historical and reference data. */
-  tushare?: TushareOptions;
-  /** Optional FRED API key for economic observations and vintages. */
-  fredApiKey?: string;
-  /** FMP stable API, enabled only with caller-provided credentials. */
-  fmpApiKey?: string;
   /** Optional point-in-time resolver for licensed 13F security identifiers. */
   resolveHolding?: HoldingResolver;
-  /** Optional Alpaca credentials for US bars and splits. */
-  alpaca?: AlpacaOptions;
   /**
    * 注册自定义或第三方数据源适配器（可覆盖同 id 默认适配器，或接入自建数据源）。
    */
@@ -188,14 +178,7 @@ export class StockNodeSDK {
       },
     });
 
-    const keyId = (options.alpaca?.keyId ?? process.env.APCA_API_KEY_ID)?.trim();
-    const secretKey = (options.alpaca?.secretKey ?? process.env.APCA_API_SECRET_KEY)?.trim();
-    registerDefaultNodeAdapters(this.router, this.client, {
-      tushareToken: (options.tushare?.token ?? process.env.TUSHARE_TOKEN)?.trim(),
-      fmpApiKey: (options.fmpApiKey ?? process.env.FMP_API_KEY)?.trim(),
-      fredApiKey: (options.fredApiKey ?? process.env.FRED_API_KEY)?.trim(),
-      alpaca: keyId && secretKey ? { keyId, secretKey } : undefined,
-    }, disabledProviders);
+    registerDefaultNodeAdapters(this.router, this.client, disabledProviders);
     if (options.customAdapters?.length) {
       this.router.registerAll(options.customAdapters);
     }
@@ -367,7 +350,6 @@ export class StockNodeSDK {
         hk: k.getHKHistoryKline.bind(k),
         hkMinute: k.getHKMinuteKline.bind(k),
         us: k.getUSHistoryKline.bind(k),
-        usBars: this.nodeDataService.usBars.bind(this.nodeDataService),
         usMinute: k.getUSMinuteKline.bind(k),
         withIndicators: ind.getKlineWithIndicators.bind(ind),
         signals: ind.getKlineSignals.bind(ind),

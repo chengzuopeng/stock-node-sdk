@@ -241,7 +241,6 @@ export function toolErrorResult(e: unknown): ToolResult {
   if (
     isSdkError(e) &&
     [
-      'missing_credentials',
       'unsupported',
       'cursor_mismatch',
       'cursor_expired',

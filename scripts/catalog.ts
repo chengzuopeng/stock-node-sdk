@@ -49,7 +49,7 @@ function example(tool: ToolDef) {
     holderId:'US:CIK:0001067983',
     holderIds:['CN:FUND:000001'],
     periodEnd:'2025-12-31',
-    filingId:'CN:TS:000001:20250331:20250422',
+    filingId:'CN:EM:000001:20250331:AN202504220001',
     indexId:'CN:CSI:000300',
     market:'CN',
     code: name.includes('fund') ? '000001' : name.includes('option') ? '10004336' : symbol,
@@ -75,6 +75,10 @@ function example(tool: ToolDef) {
     const prop = schema.properties[key];
     args[key] = prop.enum?.[0] ?? prop.default ?? values[key];
   }
+  if (name === 'get_index_constituent_weights')
+    Object.assign(args, { index: '399001.SZ', startDate: '2025-01-01', endDate: '2025-12-31' });
+  if (name === 'get_index_changes')
+    Object.assign(args, { indexId: 'US:SPDJI:SPX', startDate: '2025-01-01', endDate: '2025-12-31' });
   if (name === 'get_stock_boards' || name === 'get_stock_concepts') args.codes = ['600519'];
   if (name === 'get_listing_dates') args.symbol = '600519';
   if (name === 'get_share_capital') args.pageSize = 5;

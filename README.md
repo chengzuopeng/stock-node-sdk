@@ -10,10 +10,10 @@
 [English](README_EN.md) · [快速开始](#快速开始) · [接入 MCP](#接入-mcp) · [Playground](#playground) · [功能一览](#功能一览) · [API 索引](website/api/index.md) · [版本记录](website/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**仓库版本 0.1.0-beta.5** · 150 个 SDK 方法 · 149 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+**仓库版本 0.1.0-beta.5** · 149 个 SDK 方法 · 148 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
 <!-- sdk-summary:end -->
 
-网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的数据源，将密钥留在服务端，并按标的补查缺失行情。
+网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的公开数据源，并按标的补查缺失行情。内置源无需申请密钥。
 
 [行情与 K 线](website/api/quotes-kline.md) · [指标、选股与回测](website/api/analysis.md) · [请求治理](website/guide/requests.md)
 
@@ -158,18 +158,18 @@ node dist/cli.js playground
 
 [市场与行情示例](website/guide/markets.md) · [公司研究与持仓](docs/research.md) · [财报与参考数据](website/api/details.md) · [CLI](website/guide/cli.md) · [Agent 工具](docs/agent-tools.md)
 
-## 数据源与授权
+## 公开数据源与覆盖范围
 
-腾讯、新浪、东方财富等公开行情接口可以直接试用。支持多源的查询按请求条件选源，指定复权时只使用支持该口径的来源。用 `sdk.capabilities.check('kline.history', { market: 'US' })` 检查本地配置，实际权限和历史覆盖取决于上游。
+内置源无需注册或申请 API Key。SDK 按市场、字段和复权口径自动选源。用 `sdk.capabilities.check('macro.series', { series: 'SOFR' })` 检查本地路由。网络可达性、历史深度和限流以实际响应为准。
 
-| 可选来源 | 数据示例 | 进程环境变量 |
-| --- | --- | --- |
-| Tushare Pro | A 股估值、指数权重、基金持仓 | `TUSHARE_TOKEN` |
-| Financial Modeling Prep | 公司资料、新闻、美股市值 | `FMP_API_KEY` |
-| Alpaca | 美股行情与拆股 | `APCA_API_KEY_ID`、`APCA_API_SECRET_KEY` |
-| FRED | 宏观经济序列 | `FRED_API_KEY` |
+| 数据 | 主要来源与限制 |
+| --- | --- |
+| A 股 | 沪深北交易所名录、东方财富估值与事件、新浪后复权因子。全市场快照只支持最近一次已收盘且日期一致的数据 |
+| 指数与持仓 | 中证最新成分和权重、标普 500 当前名单、天天基金公开持仓及 SEC 13F。持仓范围和权重分母随报告返回 |
+| 港美股 | 东方财富和 Nasdaq 公司资料、Yahoo 美股拆股与港美股近期英文新闻。普通美股日线用 `kline.us` 或 `kline.history` |
+| 汇率与宏观 | ECB、纽约联储、美国劳工统计局及财政部。内置宏观序列仅提供当前修订值 |
 
-凭据只放在调用进程的环境中。访问 SEC 时用 `SEC_USER_AGENT` 提供有效联系信息。数据可能延迟或缺失，使用、缓存及再分发前请核对提供方许可。示例仅用于说明接口，不构成投资建议。
+SEC 请求请通过 `SEC_USER_AGENT` 提供有效联系信息。使用、缓存和再分发前请核对提供方条款。示例不构成投资建议。新接入的公开源请先[从源码运行](#playground)。
 
 ## 开发与贡献
 

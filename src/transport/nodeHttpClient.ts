@@ -53,12 +53,6 @@ function resolveSecRateLimit(
   return { requestsPerSecond: safeRps, maxBurst: safeBurst };
 }
 
-interface QueryCredential {
-  url: string;
-  name: string;
-  value: string;
-}
-
 /**
  * Node 端按域名自动附加的默认防拦截 Headers（Referer / Origin / User-Agent）。
  * 按上游域名设置所需的 Referer 和 Origin。
@@ -211,7 +205,6 @@ export class NodeHttpClient extends RequestClient {
   readonly secUserAgent: string;
   private readonly rawFetch: FetchImpl;
   private readonly routeSignal: AsyncLocalStorage<AbortSignal>;
-  private readonly queryCredential: AsyncLocalStorage<QueryCredential>;
   private readonly requestAttemptPolicy: AsyncLocalStorage<RequestAttemptPolicy>;
 
   constructor(options: NodeHttpClientOptions = {}) {
@@ -227,7 +220,6 @@ export class NodeHttpClient extends RequestClient {
       cooldownMs: options.proxyCooldownMs,
     });
     const baseFetch = boundedFetch(options.fetchImpl ?? globalThis.fetch);
-    const queryCredential = new AsyncLocalStorage<QueryCredential>();
 
     for (const session of options.sessions ?? []) {
       sessionManager.register(session);
@@ -272,10 +264,6 @@ export class NodeHttpClient extends RequestClient {
     const enhancedFetch: FetchImpl = async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       const provider = inferProviderFromUrl(url);
-      const credential = queryCredential.getStore();
-      const authenticated = credential?.url === url ? new URL(url) : undefined;
-      if (authenticated && credential) authenticated.searchParams.set(credential.name, credential.value);
-      const target = authenticated ?? input;
 
       init?.signal?.throwIfAborted();
       await sessionManager.ensureSession(url, false, sessionFetch);
@@ -317,7 +305,7 @@ export class NodeHttpClient extends RequestClient {
       let activeProxyUrl = first.proxyUrl;
 
       try {
-        const resp = await baseFetch(target, first.reqInit);
+        const resp = await baseFetch(input, first.reqInit);
         storeResponseCookies(cookieJar, resp, url);
 
         // 若命中 401/403 且该站点配置了自动会话预热器，自动强刷会话重放一次
@@ -330,7 +318,7 @@ export class NodeHttpClient extends RequestClient {
           if (after && after !== before) {
             const retry = buildInit();
             activeProxyUrl = retry.proxyUrl;
-            const retryResp = await baseFetch(target, retry.reqInit);
+            const retryResp = await baseFetch(input, retry.reqInit);
             storeResponseCookies(cookieJar, retryResp, url);
             return retryResp;
           }
@@ -341,7 +329,6 @@ export class NodeHttpClient extends RequestClient {
         if (activeProxyUrl && !init?.signal?.aborted) {
           proxyPool.markFailure(activeProxyUrl);
         }
-        if (authenticated && !init?.signal?.aborted) throw new TypeError(`Authenticated ${provider} request failed`);
         throw error;
       }
     };
@@ -377,7 +364,6 @@ export class NodeHttpClient extends RequestClient {
     this.secUserAgent = secUserAgent;
     this.rawFetch = sessionFetch;
     this.routeSignal = new AsyncLocalStorage<AbortSignal>();
-    this.queryCredential = queryCredential;
     this.requestAttemptPolicy = new AsyncLocalStorage<RequestAttemptPolicy>();
   }
 
@@ -402,13 +388,6 @@ export class NodeHttpClient extends RequestClient {
     } finally {
       cleanup();
     }
-  }
-
-  /** @internal Attach a query secret after source tracing, hooks and proxy selection. */
-  getWithQueryCredential<T>(url: string, name: string, value: string, options: GetOptions): Promise<T> {
-    return this.queryCredential.run({ url, name, value }, () =>
-      this.get<T>(url, { ...options, hostFallback: false, redirect: 'error' })
-    );
   }
 
   /**

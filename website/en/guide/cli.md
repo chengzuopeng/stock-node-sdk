@@ -27,4 +27,4 @@ The [online demo](/playground/index.html?lang=en) and local app share forms, cod
 
 Run `pnpm build` and then `node dist/cli.js playground` in the standalone repository. Open the loopback URL printed by the CLI. The server listens only on `127.0.0.1`. Initial previews are simulated. Click **Run locally** to execute the SDK. To check the local execution path offline, run `get_trading_sessions` with its default inputs for a US half day.
 
-Configure credentials only in the process environment. The local server applies the MCP output limits. If a result is truncated, narrow the range, paginate or use the SDK directly. The browser stores only language, theme and favorite tool names. Stop the server with Ctrl+C.
+The local server applies the MCP output limits. If a result is truncated, narrow the range, paginate or use the SDK directly. The browser stores only language, theme and favorite tool names. Stop the server with Ctrl+C.

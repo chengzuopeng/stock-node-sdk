@@ -101,7 +101,14 @@ const secTags: Partial<Record<FactName, string[]>> = {
   cashAndEquivalents: ['CashAndCashEquivalentsAtCarryingValue', 'CashAndCashEquivalents'],
   interestBearingDebt: ['DebtAndFinanceLeaseObligations', 'LongTermDebtAndShortTermBorrowings'],
 };
-type SecValue = { start?: string; end: string; accn: string; filed: string; form: string; val: number };
+type SecValue = {
+  start?: string;
+  end: string;
+  accn: string;
+  filed: string;
+  form: string;
+  val: number;
+};
 type SecTaxonomy = Record<string, { units?: Record<string, SecValue[]> }>;
 /** Keep concurrent FY, YTD, instant and single-quarter contexts independently. */
 export async function secFacts(client: NodeHttpClient, q: ResearchInput) {
@@ -114,7 +121,10 @@ export async function secFacts(client: NodeHttpClient, q: ResearchInput) {
   );
   const raw = await cache.getOrFetch(issuer.cik10, async () => {
     const result = await secGet<{ cik: string; facts: Record<string, SecTaxonomy> }>(client, path);
-    valid(String(result?.cik) === issuer.cikNum && result?.facts, 'Missing or mismatched SEC facts');
+    valid(
+      String(result?.cik) === issuer.cikNum && result?.facts,
+      'Missing or mismatched SEC facts'
+    );
     return result;
   });
   valid(raw.facts['us-gaap'] || raw.facts['ifrs-full'], 'No supported SEC taxonomy');
@@ -234,7 +244,11 @@ async function emFacts(client: NodeHttpClient, q: ResearchInput) {
         });
     for (const r of rows) {
       const end = day(r.REPORT_DATE);
-      if (!end || r.SECURITY_CODE !== security.code || (!cn && r.SECUCODE !== security.code + '.HK'))
+      if (
+        !end ||
+        r.SECURITY_CODE !== security.code ||
+        (!cn && r.SECUCODE !== security.code + '.HK')
+      )
         continue;
       const instant = name === 'BALANCE';
       const directStart = day(r.START_DATE) ?? day(r.REPORT_START_DATE);
@@ -253,7 +267,8 @@ async function emFacts(client: NodeHttpClient, q: ResearchInput) {
       const starts = [...new Set(matches.map((p) => p.start).filter(Boolean))];
       const start = instant
         ? null
-        : (directStart ?? (cn ? end.slice(0, 4) + '-01-01' : starts.length === 1 ? starts[0] : null));
+        : (directStart ??
+          (cn ? end.slice(0, 4) + '-01-01' : starts.length === 1 ? starts[0] : null));
       if (!instant && (!start || String(r.REPORT_TYPE).includes('单季'))) continue;
       const notice = day(r.NOTICE_DATE),
         updated = day(r.UPDATE_DATE);
@@ -279,7 +294,8 @@ async function emFacts(client: NodeHttpClient, q: ResearchInput) {
         }
       }
       if (cn) {
-        for (const [key, concept] of Object.entries(cnNames)) add(key as FactName, concept, r[concept]);
+        for (const [key, concept] of Object.entries(cnNames))
+          add(key as FactName, concept, r[concept]);
       } else {
         const concept = String(r.STD_ITEM_NAME);
         if (Object.hasOwn(hkNames, concept)) add(hkNames[concept], concept, r.AMOUNT);
@@ -309,7 +325,8 @@ export function companyAdapters(client: NodeHttpClient) {
       (q) => q.market === 'CN',
       async (q) => {
         const s = q.security!,
-          symbol = s.code + '.' + (s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ');
+          symbol =
+            s.code + '.' + (s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ');
         const rows = await eastmoney.fetchEastmoneyF10(client, {
           reportName: 'RPT_F10_EH_EQUITY',
           columns: 'ALL',
@@ -375,7 +392,12 @@ export function companyAdapters(client: NodeHttpClient) {
             Object.values(values).some((x) => x !== null),
             'Unknown Eastmoney valuation schema'
           );
-          return { nativeId: 'RPT_VALUEANALYSIS_DET:' + code, tradeDate, currency: 'CNY', ...values };
+          return {
+            nativeId: 'RPT_VALUEANALYSIS_DET:' + code,
+            tradeDate,
+            currency: 'CNY',
+            ...values,
+          };
         });
       },
       20
@@ -411,12 +433,18 @@ export function companyAdapters(client: NodeHttpClient) {
     adapter<ProfileData>(
       'eastmoney',
       'company.profile',
-      ['identity', 'industry', 'business'],
-      (q) => ['CN', 'HK'].includes(q.market) && q.section !== 'management',
+      ['identity', 'industry', 'business', 'management'],
+      (q) => ['CN', 'HK'].includes(q.market),
       async (q) => {
         const s = q.security!,
           hk = s.market === 'HK';
-        const suffix = hk ? 'HK' : s.exchange === 'SSE' ? 'SH' : s.exchange === 'SZSE' ? 'SZ' : 'BJ';
+        const suffix = hk
+          ? 'HK'
+          : s.exchange === 'SSE'
+            ? 'SH'
+            : s.exchange === 'SZSE'
+              ? 'SZ'
+              : 'BJ';
         const symbol = s.code + '.' + suffix;
         async function profileRow(reportName: string) {
           const rows = await eastmoney.fetchEastmoneyF10(client, {
@@ -435,6 +463,14 @@ export function companyAdapters(client: NodeHttpClient) {
           const industry = str(r.BELONG_INDUSTRY) ?? str(r.EM2016) ?? str(r.INDUSTRY);
           return {
             nativeId: report + ':' + s.code,
+            management: [
+              ['CHAIRMAN', '董事长'],
+              ['GENERAL_MANAGER', '总经理'],
+              ['SECRETARY', '公司秘书'],
+            ].flatMap(([field, role]) => {
+              const name = str(r[field]);
+              return name ? [{ name, role }] : [];
+            }),
             legalName: str(r.ORG_NAME) ?? str(r.ORG_NAME_CN),
             shortName: hk ? undefined : str(r.SECURITY_NAME_ABBR),
             listingDate: hk ? undefined : (day(r.LISTING_DATE) ?? undefined),
@@ -445,6 +481,8 @@ export function companyAdapters(client: NodeHttpClient) {
             industry: industry ? [{ scheme: 'Eastmoney', name: industry }] : undefined,
           };
         });
+        if (q.section === 'management')
+          valid(data.management?.length, 'No officers in company profile');
         if (!hk || q.section !== 'identity') return [data];
         // HK company registration and exchange listing have separate sources.
         const listing = await cache.getOrFetch('em:listing:' + symbol, async () => {

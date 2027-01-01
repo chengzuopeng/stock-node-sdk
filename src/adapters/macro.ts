@@ -1,12 +1,10 @@
 import { toNumberSafe, UpstreamError } from '../core';
 import type { SourceAdapter } from '../router';
-import type { FxRate, FxRatesOptions, MacroObservation, MacroSeriesOptions } from '../dataTypes';
+import type { FxRate, FxRatesOptions } from '../dataTypes';
 import { isoDate } from '../dateRange';
 import type { NodeHttpClient } from '../transport/nodeHttpClient';
 
 const ECB_BASE = 'https://data-api.ecb.europa.eu/service/data/EXR';
-const FRED_URL = 'https://api.stlouisfed.org/fred/series/observations';
-const FRED_LIMIT = 100_000;
 
 function csvCells(line: string): string[] {
   return Array.from(`,${line}`.matchAll(/,(?:"((?:[^"]|"")*)"|([^,]*))/g), ([, quoted, plain]) =>
@@ -47,52 +45,11 @@ async function fetchFx(client: NodeHttpClient, options: FxRatesOptions): Promise
   });
 }
 
-interface FredResponse {
-  count?: number;
-  observations?: { date?: string; value?: string; realtime_start?: string; realtime_end?: string }[];
-}
-
-async function fetchFred(client: NodeHttpClient, apiKey: string, series: string, options: MacroSeriesOptions): Promise<MacroObservation[]> {
-  const params = new URLSearchParams({ series_id: series, file_type: 'json', sort_order: 'asc', limit: String(FRED_LIMIT) });
-  if (options.startDate) params.set('observation_start', options.startDate);
-  if (options.endDate) params.set('observation_end', options.endDate);
-  if (options.asOf) {
-    params.set('realtime_start', options.asOf);
-    params.set('realtime_end', options.asOf);
-  }
-  const rows: MacroObservation[] = [];
-  for (let offset = 0; ; ) {
-    params.set('offset', String(offset));
-    const url = `${FRED_URL}?${params}`;
-    const response = await client.getWithQueryCredential<FredResponse>(url, 'api_key', apiKey, { provider: 'fred', responseType: 'json' });
-    const observations = response?.observations;
-    if (!Array.isArray(observations) || typeof response.count !== 'number') throw new UpstreamError('Invalid FRED observations response', 'fred', url);
-    for (const observation of observations) {
-      const date = isoDate(observation.date);
-      if (!date) throw new UpstreamError('FRED observation has an invalid date', 'fred', url);
-      const vintageStart = isoDate(observation.realtime_start);
-      const vintageEnd = isoDate(observation.realtime_end);
-      if (options.asOf && (!vintageStart || !vintageEnd || options.asOf < vintageStart || options.asOf > vintageEnd)) continue;
-      rows.push({ date, series, value: toNumberSafe(observation.value), vintageStart, vintageEnd, source: 'fred' });
-    }
-    offset += observations.length;
-    if (offset >= response.count) return rows;
-    if (observations.length === 0) throw new UpstreamError('FRED observation pagination is incomplete', 'fred', url);
-  }
-}
-
-/** Official reference FX rates and opt-in FRED observations. */
-export function createMacroAdapters(client: NodeHttpClient, fredApiKey?: string): SourceAdapter<unknown, unknown>[] {
+export function createMacroAdapters(client: NodeHttpClient): SourceAdapter<unknown, unknown>[] {
   const fx: SourceAdapter<FxRatesOptions, FxRate[]> = {
     id: 'ecb:macro.fx', capability: 'macro.fx', provider: 'ecb', priority: 10,
     providedFields: new Set(['date', 'rate', 'base', 'quote']), supports: () => true,
     fetch: (options) => fetchFx(client, options),
   };
-  if (!fredApiKey) return [fx] as SourceAdapter<unknown, unknown>[];
-  const series: SourceAdapter<{ series: string; options: MacroSeriesOptions }, MacroObservation[]> = {
-    id: 'fred:macro.series', capability: 'macro.series', provider: 'fred', priority: 10,
-    providedFields: new Set(['date', 'value', 'vintageStart', 'vintageEnd']), supports: () => true,
-    fetch: ({ series, options }) => fetchFred(client, fredApiKey, series, options),
-  };
-  return [fx, series] as SourceAdapter<unknown, unknown>[];
+  return [fx];
 }

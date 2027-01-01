@@ -294,10 +294,10 @@ try {
       return route.fulfill({
         json: {
           isError: true,
-          content: [{ text: 'No credential' }],
+          content: [{ text: 'Unsupported query' }],
           _meta: {
             code: 'UNSUPPORTED',
-            reason: 'missing_credentials',
+            reason: 'unsupported',
             details: { routeAttempts: [{ provider: 'demo-provider', status: 'failed' }] },
           },
         },
@@ -318,9 +318,9 @@ try {
   assert.match(await text('status'), /截断/);
   await page.click('#run');
   await page.waitForSelector('#run:enabled');
-  assert.match(await text('visual'), /No credential/);
+  assert.match(await text('visual'), /Unsupported query/);
   await page.click('#diagnostic');
-  assert.match(await text('diagnostics'), /缺少凭据/);
+  assert.match(await text('diagnostics'), /暂不支持/);
   assert.match(await text('diagnostics'), /demo-provider/);
   await page.click('#run');
   await page.waitForSelector('#run:disabled');

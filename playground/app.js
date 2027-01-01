@@ -181,8 +181,8 @@ function guide() {
       'p',
       'hint',
       t(
-        '需要 Node.js 18.17+。凭据只在启动进程的环境中配置。按 Ctrl+C 停止服务。',
-        'Requires Node.js 18.17+. Configure credentials only in the process environment. Stop with Ctrl+C.'
+        '需要 Node.js 18.17+。内置数据源无需密钥。按 Ctrl+C 停止服务。',
+        'Requires Node.js 18.17+. Built-in sources require no API keys. Stop with Ctrl+C.'
       )
     )
   );
@@ -314,6 +314,8 @@ function preview() {
 }
 function reset(values = defaults(selected)) {
   revision++;
+  // The static catalog illustrates the date format. A live close requires the actual session.
+  if (live && selected.name === 'get_cn_daily_snapshot') values = { ...values, tradeDate: undefined };
   buildForm(selected, values, changeMarket);
   refreshCode();
   preview();

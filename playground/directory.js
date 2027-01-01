@@ -65,11 +65,11 @@ const labels = {
   get_stock_announcements: ['公司公告', 'Announcements'],
   get_top_shareholders: ['十大流通股东', 'Top shareholders'],
   get_shareholder_count: ['股东户数', 'Shareholder count'],
-  get_cn_daily_snapshot: ['A 股日终快照', 'Daily snapshot'],
+  get_cn_daily_snapshot: ['A 股最近收盘快照', 'Latest A-share close'],
   get_security_master: ['A 股证券档案', 'Security directory'],
-  get_index_constituent_weights: ['A 股指数历史权重', 'Historical weights'],
+  get_index_constituent_weights: ['A 股指数权重', 'Index weights'],
   get_corporate_actions: ['公司行动', 'Corporate actions'],
-  get_macro_series: ['FRED 宏观序列', 'FRED macro series'],
+  get_macro_series: ['美国宏观指标', 'US macro series'],
 };
 export const toolName = (tool) => {
   const [zh, en] = labels[tool.name] ?? [];
@@ -191,7 +191,7 @@ export const recipes = [
     'pie',
     '指数成分追踪',
     'Index tracking',
-    '查看指数成分股、权重与历次调仓记录。',
+    '查看指数成分股、权重与公开调样记录。',
     'Look up an index, its weights and changes.',
     ['list_indices', 'get_index_constituents', 'get_index_changes'],
   ],

@@ -1,18 +1,18 @@
 # Tool directory
 
-150 SDK methods and CLI commands · 149 MCP tools · 37 enabled by default
+149 SDK methods and CLI commands · 148 MCP tools · 37 enabled by default
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 Profile | Tools
 --- | ---
 `core` | 37
-`market` | 47
+`market` | 46
 `research` | 41
-`technical` | 22
+`technical` | 21
 `screening` | 35
 `macro` | 7
-`full` | 149
+`full` | 148
 
 Required inputs are marked with an asterisk. All tools are in full.
 
@@ -140,8 +140,8 @@ Tool | SDK | Profiles | Inputs
 `get_holdings_by_security` | `holdings.bySecurity` | research | `symbol*, holderIds*, periodEnd*, asOf, pageSize, pageToken`
 `get_stock_news` | `news.stock` | research | `symbol*, startDate, endDate, language, kinds, mode, includeAnnouncements, limit, pageToken`
 `list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
-`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
-`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
 `get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, fields, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_kline_minute` | `kline.minute` | market, technical | `symbol*, market, period, adjust, startDate, endDate, ndays, extended`
@@ -166,4 +166,3 @@ Tool | SDK | Profiles | Inputs
 `get_cn_adjustment_factors` | `corporate.adjustmentFactors` | research | `symbol*, startDate, endDate`
 `get_fx_reference_rates` | `macro.fx` | macro | `base*, quote*, startDate*, endDate*`
 `get_macro_series` | `macro.series` | macro | `series*, startDate, endDate, asOf`
-`get_us_feed_daily_bars` | `kline.usBars` | market, technical | `symbol*, startDate*, endDate*, feed, adjustment`

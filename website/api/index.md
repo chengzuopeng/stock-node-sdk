@@ -1,6 +1,6 @@
 # API 索引
 
-150 个 SDK 方法与 CLI 命令 · 149 个 MCP 工具 · 默认启用 37 个
+149 个 SDK 方法与 CLI 命令 · 148 个 MCP 工具 · 默认启用 37 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -130,9 +130,9 @@ SDK | 功能 | CLI | MCP
 `sdk.holdings.positions` | 单份文件原始持仓、股数或本金、市场价值和币种。未知单位留空。 | `holdings positions <filingId> --securityClass --pageSize --pageToken` | `get_holding_positions`
 `sdk.holdings.bySecurity` | 在指定机构样本内按期末和可见版本查找持仓，无法确认不等于清仓。 | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
 `sdk.news.stock` | 按证券检索去重报道，保留媒体、原文、关联证券和更正。 | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
-`sdk.capabilities.list` | 离线列出已注册能力、启用的来源和缺少凭据的可选来源 | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合、凭据状态与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
-`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
+`sdk.capabilities.list` | 离线列出已注册能力与启用的公开来源 | `capabilities list` | `list_capabilities`
+`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合与本地健康度 | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | 按市场查询历史 K 线，默认严格前复权 | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | 三地 1/5/15/30/60 分钟线，默认不复权，量为股，金额为交易币种 | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
@@ -150,11 +150,10 @@ SDK | 功能 | CLI | MCP
 `sdk.corporate.holderCount` | 个股股东户数与筹码集中度变化 | `corporate holderCount <symbol> --page --pageSize` | `get_shareholder_count`
 `sdk.bond.convertibleList` | 可转债发行与条款列表 | `bond convertibleList --page --pageSize` | `get_convertible_bond_list`
 `sdk.calendar.sessions` | A 股、港股和美股的交易所日历及半日市 | `calendar sessions --startDate* --endDate --market` | `get_trading_sessions`
-`sdk.batch.cnDaily` | A 股历史日终快照与同日估值（Tushare Pro） | `batch cnDaily --tradeDate* --exchange --includeValuation` | `get_cn_daily_snapshot`
-`sdk.reference.securities` | A 股证券档案、上市和退市日期（Tushare Pro） | `reference securities --exchange --activeOn --status` | `get_security_master`
-`sdk.reference.indexWeights` | A 股指数成分与历史权重快照（Tushare Pro） | `reference indexWeights <index> --startDate* --endDate*` | `get_index_constituent_weights`
+`sdk.batch.cnDaily` | A 股最近一次收盘快照与同日估值，逐条核验交易日 | `batch cnDaily --tradeDate* --exchange --includeValuation` | `get_cn_daily_snapshot`
+`sdk.reference.securities` | 交易所公布的 A 股名录，含沪深退市、深市暂停上市及北交所在市证券 | `reference securities --exchange --activeOn --status` | `get_security_master`
+`sdk.reference.indexWeights` | 沪深 300、中证 500 最新权重与深证成指定期权重，按文件实际日期过滤 | `reference indexWeights <index> --startDate* --endDate*` | `get_index_constituent_weights`
 `sdk.corporate.actions` | 分红、回购、配股、股本变动或拆合股 | `corporate actions <symbol> --type* --startDate --endDate` | `get_corporate_actions`
-`sdk.corporate.adjustmentFactors` | A 股日度累计复权因子（Tushare Pro） | `corporate adjustmentFactors <symbol> --startDate --endDate` | `get_cn_adjustment_factors`
+`sdk.corporate.adjustmentFactors` | A 股日度后复权累计因子，仅返回实际交易日 | `corporate adjustmentFactors <symbol> --startDate --endDate` | `get_cn_adjustment_factors`
 `sdk.macro.fx` | ECB 日度参考汇率和欧元交叉汇率 | `macro fx --base* --quote* --startDate* --endDate*` | `get_fx_reference_rates`
-`sdk.macro.series` | FRED 宏观时间序列及历史版本 | `macro series <series> --startDate --endDate --asOf` | `get_macro_series`
-`sdk.kline.usBars` | 美股日线，支持 SIP / IEX 与显式复权口径（Alpaca） | `kline usBars <symbol> --startDate* --endDate* --feed --adjustment` | `get_us_feed_daily_bars`
+`sdk.macro.series` | 美国公开利率和月度就业、物价指标，仅当前修订值 | `macro series <series> --startDate --endDate --asOf` | `get_macro_series`

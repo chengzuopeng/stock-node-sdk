@@ -229,7 +229,7 @@ const metrics = [2021, 2022, 2023, 2024, 2025].map((y, i) => ({
   reasons: {},
   fieldEvidence: {},
 }));
-const filingId = 'CN:TS:000001:20250331:20250422';
+const filingId = 'CN:EM:000001:20250331:AN202504220001';
 const positions = shares.map((s, i) => ({
   ...s,
   filingId,
@@ -239,7 +239,7 @@ const positions = shares.map((s, i) => ({
   quantityUnit: 'shares',
   marketValue: Math.round((s.weightPct * 1e9) / 100),
   currency: 'CNY',
-  weightBasis: 'NAV',
+  weightBasis: 'fund_nav',
   mappingStatus: 'verified',
 }));
 function intraday() {
@@ -547,10 +547,10 @@ const fixtures = {
     research(
       [
         {
-          indexId: 'CN:CSI:000300',
-          effectiveDate: '2026-05-06',
-          added: ['CN:000333'],
-          removed: ['CN:600900'],
+          indexId: 'US:SPDJI:SPX',
+          effectiveDate: '2025-09-22',
+          added: ['EXAMPLE'],
+          removed: ['SAMPLE'],
           status: 'effective',
         },
       ],
@@ -563,7 +563,7 @@ const fixtures = {
           filingId,
           holderId: 'CN:FUND:000001',
           holderType: 'fund',
-          form: 'Q1',
+          form: 'quarterly',
           periodEnd: '2025-03-31',
           publishedDate: '2025-04-22',
           scope: 'top10',

@@ -5,12 +5,8 @@ import { StockNodeSDK } from '../../src';
 // Never print request objects, credential-bearing URLs or raw response bodies.
 const sdk = new StockNodeSDK({ useEnvProxy: true, timeout: 10000, retry: { maxRetries: 0 } });
 const sec = { source: 'sec' },
-  em = { source: 'eastmoney' },
-  ts = { source: 'tushare' },
-  fmp = { source: 'fmp' };
+  em = { source: 'eastmoney' };
 const apple = '0000320193-24-000123';
-const liveTushare = it.skipIf(!process.env.TUSHARE_TOKEN?.trim());
-const liveFmp = it.skipIf(!process.env.FMP_API_KEY?.trim());
 afterAll(() => sdk.close());
 
 it('SEC Apple FY2024 10-K reconciles the fiscal interval, USD amounts and accession', async () => {
@@ -40,7 +36,9 @@ it('SEC Apple identity and earnings link filing day to the same annual report', 
   const result = await sdk.company.profile('US:AAPL', { sections: ['identity', 'industry'] }, sec);
   expect(result.item?.issuerId).toBe('SEC:0000320193');
   expect(result.item?.legalName).toMatch(/Apple/i);
-  expect(result.item?.industry).toContainEqual(expect.objectContaining({ scheme: 'SIC', code: '3571' }));
+  expect(result.item?.industry).toContainEqual(
+    expect.objectContaining({ scheme: 'SIC', code: '3571' })
+  );
   const events = await sdk.calendar.events(
     { symbols: ['US:AAPL'], kinds: ['earnings'], startDate: '2024-11-01', endDate: '2024-11-01' },
     sec
@@ -158,7 +156,8 @@ it('Eastmoney compares five sessions and independently recalculates PE percentil
   const p = await sdk.valuation.percentiles('CN:600519', { ...q, minSamples: 5 }, em);
   const sorted = [...values].sort((a, b) => a - b),
     latest = values[4];
-  const rank = (100 * (sorted.indexOf(latest) + sorted.lastIndexOf(latest) + 1)) / (2 * values.length);
+  const rank =
+    (100 * (sorted.indexOf(latest) + sorted.lastIndexOf(latest) + 1)) / (2 * values.length);
   expect(p.items.find((i) => i.field === 'peTTM')).toMatchObject({
     validCount: 5,
     percentilePct: rank,
@@ -190,55 +189,50 @@ it('Eastmoney stock news retains linked sources and timestamp precision', async 
     expect(row.title).toBeTruthy();
     expect(row.url).toMatch(/^https?:\/\//);
     expect(Date.parse(row.publishedAt!)).toBeLessThanOrEqual(Date.now());
-    expect(r.evidence.some((e) => row.evidenceIds.includes(e.id) && e.provider === 'eastmoney')).toBe(
-      true
-    );
+    expect(
+      r.evidence.some((e) => row.evidenceIds.includes(e.id) && e.provider === 'eastmoney')
+    ).toBe(true);
   }
 });
 
-liveTushare('Tushare daily_basic converts total_mv from ten thousands of yuan', async () => {
-  const d = '2026-10-30';
-  const r = await sdk.valuation.history(
-    'CN:600519',
-    { startDate: '2026-10-26', endDate: d, basis: 'provider' },
-    ts
-  );
-  expect(r.items.map((row) => row.tradeDate)).toEqual(
-    [26, 27, 28, 29, 30].map((day) => '2026-10-' + day)
-  );
-  expect(r.items[4]).toMatchObject({
-    tradeDate: d,
-    currency: 'CNY',
-    peTTM: 21.3692,
-    pb: 6.926,
-    psTTM: 10.2272,
-  });
-  expect(r.items[4].marketCap).toBeCloseTo(174017609.128 * 10000, 2);
+it('checks the complete current CSI 300 workbook before paginating', async () => {
+  const rows = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await sdk.indices.constituents(
+      'CN:CSI:000300',
+      { weights: 'required', pageToken },
+      { source: 'csindex' }
+    );
+    rows.push(...page.items);
+    pageToken = page.nextPageToken ?? undefined;
+    expect(rows.length).toBeLessThanOrEqual(300);
+  } while (pageToken);
+  expect(new Set(rows.map((r) => r.nativeSecurityId)).size).toBe(300);
+  expect(rows.every((r) => r.weightDate === rows[0].snapshotDate)).toBe(true);
+  expect(Math.abs(rows.reduce((s, r) => s + r.weightPct!, 0) - 100)).toBeLessThanOrEqual(0.5);
+}, 30000);
+it('checks the public S&P constituent list and distinct share classes', async () => {
+  const codes = new Set<string>();
+  let pageToken: string | undefined;
+  do {
+    const page = await sdk.indices.constituents(
+      'US:SPDJI:SPX',
+      { pageSize: 200, pageToken },
+      { source: 'sp500' }
+    );
+    for (const row of page.items) codes.add(row.nativeSecurityId);
+    pageToken = page.nextPageToken ?? undefined;
+  } while (pageToken);
+  expect(codes.size).toBeGreaterThanOrEqual(500);
+  for (const ticker of ['GOOG', 'GOOGL', 'AAPL', 'BRK.B']) expect(codes.has(ticker)).toBe(true);
 });
-liveTushare(
-  'Tushare CSI 300 matches all IDs, single date and rounded percentage total',
-  async () => {
-    const rows = [];
-    let pageToken: string | undefined;
-    do {
-      const page = await sdk.indices.constituents(
-        'CN:CSI:000300',
-        { on: '2026-09-30', weights: 'required', pageToken },
-        ts
-      );
-      rows.push(...page.items);
-      pageToken = page.nextPageToken ?? undefined;
-      expect(rows.length).toBeLessThanOrEqual(300);
-    } while (pageToken);
-    expect(new Set(rows.map((r) => r.nativeSecurityId)).size).toBe(300);
-    expect(rows.every((r) => r.weightDate === '2026-09-30')).toBe(true);
-    expect(rows.reduce((s, r) => s + r.weightPct!, 0)).toBeCloseTo(100.002, 4);
-    expect(rows.find((r) => r.nativeSecurityId === '600519.SH')?.weightPct).toBeCloseTo(3.178, 3);
-  },
-  30000
-);
-liveFmp('FMP Apple stable profile has the expected identity and trading currency', async () => {
-  const result = await sdk.company.profile('US:AAPL', { sections: ['identity'] }, fmp);
+it('checks Apple company description in the public Nasdaq profile', async () => {
+  const result = await sdk.company.profile(
+    'US:AAPL',
+    { sections: ['identity', 'business'] },
+    { source: 'nasdaq' }
+  );
   expect(result.item?.legalName).toMatch(/Apple/);
-  expect(result.item?.tradingCurrency).toBe('USD');
+  expect(result.item?.description).toBeTruthy();
 });

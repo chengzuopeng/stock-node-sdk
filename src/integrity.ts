@@ -26,8 +26,7 @@ export interface IntegrityIssue {
     | 'empty'
     | 'stale'
     | 'unknown_time'
-    | 'upstream_error'
-    | 'missing_credentials';
+    | 'upstream_error';
   count: number;
   /** A bounded sample of dates, symbols or field names. */
   examples: string[];

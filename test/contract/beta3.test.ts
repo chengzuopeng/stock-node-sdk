@@ -7,12 +7,16 @@ import { NODE_METHOD_SPECS, ALL_NODE_METHOD_SPECS } from '../../src/spec/nodeMet
 import baseline from './beta3.json';
 
 // Captured from the public stock-node-sdk@0.1.0-beta.3 tarball. Descriptive
-// text may evolve, but all original input schemas and tiers must still work.
-it('preserves every published Beta 3 MCP tool, tier and parameter contract', () => {
+// text may evolve, with one explicit retirement of the venue-specific daily feed.
+it('preserves all retained Beta 3 MCP tool, tier and parameter contract', () => {
   const byName = new Map(NODE_MCP_TOOLS.map(tool => [tool.name, tool]));
   expect(byName.size).toBe(NODE_MCP_TOOLS.length);
   for (const [name, tier, hash] of baseline.tools) {
     const tool = byName.get(name);
+    if (name === 'get_us_feed_daily_bars') {
+      expect(tool).toBeUndefined();
+      continue;
+    }
     expect(tool?.tier, name).toBe(tier);
     const schema = JSON.stringify(tool!.inputSchema, (key, value) =>
       key === 'description' ? undefined : value);
@@ -34,6 +38,10 @@ it('preserves SDK paths, CLI flags, defaults and argument mappings from 20970b5'
   expect(names.size).toBe(ALL_NODE_METHOD_SPECS.length);
   for (const [name, digest] of Object.entries(baseline.methods)) {
     const spec = names.get(name);
+    if (name === 'kline.usBars') {
+      expect(spec).toBeUndefined();
+      continue;
+    }
     expect(spec, name).toBeDefined();
     const declaration = JSON.stringify(spec, (key, value) =>
       ['desc', 'mcpDesc', 'summary'].includes(key) ? undefined : value);
@@ -43,7 +51,7 @@ it('preserves SDK paths, CLI flags, defaults and argument mappings from 20970b5'
 
 // The original Node extensions are covered by the hashes above. Their ownership
 // remains local even when stock-sdk no longer carries any Node manifest.
-it('keeps the twenty published Node extensions in the Node registry', () => {
+it('keeps the nineteen retained Node extensions in the Node registry', () => {
   const extensions = NODE_METHOD_SPECS.map((spec) => spec.path.join('.'))
     .filter((name) => Object.hasOwn(baseline.methods, name));
   expect(extensions.sort()).toEqual([
@@ -60,7 +68,6 @@ it('keeps the twenty published Node extensions in the Node registry', () => {
     'financial.forecast',
     'financial.income',
     'financial.indicators',
-    'kline.usBars',
     'macro.fx',
     'macro.series',
     'news.announcements',

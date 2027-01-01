@@ -10,10 +10,10 @@
 [简体中文](README.md) · [Quick start](#quick-start) · [MCP setup](#mcp-setup) · [Playground](#playground) · [Features](#features) · [API reference](website/en/api/index.md) · [Releases](website/en/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**Repository version 0.1.0-beta.5** · 150 SDK methods · 149 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
+**Repository version 0.1.0-beta.5** · 149 SDK methods · 148 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
 <!-- sdk-summary:end -->
 
-For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more providers, keep API keys on the server and retry missing quotes across eligible sources.
+For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more public providers and retry missing quotes across eligible sources without API keys.
 
 [Quotes and bars](website/en/api/quotes-kline.md) · [Indicators, screening and backtesting](website/en/api/analysis.md) · [Request controls](website/en/guide/requests.md)
 
@@ -158,18 +158,18 @@ Open the `127.0.0.1` URL printed by the CLI. Previews use simulated data. Click 
 
 [Market examples](website/en/guide/markets.md) · [Financial and reference data](website/en/api/details.md) · [CLI](website/en/guide/cli.md) · [Research guide in Chinese](docs/research.md) · [Agent tools in Chinese](docs/agent-tools.md)
 
-## Providers and access
+## Public sources and coverage
 
-Try public quotes from Tencent, Sina or Eastmoney. For multi-source queries, the SDK selects providers that support the requested options, including the price adjustment method. `sdk.capabilities.check('kline.history', { market: 'US' })` checks local configuration. Account permissions and historical coverage depend on the provider.
+Built-in sources need no account or API key. The SDK selects eligible providers by market, fields and adjustment. Use `sdk.capabilities.check('macro.series', { series: 'SOFR' })` to inspect local routing. Availability, history and rate limits depend on the provider.
 
-| Optional provider | Example data | Environment variables |
-| --- | --- | --- |
-| Tushare Pro | A-share valuations, index weights, fund holdings | `TUSHARE_TOKEN` |
-| Financial Modeling Prep | Company profiles, news, US market capitalizations | `FMP_API_KEY` |
-| Alpaca | US bars and splits | `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` |
-| FRED | Economic time series | `FRED_API_KEY` |
+| Data | Sources and limits |
+| --- | --- |
+| A shares | Exchange directories, Eastmoney valuations and events, and Sina cumulative factors. Market-wide daily data is limited to the latest verified close |
+| Indices and holdings | Latest CSI weights and constituents, current S&P 500 members, public fund disclosures and SEC 13F. Check scope and weight basis |
+| Hong Kong and US | Eastmoney and Nasdaq profiles, Yahoo split events and recent English news. Use `kline.us` or `kline.history` for US daily bars |
+| FX and macro | ECB, New York Fed, BLS and US Treasury. Built-in series provide current revisions only |
 
-Keep credentials in the caller’s environment. Set `SEC_USER_AGENT` to include valid contact information for SEC requests. Data can be delayed or incomplete. Check each provider’s terms before using, caching or redistributing data. The examples illustrate API usage and do not provide investment advice.
+Set `SEC_USER_AGENT` to include valid contact information for SEC requests. Check provider terms before use, caching or redistribution. Examples are not investment advice. Build from source to try the new feeds.
 
 ## Development and contributions
 

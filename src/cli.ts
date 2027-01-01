@@ -18,7 +18,7 @@ const NODE_GLOBAL_HELP_LINES = [
   '      --source <id[,id]>        强制指定数据源（如 tencent / sina / eastmoney / ths / cnbc / nasdaq / sec / hkexnews）',
   '      --proxy <url[,url]>       HTTP/HTTPS 代理 URL（多个用逗号分隔或重复传参）',
   '      --cache-dir <dir>         启用本地磁盘持久化缓存目录',
-  '      --overseas=false          关闭 CNBC / Nasdaq / SEC / Alpaca / ECB / FRED（默认开启）',
+  '      --overseas=false          关闭海外源，如 SEC、Nasdaq、Yahoo、ECB（默认开启）',
 ] as const;
 
 function readCommaStringList(flag: string, raw: unknown): string[] | undefined {
