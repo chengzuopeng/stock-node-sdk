@@ -111,7 +111,16 @@ it.each(['eastmoney', 'tencent'])(
     const { code, items } = await history(source);
     expect(code).toBe('110022');
     const row = items.find((r) => r.date === date);
-    console.info('NAV', source, items.length, date, row?.nav, row?.accNav);
+    console.info(
+      'NAV',
+      source,
+      items.length,
+      items[0]?.date,
+      items.at(-1)?.date,
+      date,
+      row?.nav,
+      row?.accNav
+    );
     expect(row?.timestamp).toBe(parseMarketTime(date, MARKET_TZ.CN));
     expect(row?.nav).toBeGreaterThan(0);
     expect(row?.accNav).toBeGreaterThanOrEqual(row!.nav!);
@@ -130,6 +139,48 @@ it('Eastmoney ↔ Tencent • 110022 daily unit and cumulative values for Januar
   }
   console.info('NAV common trading dates', a.length);
 }, 90000);
+
+it('Eastmoney ↔ Tencent • 110022 coverage across the full history', async () => {
+  const a = new Map((await history('eastmoney')).items.map((r) => [r.date, r]));
+  const b = new Map((await history('tencent')).items.map((r) => [r.date, r]));
+  const missing = [...a.keys()].filter((d) => !b.has(d));
+  const extra = [...b.keys()].filter((d) => !a.has(d));
+  const common = [...a.keys()].filter((d) => b.has(d));
+  const mismatch = common.filter((d) => {
+    const x = a.get(d)!;
+    const y = b.get(d)!;
+    return x.nav !== y.nav || x.accNav !== y.accNav;
+  });
+  // Keep provider-specific dates. A missing day must never be filled from a
+  // different feed or inferred by carrying forward the previous observation.
+  console.info('NAV dates exclusive to Eastmoney', missing.length, missing.slice(0, 12).join(','));
+  console.info('NAV dates exclusive to Tencent', extra.length, extra.slice(0, 12).join(','));
+  console.info(
+    'NAV shared dates',
+    common.length,
+    'differences',
+    mismatch.length,
+    mismatch.slice(0, 5).join(',')
+  );
+  expect(common.length).toBeGreaterThan(3000);
+  expect(common.length / Math.max(a.size, b.size)).toBeGreaterThan(0.99);
+  expect(mismatch.length).toBe(0);
+}, 90000);
+
+it('Eastmoney ↔ Tencent • 161725 distinguishes unit NAV from cumulative NAV after distributions', async () => {
+  const get = async (source: string) => {
+    const { items } = await sdk.fund.navHistory('161725', { source });
+    const row = items.find((r) => r.date === date);
+    console.info('NAV 161725', source, date, row?.nav, row?.accNav);
+    expect(row?.nav).toBeGreaterThan(0);
+    expect(row?.accNav).toBeGreaterThan(row!.nav!);
+    return row!;
+  };
+  const [a, b] = await Promise.all([get('eastmoney'), get('tencent')]);
+  expect(b.nav).toBeCloseTo(a.nav!, 4);
+  expect(b.accNav).toBeCloseTo(a.accNav!, 4);
+  expect(b.timestamp).toBe(a.timestamp);
+}, 50000);
 
 // https://www.ecb.europa.eu/stats/exchange/eurofxref/shared/pdf/2025/01/20250102.pdf
 it.each(['ecb', 'frankfurter'])(

@@ -235,7 +235,7 @@ const positions = await sdk.holdings.ccass('00700', {
 
 `indices.constituents('US:SPDJI:SPX')` 默认读取当前名单。指定 `on` 时，按[社区维护的历史区间](https://github.com/fja05680/sp500)返回当时交易的代码。纳入日算在内，移出日不算。可查范围从 1996-01-02 到文件最后一次变更日。部分早期日期为估计值，初始成员的纳入日期未知。该源不提供历史权重或公告时间，拒绝 `weights: 'required'` 和 `asOf`。做回测时应考虑后续修订和公告时间缺失带来的偏差。
 
-`mode: 'observed'` 比较起始日快照与区间内的后续快照，返回 `from`、`to`、`added` 和 `removed`。默认的 `announced` 查询使用单独的公开调样记录，可能不完整。中证指数的成分名单与权重文件可能发布于不同日期，需要权重时传入 `weights: 'required'`，并核对 `snapshotDate`。
+`mode: 'observed'` 比较起始日快照与区间内的后续快照，返回 `from`、`to`、`added` 和 `removed`。默认的 `announced` 查询使用单独的公开调样记录，可能不完整。中证指数的成分名单与权重文件可能发布于不同日期，需要权重时传入 `weights: 'required'`，并核对 `snapshotDate`。仅需最新成分时传入 `weights: 'omit'` 读取成分文件。默认优先返回带权重的快照。
 
 ```ts
 const members = await sdk.indices.constituents('US:SPDJI:SPX', {
@@ -247,7 +247,7 @@ const changes = await sdk.indices.changes('US:SPDJI:SPX', {
 const nav = await sdk.fund.navHistory('110022')
 ```
 
-`fund.navHistory(code, route?)` 使用六位基金代码，按北京时间净值日升序返回。东财不可用时转向腾讯。腾讯的单位净值 `nav` 和累计净值 `accNav` 按基金计价币种计，时间戳取北京时间当日零点。`name`、`dailyReturn` 为 `null`，`unitMoney` 为空字符串。需要日增长率时可用 `{ requiredFields: ['dailyReturn'] }` 限定来源。
+`fund.navHistory(code, route?)` 使用六位基金代码，按北京时间净值日升序返回。东财不可用时转向腾讯。腾讯的单位净值 `nav` 和累计净值 `accNav` 按基金计价币种计，时间戳取北京时间当日零点。`name`、`dailyReturn` 为 `null`，`unitMoney` 为空字符串。需要日增长率时可用 `{ requiredFields: ['dailyReturn'] }` 限定来源。两源覆盖的历史日期可能不同。SDK 保留所选来源实际提供的日期，不跨源拼接或补齐缺失日期。可通过 `sdk.withMeta(() => sdk.fund.navHistory('110022'))` 查看所用来源。
 
 ## 汇率与宏观数据
 

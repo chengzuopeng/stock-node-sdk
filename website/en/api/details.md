@@ -235,7 +235,7 @@ const positions = await sdk.holdings.ccass('00700', {
 
 `indices.constituents('US:SPDJI:SPX')` reads the current list by default. Pass `on` to look up tickers in the [community interval file](https://github.com/fja05680/sp500). The start date is inclusive and the exit date exclusive. Coverage starts on 1996-01-02 and ends on the last recorded change. The initial members have unknown entry dates, and some early change dates are estimates. The file lacks weights and announcement timestamps. Requests for required weights or `asOf` are rejected. Backtests should account for retrospective revisions.
 
-Use `mode: 'observed'` to compare the opening snapshot with subsequent snapshots in the window. Each difference has `from`, `to`, `added` and `removed` fields. The default `announced` mode uses a separate, partial record of public changes. CSI membership and weight files can carry different dates. For weights, specify `weights: 'required'` and check `snapshotDate`.
+Use `mode: 'observed'` to compare the opening snapshot with subsequent snapshots in the window. Each difference has `from`, `to`, `added` and `removed` fields. The default `announced` mode uses a separate, partial record of public changes. CSI membership and weight files can carry different dates. For weights, specify `weights: 'required'` and check `snapshotDate`. For the latest membership file use `weights: 'omit'`. The default query prefers a weighted snapshot.
 
 ```ts
 const members = await sdk.indices.constituents('US:SPDJI:SPX', {
@@ -247,7 +247,7 @@ const changes = await sdk.indices.changes('US:SPDJI:SPX', {
 const nav = await sdk.fund.navHistory('110022')
 ```
 
-`fund.navHistory(code, route?)` takes a six-digit code and returns NAV in ascending Shanghai date order. Tencent backs up Eastmoney with unit and cumulative NAV in the fund currency. Tencent timestamps use midnight in Shanghai. The fields `name` and `dailyReturn` are `null` and `unitMoney` is empty. Use `{ requiredFields: ['dailyReturn'] }` to select a source that supplies daily returns.
+`fund.navHistory(code, route?)` takes a six-digit code and returns NAV in ascending Shanghai date order. Tencent backs up Eastmoney with unit and cumulative NAV in the fund currency. Tencent timestamps use midnight in Shanghai. The fields `name` and `dailyReturn` are `null` and `unitMoney` is empty. Use `{ requiredFields: ['dailyReturn'] }` to select a source that supplies daily returns. Dates can differ across providers. The SDK preserves the selected feed’s dates without merging histories or filling gaps. Inspect the provider with `sdk.withMeta(() => sdk.fund.navHistory('110022'))`.
 
 ## FX and macroeconomic data
 
