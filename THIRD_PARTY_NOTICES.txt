@@ -22,3 +22,14 @@ The community list and selected changes are derived from Wikipedia contributors.
 The SDK extracts symbols, dates and change descriptions. It does not bundle the data.
 Data license: Creative Commons Attribution-ShareAlike 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
+
+S&P 500 ticker intervals (retrieved at runtime)
+https://github.com/fja05680/sp500
+Maintained by Farrell J. Aultman and contributors.
+https://github.com/fja05680/sp500/blob/master/LICENSE
+The SDK reconstructs membership by date without bundling the interval file.
+
+Annual observations (retrieved at runtime)
+World Bank, World Development Indicators
+https://databank.worldbank.org/source/world-development-indicators
+https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets

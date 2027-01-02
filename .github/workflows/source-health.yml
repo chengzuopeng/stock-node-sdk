@@ -1,4 +1,5 @@
 name: Daily market data checks
+run-name: ${{ inputs.public_coverage && 'Public feed reconciliation' || inputs.reference_coverage && 'Reference data reconciliation' || 'Market health check' }} · ${{ github.ref_name }}
 on:
   schedule:
     - cron: '23 9 * * 1-5'
@@ -8,13 +9,17 @@ on:
         description: Check public feeds and reconcile fields (downloads the full TDX archive)
         type: boolean
         default: false
+      reference_coverage:
+        description: Check index membership, fund NAV, FX and macro data only
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: source-health-${{ github.ref }}
 jobs:
   check:
-    if: ${{ !inputs.public_coverage }}
+    if: ${{ !inputs.public_coverage && !inputs.reference_coverage }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -46,7 +51,12 @@ jobs:
           retention-days: 30
 
   public-coverage:
-    if: github.event_name == 'workflow_dispatch' && inputs.public_coverage
+    if: github.event_name == 'workflow_dispatch' && (inputs.public_coverage || inputs.reference_coverage)
+    # Retry a failing group without downloading the archive or probing healthy feeds again.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.public_coverage && '["daily","public","reference"]' || '["reference"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -62,15 +72,16 @@ jobs:
       - name: Check individual providers and reconcile public fields
         env:
           RUN_INTEGRATION: '1'
-          RUN_TDX_ARCHIVE: '1'
+          RUN_TDX_ARCHIVE: ${{ matrix.suite == 'daily' && '1' || '0' }}
+          SUITE: ${{ matrix.suite }}
         run: |
-          pnpm exec vitest run test/integration/publicCoverage.int.test.ts \
+          pnpm exec vitest run "test/integration/${SUITE}Coverage.int.test.ts" \
             --reporter=verbose --reporter=json --outputFile.json="$RUNNER_TEMP/coverage.json"
       - name: Report each result without publishing upstream payloads
         if: always()
         run: |
           if [[ -f "$RUNNER_TEMP/coverage.json" ]]; then
-            jq -r '"## Public market data", "", "| Check | Result |", "| --- | --- |",
+            jq -r --arg suite "${{ matrix.suite }}" '"## Public market data · \($suite)", "", "| Check | Result |", "| --- | --- |",
               (.testResults[].assertionResults[] | "| \(.title) | \(.status) |")' \
               "$RUNNER_TEMP/coverage.json" >> "$GITHUB_STEP_SUMMARY"
           fi

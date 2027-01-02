@@ -35,6 +35,8 @@ export type ProviderName =
   | 'bls'
   | 'baidu'
   | 'ecb'
+  | 'frankfurter'
+  | 'worldbank'
   | 'xueqiu'
   | 'linkdiary'
   | 'unknown';
@@ -216,7 +218,7 @@ export function inferProviderFromUrl(
     const host = new URL(url).hostname.toLowerCase();
     if (host === 'basic.10jqka.com.cn' || host === 'dq.10jqka.com.cn') return 'ths';
     if (host.includes('eastmoney.com')) return 'eastmoney';
-    if (host.includes('gtimg.cn')) return 'tencent';
+    if (host.includes('gtimg.cn') || host === 'stockjs.finance.qq.com') return 'tencent';
     if (host.includes('sina.com.cn') || host.includes('sinajs.cn') || host.includes('sina.cn')) {
       return 'sina';
     }
@@ -231,13 +233,15 @@ export function inferProviderFromUrl(
     if (host === 'api.bls.gov') return 'bls';
     if (host === 'home.treasury.gov') return 'treasury';
     if (host === 'en.wikipedia.org') return 'wikipedia';
-    if (host === 'raw.githubusercontent.com' && new URL(url).pathname.startsWith('/datasets/s-and-p-500-companies/')) return 'sp500';
+    if (host === 'raw.githubusercontent.com' && /^\/(datasets\/s-and-p-500-companies|fja05680\/sp500)\//.test(new URL(url).pathname)) return 'sp500';
     if (host === 'www.cnindex.com.cn') return 'cnindex';
     if (host === 'oss-ch.csindex.com.cn') return 'csindex';
     if (['query.sse.com.cn', 'www.szse.cn', 'www.bse.cn'].includes(host)) return 'exchanges';
     if (host.includes('nasdaq.com')) return 'nasdaq';
     if (host.includes('sec.gov')) return 'sec';
     if (host === 'data-api.ecb.europa.eu') return 'ecb';
+    if (host === 'api.frankfurter.dev') return 'frankfurter';
+    if (host === 'api.worldbank.org') return 'worldbank';
     if (host.includes('xueqiu.com')) return 'xueqiu';
     if (host.includes('linkdiary.cn')) return 'linkdiary';
   } catch {

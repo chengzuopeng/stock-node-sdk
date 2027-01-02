@@ -135,7 +135,9 @@ it('accepts only an exact post-close snapshot in yuan and shares, never a stale 
 
 it('joins the previous factor to actual unadjusted trading dates without filling suspensions or executing JS', async () => {
   const sdk = client();
-  const history = vi.fn(async () => [date, '2025-01-16'].map((d) => ({ date: d, code: '600519' })));
+  const history = vi.fn(async (_: { options: { adjust: string } }) =>
+    [date, '2025-01-16'].map((d) => ({ date: d, code: '600519' }))
+  );
   sdk.registerAdapter({
     id: 'eastmoney:kline.cn.history',
     capability: 'kline.cn.history',
@@ -263,7 +265,7 @@ it('retains multiple share classes and rejects incomplete S&P lists and historic
   const data = await sdk.indices.constituents(id);
   expect(data.coverage.observed).toBe(501);
   expect(data.items[0]).toMatchObject({ weightPct: null, includedOn: '2020-01-01' });
-  await expect(sdk.indices.constituents(id, { on: date })).rejects.toThrow();
+  await expect(sdk.indices.constituents(id, { on: date, asOf: date })).rejects.toThrow();
   await expect(sdk.indices.constituents(id, { weights: 'required' })).rejects.toThrow();
   symbols.shift();
   symbols.shift();
@@ -316,4 +318,88 @@ it('compares two dated Shenzhen workbooks without inventing an announcement date
       effectiveDate: null,
     },
   ]);
+});
+
+it.each([
+  ['000510', 'A500', 500],
+  ['000688', 'STAR 50', 50],
+] as const)(
+  'discovers %s and joins its published percentage weights by mainland symbol',
+  async (code, query, count) => {
+    const sdk = client();
+    const id = 'CN:CSI:' + code;
+    const list = await sdk.indices.list({ market: 'CN', query });
+    expect(list.items.map((row) => row.indexId)).toEqual([id]);
+    for (const capability of ['reference.indexWeights', 'indices.constituents']) {
+      expect(sdk.capabilities.check(capability, { indexId: id }).providers).toEqual(['csindex']);
+    }
+    const rows = Array.from({ length: count }, (_, i) => [
+      '20250113',
+      code,
+      '',
+      '',
+      String((count === 50 ? 688001 : 600001) + i),
+      '',
+      '',
+      '',
+      '',
+      100 / count,
+    ]);
+    server.use(
+      http.get(
+        'https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/file/autofile/closeweight/' +
+          code +
+          'closeweight.xls',
+        () => workbook([Array(10).fill('Header'), ...rows])
+      )
+    );
+    const members = await sdk.indices.constituents(id, { on: date, weights: 'required' });
+    expect(members.coverage).toMatchObject({ expected: count, observed: count });
+    const weights = await sdk.reference.indexWeights(code + '.CSI', range);
+    expect(weights).toHaveLength(count);
+    expect(weights[0]).toMatchObject({
+      index: code + '.CSI',
+      weight: members.items[0].weightPct,
+      symbol: members.items[0].nativeSecurityId,
+      tradeDate: date,
+    });
+    rows[0][9] = 100 / count + 'invalid';
+    await expect(sdk.reference.indexWeights(code, range)).rejects.toMatchObject({
+      code: 'UPSTREAM_ERROR',
+    });
+    rows[0][9] = 100 / count;
+    rows[0][1] = '000300';
+    await expect(sdk.indices.constituents(id, { on: date, weights: 'required' })).rejects.toThrow();
+  }
+);
+
+it('uses the dated CSI member list for optional weights when the weight file is missing', async () => {
+  const sdk = client();
+  const id = 'CN:CSI:000688';
+  const base = 'https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/file/autofile/';
+  const rows = Array.from({ length: 50 }, (_, i) => [
+    '20250113',
+    '000688',
+    '',
+    '',
+    String(688001 + i),
+    '',
+    '',
+    '',
+    '',
+  ]);
+  const members = vi.fn(() => workbook([Array(9).fill('Header'), ...rows]));
+  server.use(
+    http.get(
+      base + 'closeweight/000688closeweight.xls',
+      () => new HttpResponse(null, { status: 404 })
+    ),
+    http.get(base + 'cons/000688cons.xls', members)
+  );
+  await expect(sdk.indices.constituents(id, { on: date, weights: 'required' })).rejects.toThrow();
+  expect(members).not.toHaveBeenCalled();
+  const page = await sdk.indices.constituents(id, { on: date });
+  expect(page.items).toHaveLength(50);
+  expect(page.items[0]).toMatchObject({ snapshotDate: date, weightPct: null, weightDate: null });
+  await expect(sdk.indices.constituents(id, { on: '2025-01-10' })).rejects.toThrow();
 });

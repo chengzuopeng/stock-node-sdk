@@ -28,7 +28,7 @@ try {
 
 - `maxRetries` counts retries after the initial attempt. Zero disables retries while allowing failover. Pass `{ source: 'tencent' }` on routed calls to pin a source.
 - `requestsPerSecond` sets the token refill rate and `maxBurst` caps bursts. Reduce concurrency and request frequency when throttled.
-- `failureThreshold` consecutive failures trip the breaker. Probes resume after `resetTimeout` milliseconds. Use `providerPolicies` to override settings or `routing.disabledProviders` to disable sources.
+- `failureThreshold` consecutive failures trip the breaker. Probes resume after `resetTimeout` milliseconds. Use `providerPolicies` to override settings or `routing.disabledProviders` to disable sources. An explicit `source` cannot re-enable providers disabled by this setting or by `overseas: false`.
 - `financialTTL` and `corporateTTL` are in milliseconds and default to six hours. These settings apply to cacheable financial and company data. For quotes, see [freshness](/en/guide/quality). Memory storage lasts only for this process.
 
 ## Reuse services and parsers

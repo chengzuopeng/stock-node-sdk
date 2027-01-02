@@ -5,7 +5,10 @@ import { InvalidArgumentError } from '../core';
 import type { RouteOptions, SourceRouter } from '../router';
 import { isAShareCode } from '../symbols/infer';
 import { normalizeSymbol } from '../symbols';
+import type { FundNavHistory } from '../types';
 import type {
+  AnnualIndicatorsOptions,
+  AnnualObservation,
   AdjustmentFactor,
   CnDailySnapshot,
   CnHistoryOptions,
@@ -278,6 +281,47 @@ export class NodeDataService {
         );
       })
       .sort((a, b) => (actionDate(b) ?? '').localeCompare(actionDate(a) ?? ''));
+  }
+
+  async fundNavHistory(code: string, route?: RouteOptions): Promise<FundNavHistory> {
+    check(typeof code === 'string' && /^\d{6}$/.test(code), 'Expected a six-digit fund code');
+    return this.router.execute('fund.navHistory', { code }, { ...route, strictCapabilities: true });
+  }
+
+  async indicators(
+    options: AnnualIndicatorsOptions,
+    route?: RouteOptions
+  ): Promise<AnnualObservation[]> {
+    check(
+      options && typeof options === 'object' && !('asOf' in options),
+      'Annual indicators only support the current revision'
+    );
+    const { economies, indicator, startYear, endYear } = options;
+    check(
+      Array.isArray(economies) &&
+        economies.length > 0 &&
+        economies.length <= 10 &&
+        economies.every(
+          (code) =>
+            typeof code === 'string' && /^[A-Za-z]{3}$/.test(code) && code.toLowerCase() !== 'all'
+        ),
+      'Expected 1–10 three-letter economy codes'
+    );
+    check(
+      Number.isInteger(startYear) &&
+        Number.isInteger(endYear) &&
+        startYear >= 1960 &&
+        startYear <= endYear &&
+        endYear <= new Date().getUTCFullYear() &&
+        endYear - startYear < 50,
+      'Request up to 50 years between 1960 and the current year'
+    );
+    const codes = [...new Set(economies.map((code) => code.toUpperCase()))];
+    return this.router.execute(
+      'macro.indicators',
+      { economies: codes, indicator, startYear, endYear },
+      { ...route, strictCapabilities: true }
+    );
   }
 
   async fx(options: FxRatesOptions, route?: RouteOptions): Promise<FxRate[]> {

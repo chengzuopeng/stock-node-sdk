@@ -178,7 +178,7 @@ console.log(sessions, data, trace?.coverage);
 |---|---|
 | `batch.cnDaily({ tradeDate, exchange?, includeValuation? }, route?)` | 东方财富最新收盘截面。不复权 OHLC，成交量以股计，成交额和市值以元计，换手率为百分比。交易日必须与每条成交记录一致。`includeValuation: false` 只取行情。 |
 | `reference.securities(options?, route?)` | 沪深北上市名录、沪深退市名录和深市暂停上市名录。`activeOn` 按已知上市日至退市前一日过滤，不回溯更名、上市状态变化或已退市的北交所股票。 |
-| `reference.indexWeights(index, { startDate, endDate }, route?)` | 沪深 300 或中证 500 最新权重文件，深证成指（399001.SZ）按国证历史文件返回。查询区间须包含实际快照日，权重单位为百分比，不回填历史。 |
+| `reference.indexWeights(index, { startDate, endDate }, route?)` | 沪深 300、中证 500、中证 A500（000510.SH）、科创 50（000688.SH）最新权重文件，深证成指（399001.SZ）按国证历史文件返回。查询区间须包含实际快照日，权重单位为百分比，不回填历史。 |
 | `corporate.actions(symbol, { type, startDate?, endDate? }, route?)` | `dividend` 支持三地分红，每股计。`repurchase` 和 `shareChange` 走东财 A 股披露，`rights` 走新浪 A 股配股表，`split` 走 Yahoo Finance 美股拆合股。拆合股比例表示每一旧股兑换的新股数。回购按公告日过滤，其他类型优先按生效日。 |
 | `corporate.adjustmentFactors(symbol, options?, route?)` | 新浪后复权累计因子，按实际交易日升序排列。缺少起始因子时拒绝计算。 |
 
@@ -231,13 +231,51 @@ const positions = await sdk.holdings.ccass('00700', {
 - `company.disclosures` 分别通过巨潮资讯、披露易和 SEC EDGAR 查询 A 股、港股和美股公司公告，按披露日倒序返回原文链接。A 股代码须与交易所匹配。例如平安银行使用 `000001.SZ`，传入上证指数 `000001.SH` 会报参数错误。最长 366 天，每页 1 至 50 条，页码乘页长不超过 1000。巨潮资讯和 SEC 仅返回日期，`timePrecision` 为 `date`，`timestamp` 为 `null`。若披露易给出具体时间，`timestamp` 为对应的 UTC 毫秒时间戳。披露日可能晚于财务报告期末。
 - `holdings.ccass` 使用港交所公开的持股日期。以股计，`percent` 用百分数，`changeShares` 为查询日减对比日。只按参与者编号匹配，缺失任一日记录时差额为 `null`。托管参与者可能代表多个客户，持股差额不能直接解释为净买入额。
 
+## 指数历史成分与基金净值
+
+`indices.constituents('US:SPDJI:SPX')` 默认读取当前名单。指定 `on` 时，按[社区维护的历史区间](https://github.com/fja05680/sp500)返回当时交易的代码。纳入日算在内，移出日不算。可查范围从 1996-01-02 到文件最后一次变更日。部分早期日期为估计值，初始成员的纳入日期未知。该源不提供历史权重或公告时间，拒绝 `weights: 'required'` 和 `asOf`。做回测时应考虑后续修订和公告时间缺失带来的偏差。
+
+`mode: 'observed'` 比较起始日快照与区间内的后续快照，返回 `from`、`to`、`added` 和 `removed`。默认的 `announced` 查询使用单独的公开调样记录，可能不完整。中证指数的成分名单与权重文件可能发布于不同日期，需要权重时传入 `weights: 'required'`，并核对 `snapshotDate`。仅需最新成分时传入 `weights: 'omit'` 读取成分文件。默认优先返回带权重的快照。
+
+```ts
+const members = await sdk.indices.constituents('US:SPDJI:SPX', {
+  on: '2020-12-21', weights: 'omit', pageSize: 200
+})
+const changes = await sdk.indices.changes('US:SPDJI:SPX', {
+  startDate: '2020-12-18', endDate: '2020-12-21', mode: 'observed'
+})
+const nav = await sdk.fund.navHistory('110022')
+```
+
+`fund.navHistory(code, route?)` 使用六位基金代码，按北京时间净值日升序返回。东财不可用时转向腾讯。腾讯的单位净值 `nav` 和累计净值 `accNav` 按基金计价币种计，时间戳取北京时间当日零点。`name`、`dailyReturn` 为 `null`，`unitMoney` 为空字符串。需要日增长率时可用 `{ requiredFields: ['dailyReturn'] }` 限定来源。SDK 会逐条检查 `items` 中的必填字段，例如某一天的 `dailyReturn` 为 `null` 时，该来源就无法满足这次请求。两源覆盖的历史日期可能不同。SDK 保留所选来源实际提供的日期，不跨源拼接或补齐缺失日期。可通过 `sdk.withMeta(() => sdk.fund.navHistory('110022'))` 查看所用来源。
+
 ## 汇率与宏观数据
 
-`macro.fx({ base, quote, startDate, endDate }, route?)` 返回每单位 `base` 对应的 `quote` 数量。交叉汇率用 ECB 同日欧元基准数据计算，两侧数据齐备时才返回该日。`macro.series` 只返回当前修订值，内置源拒绝 `asOf`。日度 EFFR、SOFR 来自[纽约联储](https://markets.newyorkfed.org/static/docs/markets-api.html)，DGS2、DGS10 使用[美国财政部](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed)公布的 2 年、10 年期国债收益率。利率以百分比计。[BLS](https://www.bls.gov/developers/api_signature.htm) 的季调月度数据用月初标记，UNRATE 为失业率百分比，CPIAUCSL 是消费价格指数（1982–1984 年为 100），PAYEMS 为非农就业人数，单位为千人。默认从结束日前 365 天开始，单次最多跨 10 个自然年。
+`macro.fx({ base, quote, startDate, endDate }, route?)` 返回每单位 `base` 对应的 `quote` 数量。交叉汇率用 ECB 同日欧元基准数据计算，两侧数据齐备时才返回该日。直连失败或返回空集时通过 [Frankfurter](https://frankfurter.dev/) 查询 ECB 数据。两条汇率均取自同一个接口。
+
+`macro.series` 只返回当前修订值，内置源拒绝 `asOf`。日度 EFFR、SOFR 来自[纽约联储](https://markets.newyorkfed.org/static/docs/markets-api.html)，[美国财政部](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed)国债收益率支持 1、2、3、4、6 个月（如 DGS3MO）和 1、2、3、5、7、10、20、30 年（如 DGS30）。利率以百分比计。[BLS](https://www.bls.gov/developers/api_signature.htm) 的季调月度数据用月初标记，UNRATE 为失业率百分比，CPIAUCSL 是消费价格指数（1982–1984 年为 100），PAYEMS 为非农就业人数，单位为千人。默认从结束日前 365 天开始，单次最多跨 10 个自然年。
 
 ```ts
 const fx = await sdk.macro.fx({ base: 'USD', quote: 'CNY', startDate: '2024-11-25', endDate: '2024-11-29' });
 const daily = await sdk.macro.series('SOFR', { startDate: '2025-01-13', endDate: '2025-01-17' });
+```
+
+### 世界银行年度指标
+
+`macro.indicators` 使用[世界银行 WDI](https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api-documentation) 当前修订值。每次查询一个指标，支持 1 至 10 个三字母经济体代码。起止年份都包含在内，从 1960 年开始，最多 50 年。结果按经济体、年份升序排列。缺失值为 `null`，`updatedOn` 表示数据集更新时间。历史发布版本和 `asOf` 不可用。
+
+| 指标 | 含义 | 单位 |
+|---|---|---|
+| `NY.GDP.MKTP.CD` | 按现价计的 GDP | 美元 |
+| `NY.GDP.MKTP.KD.ZG` | 实际 GDP 年增长率 | % |
+| `FP.CPI.TOTL.ZG` | 消费价格年涨幅 | % |
+| `SP.POP.TOTL` | 总人口 | 人 |
+
+```ts
+const growth = await sdk.macro.indicators({
+  economies: ['CHN', 'HKG', 'USA'], indicator: 'NY.GDP.MKTP.KD.ZG',
+  startYear: 2020, endYear: 2023
+})
 ```
 
 ## `StockNodeSDKOptions` 构造配置摘要
@@ -246,7 +284,7 @@ const daily = await sdk.macro.series('SOFR', { startDate: '2025-01-13', endDate:
 
 | 选项 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `overseas` | 开启或关闭海外公开源，包括 SEC、Nasdaq、Yahoo、ECB、纽约联储、BLS、美国财政部及标普公开数据集。 |
+| `overseas` | `boolean` | `true` | 开启或关闭海外公开源，包括 SEC、Nasdaq、Yahoo、ECB、Frankfurter、世界银行、纽约联储、BLS、美国财政部及标普公开数据集。 |
 | `secUserAgent` | `string` | 内置合规 UA | 访问 SEC EDGAR 官方接口的自定义合规 `User-Agent` |
 | `proxy` | `ProxyConfig` | — | 单代理 URL、代理池数组或按 URL 动态解析函数 |
 | `useEnvProxy` | `boolean` | `false` | 是否读取环境变量 `HTTP_PROXY` / `HTTPS_PROXY` |

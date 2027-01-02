@@ -1,4 +1,4 @@
-import { toNumberSafe } from '../core';
+import { HttpError, toFiniteNumberOrNull } from '../core';
 import { isoDate } from '../dateRange';
 import type { IndexWeight, IndexWeightsOptions } from '../dataTypes';
 import { localDate, valid, check } from '../research/common';
@@ -8,9 +8,13 @@ import type { NodeHttpClient } from '../transport/nodeHttpClient';
 import { exchangeDate, mainland, sheet } from './exchangeFiles';
 import { adapter } from './research';
 import { publicTables } from './publicTables';
+import { csvCells } from './csv';
+import { historicalSp500, sp500Start } from './sp500History';
 
 const sizes = new Map([
   ['000300', 300],
+  ['000510', 500],
+  ['000688', 50],
   ['000905', 500],
 ]);
 const sp = 'US:SPDJI:SPX';
@@ -46,7 +50,7 @@ async function csi(
       'Mixed CSI snapshot'
     );
     const stock = mainland(r[4]);
-    const weight = weighted ? toNumberSafe(r[9]?.replace(/%$/, '')) : null;
+    const weight = weighted ? toFiniteNumberOrNull(r[9]?.trim().replace(/%$/, '')) : null;
     valid(!weighted || (weight !== null && weight >= 0), 'Invalid CSI weight');
     return {
       security: {
@@ -97,7 +101,7 @@ async function shenzhenIndex(client: NodeHttpClient, startDate: string, endDate:
     valid(date, 'Invalid SZSE snapshot date');
     if (date < startDate || date > endDate) continue;
     const stock = mainland(r[c]);
-    const weight = toNumberSafe(r[w]?.replace(/%$/, ''));
+    const weight = toFiniteNumberOrNull(r[w]?.trim().replace(/%$/, ''));
     valid(stock.exchange === 'SZSE' && weight !== null && weight >= 0, 'Invalid SZSE component');
     const snapshot: IndexSnapshot = groups.get(date) ?? {
       indexId: cniId,
@@ -133,23 +137,17 @@ async function shenzhenIndex(client: NodeHttpClient, startDate: string, endDate:
   return [...groups.values()].sort((a, b) => a.snapshotDate.localeCompare(b.snapshotDate));
 }
 
-// Parse quoted company names without coercing numeric identifiers or share classes.
-function fields(line: string) {
-  return Array.from((',' + line).matchAll(/,(?:"((?:[^"]|"")*)"|([^,]*))/g), ([, quoted, text]) =>
-    quoted === undefined ? text : quoted.replaceAll('""', '"')
-  );
-}
 async function membersUS(client: NodeHttpClient): Promise<IndexSnapshot> {
   const raw = await client.get<string>(csv, { provider: 'sp500', hostFallback: false });
   const [first, ...lines] = raw.trim().split(/\r?\n/);
-  const header = fields(first),
+  const header = csvCells(first),
     ticker = header.indexOf('Symbol'),
     cik = header.indexOf('CIK'),
     added = header.indexOf('Date added');
   valid(ticker >= 0 && cik >= 0 && added >= 0, 'Unexpected S&P 500 columns');
   const issuers = new Set<string>();
   const members = lines.map((line) => {
-    const cells = fields(line),
+    const cells = csvCells(line),
       code = cells[ticker];
     valid(
       cells.length === header.length && /^[A-Z][A-Z0-9.-]*$/.test(code) && /^\d+$/.test(cells[cik]),
@@ -214,7 +212,7 @@ export function publicIndices(client: NodeHttpClient) {
     provider: 'csindex',
     priority: 10,
     providedFields: new Set(['symbol', 'tradeDate', 'weight']),
-    supports: ({ index }) => /^(000300|000905)\.(SH|CSI)$/.test(index),
+    supports: ({ index }) => sizes.has(index.slice(0, 6)) && /^\d{6}\.(SH|CSI)$/.test(index),
     async fetch({ index, options }) {
       const snap = await csi(client, index.slice(0, 6), true);
       check(
@@ -265,21 +263,27 @@ export function publicIndices(client: NodeHttpClient) {
       ['security', 'weightPct'],
       (q) =>
         q.market === 'CN' &&
-        /^CN:CSI:(000300|000905)$/.test(q.indexId ?? '') &&
+        q.indexId?.startsWith('CN:CSI:') === true &&
+        sizes.has(q.indexId.slice(7)) &&
         !q.asOf &&
         q.mode !== 'observed',
       async (q) => {
         const code = q.indexId!.split(':')[2];
-        const snapshot = await csi(client, code, q.weights !== 'omit');
-        // A membership file can cover a different day. Return it without weights
-        // if and only if the weighted file cannot satisfy this date range.
-        if (
-          q.weights === 'optional' &&
-          (snapshot.snapshotDate < q.startDate! || snapshot.snapshotDate > q.endDate!)
-        ) {
-          return [await csi(client, code, false)];
+        if (q.weights === 'omit') return [await csi(client, code, false)];
+        try {
+          const snapshot = await csi(client, code, true);
+          if (
+            q.weights === 'required' ||
+            (snapshot.snapshotDate >= q.startDate! && snapshot.snapshotDate <= q.endDate!)
+          )
+            return [snapshot];
+        } catch (error) {
+          // A missing publication can be covered by the membership list.
+          // Never hide a corrupt workbook, cancellation or a required weight.
+          if (q.weights !== 'optional' || !(error instanceof HttpError && error.status === 404))
+            throw error;
         }
-        return [snapshot];
+        return [await csi(client, code, false)];
       }
     ),
     adapter<IndexSnapshot>(
@@ -289,11 +293,12 @@ export function publicIndices(client: NodeHttpClient) {
       (q) =>
         q.market === 'US' &&
         q.indexId === sp &&
-        !q.on &&
+        (!q.on || q.on >= sp500Start) &&
+        (q.mode !== 'observed' || !q.startDate || q.startDate >= sp500Start) &&
         !q.asOf &&
-        q.mode !== 'observed' &&
         q.weights !== 'required',
-      async () => [await membersUS(client)]
+      async (q) =>
+        q.on || q.mode === 'observed' ? historicalSp500(client, q) : [await membersUS(client)]
     ),
     adapter<IndexChange>(
       'wikipedia',

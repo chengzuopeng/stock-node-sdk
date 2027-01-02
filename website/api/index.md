@@ -1,6 +1,6 @@
 # API 索引
 
-153 个 SDK 方法与 CLI 命令 · 152 个 MCP 工具 · 默认启用 37 个
+154 个 SDK 方法与 CLI 命令 · 153 个 MCP 工具 · 默认启用 37 个
 
 将命令接在 `stock-node-sdk` 后面。星号表示必填选项，用 `--help` 查看取值。
 
@@ -124,15 +124,15 @@ SDK | 功能 | CLI | MCP
 `sdk.valuation.percentiles` | 估值历史分位，返回可比样本、覆盖率及拒算原因。 | `valuation percentiles <symbol> --startDate --endDate --years --minSamples --allowPartialWindow --fields --basis --frequency --asOf` | `get_valuation_percentiles`
 `sdk.calendar.events` | 多证券业绩、分红、解禁及停复牌日历。日期为当地日期，现金按每股原币。 | `calendar events --symbols* --startDate* --endDate* --asOf --kinds --dateRole --includeEstimated --includeCancelled --pageSize --pageToken` | `get_calendar_events`
 `sdk.indices.list` | 列出市场已登记的指数、编制方和别名。目录不保证权重可用。 | `indices list --market* --family --query --pageSize --pageToken` | `list_indices`
-`sdk.indices.constituents` | 指数成员快照及百分数权重。只向前匹配，返回实际日期。 | `indices constituents <indexId> --on --asOf --match --maxLagDays --weights --pageSize --pageToken` | `get_index_constituents`
+`sdk.indices.constituents` | 指数成员快照及百分数权重。标普 500 指定 on 按生效日回溯至 1996-01-02，不提供历史权重或公告时点 asOf。 | `indices constituents <indexId> --on --asOf --match --maxLagDays --weights --pageSize --pageToken` | `get_index_constituents`
 `sdk.indices.changes` | 公告调仓与相邻完整快照间的增删。观察区间不代表确定的生效日。 | `indices changes <indexId> --startDate* --endDate* --asOf --mode --pageSize --pageToken` | `get_index_changes`
 `sdk.holdings.filings` | 按披露日查询基金或 13F 管理人文件。报告期和提交日期独立。 | `holdings filings <holderId> --startDate* --endDate* --asOf --form --pageSize --pageToken` | `list_holding_filings`
 `sdk.holdings.positions` | 单份文件原始持仓、股数或本金、市场价值和币种。未知单位留空。 | `holdings positions <filingId> --securityClass --pageSize --pageToken` | `get_holding_positions`
 `sdk.holdings.bySecurity` | 在指定机构样本内按期末和可见版本查找持仓，无法确认不等于清仓。 | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
 `sdk.news.stock` | 按证券检索去重报道，保留媒体、原文、关联证券和更正。 | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
 `sdk.capabilities.list` | 离线列出已注册能力与启用的公开来源 | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合与本地健康度 | `capabilities describe <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
-`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
+`sdk.capabilities.describe` | 查询能力的源、字段、复权和周期组合与本地健康度 | `capabilities describe <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --indicator --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | 按市场、周期、复权等条件判断本地能否路由，不请求上游 | `capabilities check <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --indicator --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | 跨市场批量行情，按请求顺序返回报价和缺失标的 | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | 按市场查询历史 K 线，默认严格前复权 | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | 三地 1/5/15/30/60 分钟线，默认不复权，量为股，金额为交易币种 | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
@@ -156,8 +156,9 @@ SDK | 功能 | CLI | MCP
 `sdk.holdings.ccass` | 查询港股 CCASS 参与者持股及两日变动，按参与者编号匹配 | `holdings ccass <symbol> --date* --compareDate --participantId` | `get_ccass_holdings`
 `sdk.batch.cnDaily` | A 股最近一次收盘快照与同日估值，逐条核验交易日 | `batch cnDaily --tradeDate* --exchange --includeValuation` | `get_cn_daily_snapshot`
 `sdk.reference.securities` | 交易所公布的 A 股名录，含沪深退市、深市暂停上市及北交所在市证券 | `reference securities --exchange --activeOn --status` | `get_security_master`
-`sdk.reference.indexWeights` | 沪深 300、中证 500 最新权重与深证成指定期权重，按文件实际日期过滤 | `reference indexWeights <index> --startDate* --endDate*` | `get_index_constituent_weights`
+`sdk.reference.indexWeights` | 沪深 300、中证 500、中证 A500、科创 50 最新权重与深证成指定期权重，按文件实际日期过滤 | `reference indexWeights <index> --startDate* --endDate*` | `get_index_constituent_weights`
 `sdk.corporate.actions` | 分红、回购、配股、股本变动或拆合股 | `corporate actions <symbol> --type* --startDate --endDate` | `get_corporate_actions`
 `sdk.corporate.adjustmentFactors` | A 股日度后复权累计因子，仅返回实际交易日 | `corporate adjustmentFactors <symbol> --startDate --endDate` | `get_cn_adjustment_factors`
-`sdk.macro.fx` | ECB 日度参考汇率和欧元交叉汇率 | `macro fx --base* --quote* --startDate* --endDate*` | `get_fx_reference_rates`
+`sdk.macro.fx` | ECB 日度参考汇率和欧元交叉汇率，Frankfurter 备用源也限定 ECB 口径 | `macro fx --base* --quote* --startDate* --endDate*` | `get_fx_reference_rates`
 `sdk.macro.series` | 美国公开利率和月度就业、物价指标，仅当前修订值 | `macro series <series> --startDate --endDate --asOf` | `get_macro_series`
+`sdk.macro.indicators` | 按经济体和年份查询世界银行年度指标，返回最新修订值、单位和数据集更新日期，缺失值为 null | `macro indicators --economies* --indicator* --startYear* --endYear*` | `get_annual_indicators`

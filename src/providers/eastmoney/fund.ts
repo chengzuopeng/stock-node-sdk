@@ -7,6 +7,7 @@
  * 通过 fetchJsVars 解析。
  */
 import { fetchJsVars } from '../../core/jsVars';
+import { UpstreamError } from '../../core/errors';
 import { toFiniteNumberOrNull } from '../../core/parser';
 import {
   todayInTz,
@@ -241,13 +242,19 @@ export async function getFundNavHistory(
   );
 
   const trend = vars.Data_netWorthTrend ?? [];
+  const cumulative = vars.Data_ACWorthTrend ?? [];
+  if (!Array.isArray(trend) || !Array.isArray(cumulative)) {
+    throw new UpstreamError('Invalid Eastmoney NAV series', 'eastmoney', url);
+  }
+  const navNumber = (value: unknown) =>
+    typeof value === 'number' || typeof value === 'string' ? toFiniteNumberOrNull(value) : null;
   // 把累计净值按 timestamp 建索引，O(1) 对齐。
   // R7-8: 建索引与取值同样过校验 —— 上游 [ts,"1.234"] 这类字符串 y（JSON 合法）
   // 此前经裸 as number 直通，运行时类型违反 accNav: number | null 声明
   const accMap = new Map<number, number | null>();
-  for (const row of vars.Data_ACWorthTrend ?? []) {
+  for (const row of cumulative) {
     if (Array.isArray(row) && row.length >= 2 && isFiniteTs(row[0])) {
-      accMap.set(row[0], toFiniteNumberOrNull(row[1]));
+      accMap.set(row[0], navNumber(row[1]));
     }
   }
 
@@ -256,10 +263,10 @@ export async function getFundNavHistory(
     .map((p) => ({
       date: timestampToDate(p.x),
       timestamp: p.x,
-      nav: toFiniteNumberOrNull(p.y),
+      nav: navNumber(p.y),
       accNav: accMap.get(p.x) ?? null,
-      dailyReturn: toFiniteNumberOrNull(p.equityReturn),
-      unitMoney: p.unitMoney ?? '',
+      dailyReturn: navNumber(p.equityReturn),
+      unitMoney: typeof p.unitMoney === 'string' ? p.unitMoney : '',
     }));
 
   return {

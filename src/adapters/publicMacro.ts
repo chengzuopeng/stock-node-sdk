@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes';
-import { addDays, todayInTz, MARKET_TZ, toNumberSafe } from '../core';
+import { addDays, todayInTz, MARKET_TZ, toFiniteNumberOrNull } from '../core';
 import type { MacroObservation, MacroSeriesOptions } from '../dataTypes';
 import { isoDate } from '../dateRange';
 import { check, valid } from '../research/common';
@@ -8,14 +8,29 @@ import type { NodeHttpClient } from '../transport/nodeHttpClient';
 
 const rates = { SOFR: 'secured/sofr', EFFR: 'unsecured/effr' } as const;
 const labor = { UNRATE: 'LNS14000000', CPIAUCSL: 'CUSR0000SA0', PAYEMS: 'CES0000000001' } as const;
-const yields = { DGS2: 'BC_2YEAR', DGS10: 'BC_10YEAR' } as const;
+const yields = {
+  DGS1MO: 'BC_1MONTH',
+  DGS2MO: 'BC_2MONTH',
+  DGS3MO: 'BC_3MONTH',
+  DGS4MO: 'BC_4MONTH',
+  DGS6MO: 'BC_6MONTH',
+  DGS1: 'BC_1YEAR',
+  DGS2: 'BC_2YEAR',
+  DGS3: 'BC_3YEAR',
+  DGS5: 'BC_5YEAR',
+  DGS7: 'BC_7YEAR',
+  DGS10: 'BC_10YEAR',
+  DGS20: 'BC_20YEAR',
+  DGS30: 'BC_30YEAR',
+} as const;
 type Query = { series: string; options: MacroSeriesOptions };
 type Point = { date: string; value: number | null };
 type Window = { startDate: string; endDate: string };
 
 function point(date: unknown, value: unknown): Point {
   const d = isoDate(date);
-  const n = toNumberSafe(value);
+  const n =
+    typeof value === 'number' || typeof value === 'string' ? toFiniteNumberOrNull(value) : null;
   valid(
     d && (n !== null || value === null || value === '-' || value === '.'),
     'Invalid macro observation'

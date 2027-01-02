@@ -13,6 +13,8 @@ import { eventAdapters, dividendEvents } from './researchEvents';
 import { newsAdapter } from './researchNews';
 import { secHoldings } from './secHoldings';
 import { fundHoldings } from './fundHoldings';
+import { fundNav } from './fundNav';
+import { worldBank } from './worldBank';
 import type { ActionInput } from './corporateActions';
 import type { DividendAction } from '../dataTypes';
 import { createStockResearchAdapters } from './stockResearch';
@@ -61,6 +63,8 @@ export function registerDefaultNodeAdapters(
     ...createAdditionalActionAdapters(client),
     ...createMacroAdapters(client),
     ...publicMacro(client),
+    worldBank(client),
+    ...fundNav(client),
     ...publicOverseas(client),
     ...publicIndices(client),
     directoryAdapter(client),

@@ -28,7 +28,7 @@ try {
 
 - `maxRetries` 为首次尝试后的重试次数。`0` 关闭请求重试，仍可切源。仅允许某个来源时，在支持路由的方法上传 `{ source: 'tencent' }`。
 - `requestsPerSecond` 控制每秒令牌补充速度，`maxBurst` 限制突发量。持续限流时先降低并发与频率。
-- 连续失败达到 `failureThreshold` 后触发熔断，`resetTimeout` 毫秒后允许探测。`providerPolicies` 可按源覆盖策略。`routing.disabledProviders` 用来禁用指定源。
+- 连续失败达到 `failureThreshold` 后触发熔断，`resetTimeout` 毫秒后允许探测。`providerPolicies` 可按源覆盖策略。`routing.disabledProviders` 用来禁用指定源。通过该配置或 `overseas: false` 禁用的源，即使在 `source` 中点名也不会访问。
 - `financialTTL` 与 `corporateTTL` 都以毫秒计，默认 6 小时。这里的缓存用于支持缓存的财务和公司数据，行情时效另见[数据质量](/guide/quality)。内存缓存只在当前进程有效。
 
 ## 复用服务和解析器

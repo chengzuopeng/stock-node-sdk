@@ -75,9 +75,9 @@ export interface FundDividendListResult {
 
 /** 单条历史净值点 */
 export interface FundNavPoint {
-  /** 净值日期 `YYYY-MM-DD`（与时间戳的 UTC 日期一致，对应 A 股交易日） */
+  /** 净值日期 `YYYY-MM-DD`，按北京时间取日 */
   date: string;
-  /** 净值日期对应的毫秒时间戳（数据源原值，UTC 当日 00:00） */
+  /** 毫秒时间戳。东财保留原值，腾讯按净值日北京时间 00:00 换算 */
   timestamp: number | null;
   /**
    * 单位净值；上游该行净值缺失 / 非数值时为 `null`
@@ -94,9 +94,9 @@ export interface FundNavPoint {
 
 /** 基金历史净值查询结果 */
 export interface FundNavHistory {
-  /** 基金代码（来自 pingzhongdata 的 `fS_code`，若缺失则回填入参） */
+  /** 六位基金代码 */
   code: string;
-  /** 基金简称（来自 pingzhongdata 的 `fS_name`，无则 `null`） */
+  /** 基金简称，腾讯净值源不提供时为 `null` */
   name: string | null;
   /** 历史净值序列；按日期升序（与数据源一致） */
   items: FundNavPoint[];

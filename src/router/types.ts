@@ -76,6 +76,8 @@ export type CapabilityId =
   | 'macro.cnIndicator'
   | 'macro.fx'
   | 'macro.series'
+  | 'macro.indicators'
+  | 'fund.navHistory'
   | (string & {});
 
 /**
@@ -170,6 +172,8 @@ export interface SourceAdapter<TInput = unknown, TOutput = unknown> {
   readonly priority: number;
   /** 声明该适配器保证输出的字段集合（供 requiredFields 过滤） */
   readonly providedFields: ReadonlySet<string>;
+  /** 对于带 items 的结果，指定 providedFields 中需要逐条检查的字段。其余字段在顶层检查。 */
+  readonly itemFields?: ReadonlySet<string>;
   /**
    * 当该适配器返回合法空数组 `[]` 且仍有后续备用源时，是否顺带探测备用源。
    * 若备用源返回非空数组则采纳备用源；若备用源同样为空或全部失败，则安全回退返回本源的 `[]`（绝不向调用方误抛异常）。
