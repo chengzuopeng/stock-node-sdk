@@ -2,7 +2,6 @@ import { afterAll, expect, it } from 'vitest';
 import { StockNodeSDK } from '../../src/sdk';
 import { addDays, MARKET_TZ, parseMarketTime, todayInTz } from '../../src/core';
 import { getPublishedSession } from '../../src/adapters/exchangeSchedules';
-import type { UsOptionContract } from '../../src/dataTypes';
 
 // Pin each feed. A successful fallback must not count as a successful probe.
 const sdk = new StockNodeSDK({ timeout: 15000, retry: { maxRetries: 0 } });
@@ -30,8 +29,7 @@ function onOrBefore(market: 'US' | 'HK', day: string) {
   throw Error('No trading session in the selected window');
 }
 
-// Cache only this test run's responses so joint checks never redownload the archive
-// or compare different snapshots of the same expiry.
+// Reuse the same daily records for the individual and cross-provider checks.
 const daily = (code: string) =>
   sdk.kline.history({ symbol: code, ...window, adjust: '' }, { source: 'tickflow' });
 let cn: ReturnType<typeof daily> | undefined;
@@ -61,75 +59,44 @@ it.each(references)(
   30000
 );
 
-it('Cboe AAPL • delayed price, prior close and change', async () => {
-  const [row] = await sdk.quotes.us(['AAPL'], { source: 'cboe' });
-  expect(row).toMatchObject({ code: 'AAPL', feedStatus: 'delayed', source: 'cboe' });
-  expect(row.price).toBeGreaterThan(0);
-  expect(row.prevClose).toBeGreaterThan(0);
-  expect(Math.abs(row.price - row.prevClose - row.change)).toBeLessThan(0.011);
-  expect(Math.abs(row.changePercent - (100 * row.change) / row.prevClose)).toBeLessThan(0.05);
-}, 30000);
-
-const now = new Date(todayInTz(MARKET_TZ.US));
-const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-const expiration = onOrBefore(
-  'US',
-  addDays(first.toISOString().slice(0, 10), 14 + ((12 - first.getUTCDay()) % 7))
-);
-const chains = new Map<string, Promise<UsOptionContract[]>>();
-function chain(source: 'cboe' | 'nasdaq') {
-  if (!chains.has(source))
-    chains.set(source, sdk.options.usChain('AAPL', { expiration }, { source }));
-  return chains.get(source)!;
-}
-
-it.each(['cboe', 'nasdaq'] as const)(
-  '%s AAPL • expiry, OCC strike, side and market fields',
-  async (source) => {
-    const rows = await chain(source);
-    console.info(source, expiration, 'contracts', rows.length);
-    expect(rows.length).toBeGreaterThan(0);
-    expect(new Set(rows.map((r) => r.side))).toEqual(new Set(['call', 'put']));
-    expect(rows.some((r) => r.bid !== null && r.ask !== null && r.openInterest !== null)).toBe(
-      true
-    );
-    if (source === 'cboe')
-      expect(rows.some((r) => r.impliedVolatility !== null && r.delta !== null)).toBe(true);
-    for (const r of rows) {
-      const occ =
-        'AAPL' +
-        expiration.replaceAll('-', '').slice(2) +
-        (r.side === 'call' ? 'C' : 'P') +
-        String(Math.round(r.strike * 1000)).padStart(8, '0');
-      expect(r).toMatchObject({
-        source,
-        expiration,
-        symbol: 'AAPL',
-        currency: 'USD',
-        contract: occ,
-        feedStatus: 'delayed',
-      });
-      expect(r.strike).toBeGreaterThan(0);
-      for (const n of [r.openInterest, r.volume])
-        if (n !== null) expect(Number.isInteger(n) && n >= 0).toBe(true);
-    }
-  },
-  30000
-);
-
-it('Cboe ↔ Nasdaq • same AAPL contracts and strike terms', async (ctx) => {
-  const [a, b] = await Promise.allSettled([chain('cboe'), chain('nasdaq')]);
-  if (a.status === 'rejected' || b.status === 'rejected' || !a.value.length || !b.value.length)
-    return ctx.skip('Both option feeds are required');
-  const index = new Map(b.value.map((r) => [r.contract, r]));
-  const common = a.value.filter((r) => index.has(r.contract));
-  console.info('Overlapping AAPL contracts', common.length);
-  expect(new Set(common.map((r) => r.side))).toEqual(new Set(['call', 'put']));
-  for (const r of common) {
-    const { symbol, expiration, side, strike, currency } = r;
-    expect(index.get(r.contract)).toMatchObject({ symbol, expiration, side, strike, currency });
+it('Nasdaq AAPL • expiry, OCC strike, side and market fields', async () => {
+  const now = new Date(todayInTz(MARKET_TZ.US));
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  const expiration = onOrBefore(
+    'US',
+    addDays(first.toISOString().slice(0, 10), 14 + ((12 - first.getUTCDay()) % 7))
+  );
+  const rows = await sdk.options.usChain('AAPL', { expiration }, { source: 'nasdaq' });
+  console.info('Nasdaq', expiration, 'contracts', rows.length);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(new Set(rows.map((r) => r.side))).toEqual(new Set(['call', 'put']));
+  expect(rows.some((r) => r.bid !== null && r.ask !== null && r.openInterest !== null)).toBe(true);
+  for (const r of rows) {
+    const occ =
+      'AAPL' +
+      expiration.replaceAll('-', '').slice(2) +
+      (r.side === 'call' ? 'C' : 'P') +
+      String(Math.round(r.strike * 1000)).padStart(8, '0');
+    expect(r).toMatchObject({
+      source: 'nasdaq',
+      impliedVolatility: null,
+      delta: null,
+      gamma: null,
+      theta: null,
+      vega: null,
+      rho: null,
+      timestamp: null,
+      expiration,
+      symbol: 'AAPL',
+      currency: 'USD',
+      contract: occ,
+      feedStatus: 'delayed',
+    });
+    expect(r.strike).toBeGreaterThan(0);
+    for (const n of [r.openInterest, r.volume])
+      if (n !== null) expect(Number.isInteger(n) && n >= 0).toBe(true);
   }
-}, 60000);
+}, 30000);
 
 it.each([
   {

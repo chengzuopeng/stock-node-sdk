@@ -227,7 +227,7 @@ const positions = await sdk.holdings.ccass('00700', {
 })
 ```
 
-- `options.usChain` selects standard US equity options for one listed expiration. Replace the sample expiry with a currently listed date. An empty or failed Cboe query can fall back to Nasdaq. Premiums and strikes are USD per share. Volume and open interest count contracts. Implied volatility is a decimal. Greeks and volatility unavailable from Nasdaq remain null. Cboe stock quotes and option chains are marked as delayed.
+- `options.usChain` queries Nasdaq for standard US equity options by expiration. Replace the sample expiry with a currently listed date. Quotes are delayed. Premiums and strikes are USD per share. Volume and open interest count contracts. The Nasdaq chain omits implied volatility, Greeks and last trade time, so these fields are `null`.
 - `company.disclosures` selects CNINFO, HKEXnews or SEC EDGAR and returns original document links by descending local publication date. Query up to 366 days, 1–50 items per page, with page times page size up to 1,000. A date-only filing carries `timePrecision: 'date'` and a null timestamp. A publication date can differ from a financial period end.
 - `holdings.ccass` compares HKEX participant records by ID. `percent` is a percentage of issued shares. `changeShares` subtracts the earlier share count from the later one and stays null when either observation is absent. Custodians may represent many investors. A change may include transfers.
 

@@ -6,24 +6,23 @@ import { server } from '../mocks/server';
 
 const clients: StockNodeSDK[] = [];
 const expiration = '2027-01-15';
-const cboe = 'https://cdn.cboe.com/api/global/delayed_quotes/';
-const chain = cboe + 'options/AAPL.json';
 const nasdaq = 'https://api.nasdaq.com/api/quote/AAPL/option-chain';
-const last_trade_time = '2026-07-01T15:30:20';
 const identifier = 'AAPL270115C00200500';
 const option = {
-  option: identifier,
-  last_trade_price: 0.25,
-  bid: 0,
-  ask: 0.26,
-  volume: 0,
-  open_interest: 100,
-  iv: 0.2,
-  delta: 0.4,
-  gamma: 0.02,
-  theta: -0.01,
-  last_trade_time,
+  strike: '200.50',
+  drillDownURL: '/aapl--270115c00200500',
+  c_Last: '$0.25',
+  c_Bid: '0.00',
+  c_Ask: '0.26',
+  c_Volume: '0',
+  c_Openinterest: '1,234',
+  p_Bid: '0.00',
+  p_Ask: '--',
 };
+
+function optionsResponse(...rows: Record<string, unknown>[]) {
+  return HttpResponse.json({ data: { table: { rows } } });
+}
 
 function client(overseas = true) {
   const sdk = new StockNodeSDK({ overseas, retry: { maxRetries: 0 } });
@@ -34,143 +33,125 @@ afterEach(async () => {
   for (const sdk of clients.splice(0)) await sdk.close();
 });
 
-it('retains delayed status and original time through both quote entry points', async () => {
-  server.use(
-    http.get(cboe + 'quotes/AAPL.json', () =>
-      HttpResponse.json({
-        data: {
-          symbol: 'AAPL',
-          current_price: 200.5,
-          price_change: -0.5,
-          volume: 1200,
-          open: 202,
-          high: 204,
-          low: 199,
-          last_trade_time,
-        },
-      })
-    )
-  );
+it('requests Nasdaq directly and retains the delayed chain with explicit nulls', async () => {
   const sdk = client();
-  const [quote] = await sdk.quotes.us(['AAPL'], { source: 'cboe' });
-  expect(quote).toMatchObject({
-    source: 'cboe',
-    price: 200.5,
-    prevClose: 201,
-    change: -0.5,
-    feedStatus: 'delayed',
-    timestamp: Date.parse('2026-07-01T19:30:20Z'),
-  });
-  const result = await sdk.quotes.get(['US:AAPL'], {
-    source: 'cboe',
-    fields: ['amount', 'high', 'low'],
-  });
-  expect(result.quotes[0]).toMatchObject({
-    feedStatus: 'delayed',
-    amount: null,
-    high: 204,
-    low: 199,
-  });
-});
-
-it('selects exact OCC roots, expiry, strike and side and preserves zero and missing metrics', async () => {
+  const requests: string[] = [];
   server.use(
-    http.get(chain, () =>
-      HttpResponse.json({
-        data: {
-          symbol: 'AAPL',
-          options: [
-            option,
-            { option: 'AAPL270115P00200500' },
-            { option: 'AAPL270115C00200000' },
-            { option: 'AAPL270122C00200500' },
-            { option: 'AAPL1270115C00200500' },
-            { option: 'MSFT270115C00200500' },
-          ],
-        },
-      })
-    )
+    http.get(nasdaq, ({ request }) => {
+      requests.push(request.url);
+      return optionsResponse({ strike: null, expirygroup: 'January' }, option);
+    })
   );
-  const rows = await client().options.usChain('US:AAPL', {
-    expiration,
-    minStrike: 200.5,
-    maxStrike: 200.5,
-    side: 'call',
+  const { data: rows, trace } = await sdk.withMeta(() =>
+    sdk.options.usChain('AAPL', { expiration })
+  );
+  expect(requests).toHaveLength(1);
+  expect(Object.fromEntries(new URL(requests[0]).searchParams)).toMatchObject({
+    fromdate: expiration,
+    todate: expiration,
   });
-  expect(rows).toHaveLength(1);
+  expect(trace?.attempts.map((a) => a.provider)).toEqual(['nasdaq']);
+  expect(rows).toHaveLength(2);
   expect(rows[0]).toMatchObject({
     symbol: 'AAPL',
     contract: identifier,
     expiration,
     side: 'call',
     strike: 200.5,
+    currency: 'USD',
     bid: 0,
+    ask: 0.26,
     volume: 0,
     last: 0.25,
-    openInterest: 100,
-    impliedVolatility: 0.2,
-    delta: 0.4,
-    theta: -0.01,
-    rho: null,
-    timestamp: Date.parse('2026-07-01T19:30:20Z'),
+    openInterest: 1234,
     feedStatus: 'delayed',
-    source: 'cboe',
+    source: 'nasdaq',
+    impliedVolatility: null,
+    delta: null,
+    gamma: null,
+    theta: null,
+    vega: null,
+    rho: null,
+    timestamp: null,
+  });
+  expect(rows[1]).toMatchObject({
+    contract: 'AAPL270115P00200500',
+    side: 'put',
+    bid: 0,
+    ask: null,
+    last: null,
+    volume: null,
+    openInterest: null,
+    source: 'nasdaq',
   });
 });
 
-it.each([503, 200])(
-  'falls back to Nasdaq after Cboe status %s without mixing expiries',
-  async (status) => {
-    let requestUrl = '';
-    server.use(
-      http.get(chain, () => HttpResponse.json({ data: { options: [] } }, { status })),
-      http.get(nasdaq, ({ request }) => {
-        requestUrl = request.url;
-        return HttpResponse.json({
-          data: {
-            table: {
-              rows: [
-                { strike: null, expirygroup: 'January' },
-                {
-                  strike: '200.50',
-                  drillDownURL: '/aapl--270115c00200500',
-                  c_Last: '$0.25',
-                  c_Openinterest: '1,234',
-                  p_Bid: '0.00',
-                  p_Ask: '--',
-                },
-                { strike: '200.50', drillDownURL: '/aapl--270122c00200500', p_Last: '1' },
-              ],
-            },
-          },
-        });
-      })
-    );
-    const rows = await client().options.usChain('AAPL', { expiration });
-    expect(Object.fromEntries(new URL(requestUrl).searchParams)).toMatchObject({
-      fromdate: expiration,
-      todate: expiration,
-    });
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({
-      contract: identifier,
-      last: 0.25,
-      openInterest: 1234,
-      impliedVolatility: null,
-      delta: null,
-      source: 'nasdaq',
-    });
-    expect(rows[1]).toMatchObject({
-      contract: 'AAPL270115P00200500',
-      bid: 0,
-      ask: null,
-      timestamp: null,
-      side: 'put',
+it('selects the exact root, expiry, inclusive strike and side on Nasdaq', async () => {
+  server.use(
+    http.get(nasdaq, () =>
+      optionsResponse(
+        option,
+        { ...option, strike: '200', drillDownURL: '/aapl--270115c00200000' },
+        { ...option, strike: '205', drillDownURL: '/aapl--270115c00205000' },
+        { ...option, drillDownURL: '/aapl--270122c00200500' },
+        { ...option, drillDownURL: '/aapl1--270115c00200500' },
+        { ...option, drillDownURL: '/msft--270115c00200500' }
+      )
+    )
+  );
+  const rows = await client().options.usChain('US:AAPL', {
+    expiration,
+    side: 'put',
+    minStrike: 200.5,
+    maxStrike: 200.5,
+  });
+  expect(rows.map((r) => r.contract)).toEqual(['AAPL270115P00200500']);
+});
+
+it('keeps a valid empty response distinct from duplicate or inconsistent option records', async () => {
+  const sdk = client();
+  server.use(http.get(nasdaq, () => optionsResponse()));
+  await expect(sdk.options.usChain('AAPL', { expiration })).resolves.toEqual([]);
+  server.use(http.get(nasdaq, () => optionsResponse(option, option)));
+  await expect(sdk.options.usChain('AAPL', { expiration })).rejects.toThrow(
+    'Duplicate option contract'
+  );
+  server.use(http.get(nasdaq, () => optionsResponse({ ...option, strike: '205' })));
+  await expect(sdk.options.usChain('AAPL', { expiration })).rejects.toThrow(
+    'Nasdaq strike mismatch'
+  );
+});
+
+it('lists only the built-in providers and rejects unavailable option fields before fetching', async () => {
+  const sdk = client();
+  expect(sdk.capabilities.check('quotes.us').providers).toEqual([
+    'tencent',
+    'sina',
+    'eastmoney',
+    'cnbc',
+    'nasdaq',
+  ]);
+  expect(sdk.capabilities.check('options.usChain', { symbol: 'AAPL' }).providers).toEqual([
+    'nasdaq',
+  ]);
+  for (const field of [
+    'impliedVolatility',
+    'delta',
+    'gamma',
+    'theta',
+    'vega',
+    'rho',
+    'timestamp',
+  ]) {
+    const route = { requiredFields: [field] };
+    expect(sdk.capabilities.check('options.usChain', route).available).toBe(false);
+    await expect(sdk.options.usChain('AAPL', { expiration }, route)).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
     });
   }
-);
+});
 
-it('rejects invalid parameters, reports provider limitations and honors overseas=false', async () => {
+it('rejects invalid parameters and honors overseas=false', async () => {
   const sdk = client();
   await expect(sdk.options.usChain('00700', { expiration })).rejects.toMatchObject({
     code: 'INVALID_ARGUMENT',
@@ -178,12 +159,6 @@ it('rejects invalid parameters, reports provider limitations and honors overseas
   await expect(
     sdk.options.usChain('AAPL', { expiration, minStrike: 202, maxStrike: 201 })
   ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
-  expect(
-    sdk.capabilities
-      .describe('options.usChain', { symbol: 'AAPL', requiredFields: ['delta'] })
-      .providers.filter((r) => r.available)
-      .map((r) => r.provider)
-  ).toEqual(['cboe']);
   const local = client(false);
   expect(local.capabilities.describe('options.usChain').providers.every((r) => !r.available)).toBe(
     true
@@ -201,7 +176,7 @@ it('routes the option tool from the MCP market profile and never accepts a local
   expect(
     tools.find((t) => t.name === 'get_cn_history_batch')?.inputSchema.properties
   ).not.toHaveProperty('tdxArchivePath');
-  server.use(http.get(chain, () => HttpResponse.json({ data: { options: [option] } })));
+  server.use(http.get(nasdaq, () => optionsResponse(option)));
   const response = await dispatchMessage(
     {
       jsonrpc: '2.0',

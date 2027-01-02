@@ -264,7 +264,7 @@ export interface UsOptionContract {
   /** Contracts, not underlying shares. */
   volume: number | null;
   openInterest: number | null;
-  /** Annualized decimal volatility, e.g. 0.25 represents 25%. */
+  /** Annualized decimal volatility. Nasdaq omits this and the Greeks below, so they return null. */
   impliedVolatility: number | null;
   delta: number | null;
   gamma: number | null;
@@ -274,5 +274,5 @@ export interface UsOptionContract {
   /** Last trade time in UTC milliseconds when the original time zone is known. */
   timestamp: number | null;
   feedStatus: 'delayed';
-  source: 'cboe' | 'nasdaq';
+  source: 'nasdaq';
 }

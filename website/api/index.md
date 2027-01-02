@@ -151,7 +151,7 @@ SDK | 功能 | CLI | MCP
 `sdk.bond.convertibleList` | 可转债发行与条款列表 | `bond convertibleList --page --pageSize` | `get_convertible_bond_list`
 `sdk.calendar.sessions` | A 股、港股和美股的交易所日历及半日市 | `calendar sessions --startDate* --endDate --market` | `get_trading_sessions`
 `sdk.batch.cnHistory` | 按日期从通达信全市场日线压缩包读取 A 股不复权行情，调用时将下载大型文件 | `batch cnHistory --startDate* --endDate* --exchange --symbols` | `get_cn_history_batch`
-`sdk.options.usChain` | 查询指定到期日的美股标准期权链，延时行情，权利金单位为美元每股 | `options usChain <symbol> --expiration* --side --minStrike --maxStrike` | `get_us_option_chain`
+`sdk.options.usChain` | 按到期日查询 Nasdaq 美股标准期权链，延时报价，权利金单位为美元每股。隐含波动率和希腊值返回 null | `options usChain <symbol> --expiration* --side --minStrike --maxStrike` | `get_us_option_chain`
 `sdk.company.disclosures` | 按上市地披露日期查询中美港公司公告、监管文件与原文链接，区间最多 366 天 | `company disclosures <symbol> --startDate* --endDate* --keyword --page --pageSize` | `get_company_disclosures`
 `sdk.holdings.ccass` | 查询港股 CCASS 参与者持股及两日变动，按参与者编号匹配 | `holdings ccass <symbol> --date* --compareDate --participantId` | `get_ccass_holdings`
 `sdk.batch.cnDaily` | A 股最近一次收盘快照与同日估值，逐条核验交易日 | `batch cnDaily --tradeDate* --exchange --includeValuation` | `get_cn_daily_snapshot`

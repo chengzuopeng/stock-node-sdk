@@ -1,6 +1,6 @@
 import { ccass } from './ccass';
 import { disclosures } from './disclosures';
-import { usMarkets } from './usMarkets';
+import { nasdaqOptions } from './nasdaqOptions';
 import { tdxHistory } from './tdx';
 import { directory } from './researchMarkets';
 import { directoryAdapter } from './exchangeFiles';
@@ -68,7 +68,7 @@ export function registerDefaultNodeAdapters(
     factorAdapter(client, router),
     ...fundHoldings(client),
     ...createOverseasAdapters(client),
-    ...usMarkets(client),
+    nasdaqOptions(client),
     ccass(client),
     ...disclosures(client),
   ];

@@ -227,7 +227,7 @@ const positions = await sdk.holdings.ccass('00700', {
 })
 ```
 
-- `options.usChain` 只返回指定到期日的标准美股期权。示例日期请换成仍挂牌的到期日。Cboe 无匹配记录或请求失败时尝试 Nasdaq。报价延时，行权价和权利金为美元每股，成交量和未平仓量为合约张数。隐含波动率用小数表示，Nasdaq 缺失的希腊值和隐含波动率保留 `null`。Cboe 美股行情也标记为 `delayed`。
+- `options.usChain` 按到期日查询 Nasdaq 美股标准期权链。示例日期请换成仍挂牌的到期日。报价有延时，行权价和权利金为美元每股，成交量和未平仓量为合约张数。该接口不提供隐含波动率、希腊值和最后成交时间，相关字段均为 `null`。
 - `company.disclosures` 分别查询巨潮资讯、披露易或 SEC EDGAR，按披露日倒序返回原文链接。最长 366 天，每页 1 至 50 条，页码乘页长不超过 1000。只有日期时，`timePrecision` 为 `date`，`timestamp` 为 `null`。披露日可能晚于财务报告期末。
 - `holdings.ccass` 使用港交所公开的持股日期。以股计，`percent` 用百分数，`changeShares` 为查询日减对比日。只按参与者编号匹配，缺失任一日记录时差额为 `null`。托管参与者可能代表多个客户，持股差额不能直接解释为净买入额。
 

@@ -147,7 +147,7 @@ describe('Live check paths using offline adapters', () => {
   });
 
   it('fails immediately when the market has no verified result after failover', async () => {
-    const checks = await fixture({ tencent: null, sina: fault('TIMEOUT'), cnbc: null, cboe: null,
+    const checks = await fixture({ tencent: null, sina: fault('TIMEOUT'), cnbc: null,
       eastmoney: { timestamp: close - 3600000 }, nasdaq: { timestamp: null, time: 'Dec 31, 2026' } });
     const { latest } = summarize({ at: new Date().toISOString(), checks }, []);
     expect(latest.summary.find(c => c.key === 'US.market.auto')?.level).toBe('error');

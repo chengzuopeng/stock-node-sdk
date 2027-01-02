@@ -328,7 +328,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['options', 'usChain'], toolName: 'get_us_option_chain', tier: 'full', runtime: 'node',
-    summary: '查询指定到期日的美股标准期权链，延时行情，权利金单位为美元每股', argShape: 'symbol+options',
+    summary: '按到期日查询 Nasdaq 美股标准期权链，延时报价，权利金单位为美元每股。隐含波动率和希腊值返回 null', argShape: 'symbol+options',
     positional: [{ name: 'symbol', required: true, desc: '美股代码，如 AAPL' }],
     params: [
       { flag: 'expiration', type: 'string', required: true, desc: '到期日 YYYY-MM-DD' },

@@ -165,7 +165,7 @@ Built-in sources need no account or API key. The SDK selects eligible providers 
 | Data | Sources and limits |
 | --- | --- |
 | A shares | Exchange directories, Eastmoney valuations and events, and Sina cumulative factors. `batch.cnDaily` returns the latest verified close. `batch.cnHistory` reads historical prices from the TDX daily archive |
-| History and options | TickFlow adds a fallback for daily, weekly and monthly bars across all three markets. Cboe provides delayed quotes and `options.usChain` queries a US expiry with Nasdaq as fallback |
+| History and options | TickFlow adds a fallback for daily, weekly and monthly bars across all three markets. `options.usChain` queries delayed US equity option quotes from Nasdaq by expiration |
 | Filings and positions | `company.disclosures` finds filings by publication date in all three markets. `holdings.ccass` compares participant holdings in Hong Kong. See [examples and units](website/en/api/details.md) |
 | Indices and holdings | Latest CSI weights and constituents, current S&P 500 members, public fund disclosures and SEC 13F. Check scope and weight basis |
 | Hong Kong and US | Eastmoney and Nasdaq profiles, Yahoo split events and recent English news. Use `kline.us` or `kline.history` for US daily bars |

@@ -621,7 +621,7 @@ describe('阶段 B：海外源默认开启（CNBC / Nasdaq / SEC EDGAR）与 ove
       })
     );
 
-    expect(OVERSEAS_PROVIDERS).toEqual(['cnbc', 'nasdaq', 'cboe', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia']);
+    expect(OVERSEAS_PROVIDERS).toEqual(['cnbc', 'nasdaq', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia']);
 
     const traces: Array<{ attempts: Array<{ provider: string; status: string; skipReason?: string }> }> = [];
     const sdk = new StockNodeSDK({
@@ -636,12 +636,11 @@ describe('阶段 B：海外源默认开启（CNBC / Nasdaq / SEC EDGAR）与 ove
 
     const usQuoteAttempts = traces[0]?.attempts ?? [];
     expect(
-      usQuoteAttempts.filter((a) => a.provider === 'cnbc' || a.provider === 'nasdaq' || a.provider === 'cboe')
+      usQuoteAttempts.filter((a) => a.provider === 'cnbc' || a.provider === 'nasdaq')
     ).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ provider: 'cnbc', status: 'skipped', skipReason: 'disabled' }),
         expect.objectContaining({ provider: 'nasdaq', status: 'skipped', skipReason: 'disabled' }),
-        expect.objectContaining({ provider: 'cboe', status: 'skipped', skipReason: 'disabled' }),
       ])
     );
   });

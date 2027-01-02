@@ -49,7 +49,7 @@ Built-in providers require no user account or paid plan. Supply a valid SEC cont
 |---|---|
 | A-share bars | Eastmoney and Tencent support selected adjustments. Sina supplies unadjusted daily bars. `batch.cnDaily` requires the latest close. `batch.cnHistory` downloads the TDX archive for unadjusted history |
 | CN, HK and US bars | The registration-free TickFlow host supplies historical daily, weekly and monthly bars with the requested adjustment. No intraday updates |
-| US options and quotes | Cboe delayed quotes and option chains by expiration. The Nasdaq fallback omits Greeks and implied volatility |
+| US options | Nasdaq provides delayed option chains by expiration. Implied volatility, Greeks and last trade time are `null` |
 | Filings and CCASS | CNINFO, HKEXnews and SEC by local filing date. HKEX CCASS tracks participant positions. See [examples and units](/en/api/details) |
 | Securities and events | Exchange directories and Eastmoney. Beijing covers listed companies only. Listing suspensions cover Shenzhen only. Use `includeEstimated` for forecasts |
 | Indices | Latest CSI 300 and CSI 500 files and SZSE Component snapshots from CNI. The S&P 500 list and selected changes use community sources with limited history |

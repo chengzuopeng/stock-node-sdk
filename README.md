@@ -165,7 +165,7 @@ node dist/cli.js playground
 | 数据 | 主要来源与限制 |
 | --- | --- |
 | A 股 | 沪深北交易所名录、东方财富估值与事件、新浪后复权因子。`batch.cnDaily` 只返回最近收盘快照，`batch.cnHistory` 可从通达信日线包读取历史数据 |
-| 历史行情和期权 | TickFlow 为中美港日、周、月线提供备源。Cboe 提供延时报价，`options.usChain` 按到期日查询美股期权链，Nasdaq 可补位 |
+| 历史行情和期权 | TickFlow 为中美港日、周、月线提供备源。`options.usChain` 按到期日查询 Nasdaq 美股期权链，报价有延时 |
 | 披露与持股 | `company.disclosures` 按日期查询中美港公告及原文链接。`holdings.ccass` 按参与者编号比较港股两日持股。见[查询示例与数据口径](website/api/details.md) |
 | 指数与持仓 | 中证最新成分和权重、标普 500 当前名单、天天基金公开持仓及 SEC 13F。持仓范围和权重分母随报告返回 |
 | 港美股 | 东方财富和 Nasdaq 公司资料、Yahoo 美股拆股与港美股近期英文新闻。普通美股日线用 `kline.us` 或 `kline.history` |

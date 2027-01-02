@@ -21,7 +21,6 @@ export type ProviderName =
   | 'hkexnews'
   | 'cnbc'
   | 'nasdaq'
-  | 'cboe'
   | 'tickflow'
   | 'tdx'
   | 'yahoo'
@@ -224,7 +223,6 @@ export function inferProviderFromUrl(
     if (host.includes('cninfo.com.cn')) return 'cninfo';
     if (host === 'free-api.tickflow.org') return 'tickflow';
     if (host === 'data.tdx.com.cn') return 'tdx';
-    if (host === 'cdn.cboe.com') return 'cboe';
     if (host.includes('hkexnews.hk')) return 'hkexnews';
     if (host.includes('cnbc.com')) return 'cnbc';
     if (host === 'query1.finance.yahoo.com' || host === 'feeds.finance.yahoo.com') return 'yahoo';

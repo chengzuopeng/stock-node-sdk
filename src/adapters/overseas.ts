@@ -44,7 +44,7 @@ import { createDividendActionAdapter } from './corporateActions';
  * 在 `StockNodeSDK({ overseas: false })` 时会自动加入路由器 `disabledProviders`。
  */
 export const OVERSEAS_PROVIDERS = [
-  'cnbc', 'nasdaq', 'cboe', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
+  'cnbc', 'nasdaq', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
 ] as const;
 
 export type OverseasProviderId = (typeof OVERSEAS_PROVIDERS)[number];
