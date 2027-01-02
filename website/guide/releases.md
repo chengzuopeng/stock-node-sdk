@@ -1,15 +1,22 @@
 # 版本记录
 
-::: info 未发布
+## 0.1.0-beta.6
 
-- 内置数据源改为免注册、免密钥的公开接口。源码提供 154 个 SDK 方法、153 个 MCP 工具，默认 37 个工具保持不变。
-- 加入中证 A500 和科创 50 成分与权重、标普 500 历史成分、基金净值和 ECB 汇率备源。扩展美债收益率期限，通过 `macro.indicators` 查询世界银行年度指标。
-- 移除指定交易场所的美股日线入口及其 CLI、MCP 命令。普通日线可迁移到 `kline.us` 或 `kline.history`，不再提供指定场所或综合行情源选择。
-- 新增通达信批量历史日线、Nasdaq 美股期权链、中美港披露查询和港股 CCASS 持股对比。历史 K 线增加 TickFlow 备源。
-- `batch.cnDaily` 和中证权重仅按可用快照的实际日期返回。内置宏观序列不支持历史修订版本。请通过 `holdings.filings` 重新获取基金报告 ID，比较持仓占比前请检查 `weightBasis`。
-- 各来源的覆盖和限制见[公开数据源](/guide/markets)。
+内置数据源均采用免注册、免密钥的公开接口。本版提供 154 个 SDK 方法、153 个 MCP 工具，默认启用的 37 个工具保持不变。
 
-:::
+### 升级注意事项
+
+- 移除 Tushare Pro、FRED、FMP 和 Alpaca 适配器。升级时请删除配置项 `tushare`、`fredApiKey`、`fmpApiKey` 和 `alpaca` 以及对这些来源的显式指定。
+- 移除 `kline.usBars` 及其 CLI 和 MCP 入口。普通美股日线请迁移到 `kline.us` 或 `kline.history`，不再支持指定 SIP 或 IEX。
+- `batch.cnDaily` 和中证权重按可用快照的实际日期返回。内置宏观序列不支持历史修订版本。请通过 `holdings.filings` 重新获取基金报告 ID，比较持仓占比前请检查 `weightBasis`。
+- 指定 `source` 时仍遵守 `routing.disabledProviders` 和 `overseas: false`。基金净值的 `requiredFields` 会逐日校验明细字段。
+
+### 新增与改进
+
+- 新增通达信批量历史日线、Nasdaq 美股期权链、中美港公司披露查询和港股 CCASS 持股对比。历史 K 线增加 TickFlow 备源。
+- 支持中证 A500 和科创 50 成分与权重、标普 500 历史成分。基金净值增加腾讯备源，ECB 汇率增加 Frankfurter 备源。
+- 支持 13 种美国国债期限，通过 `macro.indicators` 查询世界银行年度 GDP、经济增长率、通胀和人口数据。
+- 统一交易日历和美股行情处理，增加自动切源巡检与连续失败统计。各来源的覆盖和限制见[公开数据源](/guide/markets)。
 
 ## 0.1.0-beta.5
 

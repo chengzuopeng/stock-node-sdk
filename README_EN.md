@@ -10,7 +10,7 @@
 [简体中文](README.md) · [Quick start](#quick-start) · [MCP setup](#mcp-setup) · [Playground](#playground) · [Features](#features) · [API reference](website/en/api/index.md) · [Releases](website/en/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**Repository version 0.1.0-beta.5** · 154 SDK methods · 153 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
+**Repository version 0.1.0-beta.6** · 154 SDK methods · 153 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
 <!-- sdk-summary:end -->
 
 For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more public providers and retry missing quotes across eligible sources without API keys.

@@ -10,7 +10,7 @@
 [English](README_EN.md) · [快速开始](#快速开始) · [接入 MCP](#接入-mcp) · [Playground](#playground) · [功能一览](#功能一览) · [API 索引](website/api/index.md) · [版本记录](website/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**仓库版本 0.1.0-beta.5** · 154 个 SDK 方法 · 153 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+**仓库版本 0.1.0-beta.6** · 154 个 SDK 方法 · 153 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
 <!-- sdk-summary:end -->
 
 网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的公开数据源，并按标的补查缺失行情。内置源无需申请密钥。

@@ -1,15 +1,22 @@
 # Releases
 
-::: info Unreleased
+## 0.1.0-beta.6
 
-- Built-in data providers now use public endpoints without user API keys. The source tree has 154 methods and 153 MCP tools. The 37 default tools are unchanged.
-- Added CSI A500 and STAR 50 constituents and weights, historical S&P 500 membership, fund NAV and ECB rate fallbacks, more US Treasury maturities and World Bank annual data via `macro.indicators`.
-- The venue-specific US daily feed and its CLI and MCP entries have been retired. Use `kline.us` or `kline.history` for general daily bars. A named venue or consolidated feed is no longer selectable.
-- Added TDX historical batches, Nasdaq US option chains, company disclosures and HK CCASS position changes. TickFlow provides a fallback for historical bars.
-- `batch.cnDaily` and CSI weights require the date of the available snapshot. Built-in macro series reject historical vintages. Refresh fund filing IDs with `holdings.filings` and inspect `weightBasis` before comparing weights.
-- See [public providers and coverage](/en/guide/markets) for source-specific restrictions.
+All built-in providers use public endpoints without registration or API keys. This release includes 154 SDK methods and 153 MCP tools. The 37 default tools are unchanged.
 
-:::
+### Migration
+
+- Removed the Tushare Pro, FRED, FMP and Alpaca adapters. Remove the `tushare`, `fredApiKey`, `fmpApiKey` and `alpaca` settings and any explicit selections of these providers.
+- Removed `kline.usBars` and its CLI and MCP entries. Use `kline.us` or `kline.history` for daily US bars. These methods do not support selecting SIP or IEX.
+- `batch.cnDaily` and CSI weights use actual snapshot dates. Built-in macro series do not support historical vintages. Refresh fund filing IDs with `holdings.filings` and inspect `weightBasis` before comparing weights.
+- Explicit `source` selections respect `routing.disabledProviders` and `overseas: false`. Fund NAV queries check required observation fields on every date.
+
+### Features and fixes
+
+- Added TDX historical batches, Nasdaq US option chains, company disclosures across all three markets and HK CCASS position changes. TickFlow provides a fallback for historical bars.
+- Added CSI A500 and STAR 50 constituents and weights, historical S&P 500 membership, Tencent as a backup for fund NAV and Frankfurter as a backup for ECB rates.
+- Added support for 13 US Treasury maturities and World Bank annual GDP, growth, inflation and population data via `macro.indicators`.
+- Aligned trading calendars and US quotes across SDKs. Health checks now exercise automatic routing and track consecutive failures. See [public providers and coverage](/en/guide/markets) for restrictions.
 
 ## 0.1.0-beta.5
 
