@@ -1,6 +1,6 @@
 # API reference
 
-149 SDK methods and CLI commands · 148 MCP tools · 37 enabled by default
+153 SDK methods and CLI commands · 152 MCP tools · 37 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -131,8 +131,8 @@ SDK | Purpose | CLI | MCP
 `sdk.holdings.bySecurity` | holdings by security | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
 `sdk.news.stock` | stock news | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
 `sdk.capabilities.list` | list capabilities | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
-`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
+`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | quotes | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | kline history | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | kline minute | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
@@ -150,6 +150,10 @@ SDK | Purpose | CLI | MCP
 `sdk.corporate.holderCount` | shareholder count | `corporate holderCount <symbol> --page --pageSize` | `get_shareholder_count`
 `sdk.bond.convertibleList` | convertible bond list | `bond convertibleList --page --pageSize` | `get_convertible_bond_list`
 `sdk.calendar.sessions` | trading sessions | `calendar sessions --startDate* --endDate --market` | `get_trading_sessions`
+`sdk.batch.cnHistory` | cn history batch | `batch cnHistory --startDate* --endDate* --exchange --symbols` | `get_cn_history_batch`
+`sdk.options.usChain` | us option chain | `options usChain <symbol> --expiration* --side --minStrike --maxStrike` | `get_us_option_chain`
+`sdk.company.disclosures` | company disclosures | `company disclosures <symbol> --startDate* --endDate* --keyword --page --pageSize` | `get_company_disclosures`
+`sdk.holdings.ccass` | ccass holdings | `holdings ccass <symbol> --date* --compareDate --participantId` | `get_ccass_holdings`
 `sdk.batch.cnDaily` | cn daily snapshot | `batch cnDaily --tradeDate* --exchange --includeValuation` | `get_cn_daily_snapshot`
 `sdk.reference.securities` | security master | `reference securities --exchange --activeOn --status` | `get_security_master`
 `sdk.reference.indexWeights` | index constituent weights | `reference indexWeights <index> --startDate* --endDate*` | `get_index_constituent_weights`

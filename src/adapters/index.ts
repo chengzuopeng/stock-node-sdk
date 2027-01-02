@@ -1,3 +1,7 @@
+import { ccass } from './ccass';
+import { disclosures } from './disclosures';
+import { usMarkets } from './usMarkets';
+import { tdxHistory } from './tdx';
 import { directory } from './researchMarkets';
 import { directoryAdapter } from './exchangeFiles';
 import { publicIndices } from './publicIndices';
@@ -40,12 +44,14 @@ export { createOverseasAdapters, OVERSEAS_PROVIDERS, type OverseasProviderId };
 export function registerDefaultNodeAdapters(
   router: SourceRouter,
   client: NodeHttpClient,
-  disabledProviders: readonly ProviderId[] = []
+  disabledProviders: readonly ProviderId[] = [],
+  tdxArchivePath?: string
 ): SourceAdapter<unknown, unknown>[] {
   const all: SourceAdapter<unknown, unknown>[] = [
     ...createStockResearchAdapters(client, disabledProviders),
     ...createNodeQuoteAdapters(client),
     ...createNodeKlineAdapters(client),
+    tdxHistory(client, tdxArchivePath),
     ...createNodeBatchAndReferenceAdapters(client),
     ...createNodeNewsAdapters(client),
     ...createNodeFinancialAdapters(client),
@@ -62,6 +68,9 @@ export function registerDefaultNodeAdapters(
     factorAdapter(client, router),
     ...fundHoldings(client),
     ...createOverseasAdapters(client),
+    ...usMarkets(client),
+    ccass(client),
+    ...disclosures(client),
   ];
   const dividends = all.filter((a) => a.capability === 'corporate.actions.dividend') as SourceAdapter<
     ActionInput,

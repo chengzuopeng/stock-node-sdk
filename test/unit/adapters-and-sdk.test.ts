@@ -159,6 +159,7 @@ describe('StockNodeSDK 多源自动容错与统一 Schema 归一化', () => {
   it('kline.cn 严格能力过滤：qfq 绝不静默降级到不支持复权的新浪，不复权则可降级', async () => {
     let sinaCalls = 0;
     server.use(
+      http.get('https://free-api.tickflow.org/v1/klines', () => new HttpResponse(null, {status: 503})),
       http.get('https://push2his.eastmoney.com/api/qt/stock/kline/get', () =>
         HttpResponse.json({ data: null })
       ),

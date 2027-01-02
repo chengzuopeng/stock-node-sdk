@@ -4,6 +4,7 @@ import { resolveTierFilter, type ToolTier } from './types';
 
 const groups = {
   market: [
+    'options.usChain',
     'indices',
     'quotes',
     'market',

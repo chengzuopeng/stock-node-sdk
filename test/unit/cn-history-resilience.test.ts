@@ -6,6 +6,7 @@ import { StockNodeSDK } from '../../src/sdk';
 
 const EASTMONEY_URL = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
 const TENCENT_URL = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
+const TICKFLOW_URL = 'https://free-api.tickflow.org/v1/klines';
 const DATE_WINDOW = { startDate: '20240513', endDate: '20240514' };
 const EASTMONEY_CANDLE = '2024-05-14,10,11,12,9,100,1100,30,10,1,2';
 
@@ -16,6 +17,7 @@ describe('Node A-share historical K-line request governance', () => {
     const requests: string[] = [];
     server.use(
       http.get(EASTMONEY_URL, () => HttpResponse.json({ data: null })),
+      http.get(TICKFLOW_URL, () => new HttpResponse(null, { status: 503 })),
       http.get(TENCENT_URL, ({ request }) => {
         const [, , , , , adjust] = new URL(request.url).searchParams.get('param')!.split(',');
         requests.push(adjust);
@@ -42,7 +44,8 @@ describe('Node A-share historical K-line request governance', () => {
   it('stops queued requests after repeated disconnects and scopes the circuit to CN history', async () => {
     const eastmoney = vi.fn(() => HttpResponse.error());
     const tencent = vi.fn(() => HttpResponse.error());
-    server.use(http.get(EASTMONEY_URL, eastmoney), http.get(TENCENT_URL, tencent));
+    const tickflow = vi.fn(() => HttpResponse.error());
+    server.use(http.get(EASTMONEY_URL, eastmoney), http.get(TENCENT_URL, tencent), http.get(TICKFLOW_URL, tickflow));
     const sdk = new StockNodeSDK({ retry: { maxRetries: 0 } });
 
     const results = await Promise.allSettled(
@@ -51,11 +54,13 @@ describe('Node A-share historical K-line request governance', () => {
     expect(results.every((result) => result.status === 'rejected')).toBe(true);
     expect(eastmoney).toHaveBeenCalledTimes(3);
     expect(tencent).toHaveBeenCalledTimes(3);
+    expect(tickflow).toHaveBeenCalledTimes(3);
 
     await expect(sdk.kline.cn('600519', DATE_WINDOW)).rejects.toMatchObject({ code: 'CIRCUIT_OPEN' });
     expect(sdk.getSourceHealth('kline.cn.history')).toEqual(expect.arrayContaining([
       expect.objectContaining({ provider: 'eastmoney', failureCount: 3 }),
       expect.objectContaining({ provider: 'tencent', failureCount: 3 }),
+      expect.objectContaining({ provider: 'tickflow', failureCount: 3 }),
     ]));
     server.use(http.get('https://*.push2his.eastmoney.com/api/qt/stock/kline/get', () =>
       HttpResponse.json({ data: { klines: [EASTMONEY_CANDLE] } })
@@ -118,7 +123,7 @@ describe('Node A-share historical K-line request governance', () => {
 
   it('reports the socket cause and an actual fallback HTTP 501 in the MCP error', async () => {
     const tencent = vi.fn(() => new HttpResponse(null, { status: 501, statusText: 'Not Implemented' }));
-    server.use(http.get(TENCENT_URL, tencent));
+    server.use(http.get(TENCENT_URL, tencent), http.get(TICKFLOW_URL, () => new HttpResponse(null, {status: 503})));
     const fetchImpl: typeof fetch = async (input, init) => {
       if (typeof input === 'string' && input.startsWith(EASTMONEY_URL)) {
         throw new TypeError('fetch failed', {
@@ -150,6 +155,7 @@ describe('Node A-share historical K-line request governance', () => {
             expect.objectContaining({ provider: 'sina', skipReason: 'unsupported_input' }),
             expect.objectContaining({ provider: 'eastmoney', errorCode: 'NETWORK_ERROR', networkCode: 'ECONNRESET' }),
             expect.objectContaining({ provider: 'tencent', errorCode: 'HTTP_ERROR', httpStatus: 501 }),
+            expect.objectContaining({ provider: 'tickflow', errorCode: 'HTTP_ERROR', httpStatus: 503 }),
           ]),
         },
       },

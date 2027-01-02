@@ -192,6 +192,8 @@ export interface HKQuote<Source extends QuoteSource = ProviderName> {
  * 美股行情
  */
 export interface USQuote<Source extends QuoteSource = ProviderName> {
+  /** Reported feed status when known. */
+  feedStatus?: 'delayed' | 'realtime';
   /** 市场标识 */
   marketId: string;
   /** 名称 */

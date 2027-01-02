@@ -13,6 +13,7 @@ import {
   UpstreamEmptyError,
   UpstreamError,
 } from '../core';
+import type { DateRangeOptions } from '../dataTypes';
 import { normalizeSymbol } from '../symbols';
 import type { SourceAdapter } from '../router';
 import type {
@@ -297,9 +298,9 @@ async function resolveCninfoOrgId(
   }
 }
 
-async function fetchCninfoAnnouncements(
+export async function fetchCninfoAnnouncements(
   client: NodeHttpClient,
-  options: AnnouncementQueryOptions,
+  options: AnnouncementQueryOptions & DateRangeOptions,
   signal?: AbortSignal
 ): Promise<StockAnnouncement[]> {
   const page = Math.max(1, options.page ?? 1);
@@ -334,7 +335,7 @@ async function fetchCninfoAnnouncements(
     secid: '',
     category: '',
     trade: '',
-    seDate: '',
+    seDate: options.startDate && options.endDate ? options.startDate + '~' + options.endDate : '',
     sortName: '',
     sortType: '',
     isHLtitle: 'false',
@@ -421,38 +422,72 @@ async function resolveHkexStockId(
     defaultTTL: 7 * 24 * 3_600_000,
     maxSize: 4096,
   });
-  return cache.getOrFetch(code5, async () => {
-    const params = new URLSearchParams({
-      callback: 'callback',
-      lang: 'ZH',
-      type: 'A',
-      name: code5,
-      market: 'SEHK',
-    });
-    const text = await client.get<string>(`${HKEX_PREFIX_URL}?${params.toString()}`, {
-      responseType: 'text',
-      provider: 'hkexnews',
-      hostFallback: false,
-    });
-    const jsonMatch = /callback\(([\s\S]*)\)/.exec(text);
-    if (!jsonMatch) {
-      throw new UpstreamEmptyError(`HKEXnews prefix search failed for ${code5}`, 'hkexnews', HKEX_PREFIX_URL);
-    }
-    const parsed = JSON.parse(jsonMatch[1]) as {
-      stockInfo?: Array<{ stockId?: number | string; code?: string }>;
-    };
-    const hit =
-      parsed.stockInfo?.find((item) => item.code === code5) ?? parsed.stockInfo?.[0];
-    if (!hit?.stockId) {
-      throw new UpstreamEmptyError(`HKEXnews stockId not found for ${code5}`, 'hkexnews', HKEX_PREFIX_URL);
-    }
-    return String(hit.stockId);
-  }, undefined, signal);
+  return cache.getOrFetch(
+    code5,
+    async () => {
+      const params = new URLSearchParams({
+        callback: 'callback',
+        lang: 'ZH',
+        type: 'A',
+        name: code5,
+        market: 'SEHK',
+      });
+      // The search endpoint may return a different counter as the first suggestion.
+      const search = await client
+        .get<string>(`${HKEX_PREFIX_URL}?${params.toString()}`, {
+          responseType: 'text',
+          provider: 'hkexnews',
+          hostFallback: false,
+        })
+        .catch(() => {
+          signal?.throwIfAborted();
+          return '';
+        });
+      const match = /callback\(([\s\S]*)\)/.exec(search);
+      if (match) {
+        const parsed = JSON.parse(match[1]) as {
+          stockInfo?: Array<{ stockId?: number | string; code?: string }>;
+        };
+        const hit = parsed.stockInfo?.find(
+          (item) => String(item.code ?? '').padStart(5, '0') === code5
+        );
+        if (hit?.stockId) return String(hit.stockId);
+      }
+      const directory = getClientScopedCache<Map<string, string>>(client, 'hkexnews:active', {
+        defaultTTL: 24 * 3_600_000,
+        maxSize: 1,
+      });
+      const listings = await directory.getOrFetch(
+        'SEHK',
+        async () => {
+          const rows = await client.get<Array<{ c?: string; i?: number }>>(
+            'https://www1.hkexnews.hk/ncms/script/eds/activestock_sehk_e.json',
+            { responseType: 'json', provider: 'hkexnews', hostFallback: false }
+          );
+          const ids = new Map<string, string>();
+          for (const row of rows) if (row.c && row.i) ids.set(row.c, String(row.i));
+          return ids;
+        },
+        undefined,
+        signal
+      );
+      const stockId = listings.get(code5);
+      if (!stockId)
+        throw new UpstreamEmptyError(
+          `HKEXnews stockId not found for ${code5}`,
+          'hkexnews',
+          HKEX_PREFIX_URL
+        );
+      return stockId;
+    },
+    undefined,
+    signal
+  );
 }
 
-async function fetchHkexAnnouncements(
+export async function fetchHkexAnnouncements(
   client: NodeHttpClient,
-  options: AnnouncementQueryOptions,
+  options: AnnouncementQueryOptions & DateRangeOptions,
   signal?: AbortSignal
 ): Promise<StockAnnouncement[]> {
   if (!options.symbol) {
@@ -466,8 +501,8 @@ async function fetchHkexAnnouncements(
   const pageSize = Math.max(1, Math.min(options.pageSize ?? 20, 50));
   const rowRange = page * pageSize;
   const todayHk = todayInTz(MARKET_TZ.HK);
-  const toDate = todayHk.replace(/-/g, '');
-  const fromDate = addDays(todayHk, -365).replace(/-/g, '');
+  const toDate = (options.endDate ?? todayHk).replace(/-/g, '');
+  const fromDate = (options.startDate ?? addDays(todayHk, -365)).replace(/-/g, '');
 
   const params = new URLSearchParams({
     sortDir: '0',
@@ -506,8 +541,10 @@ async function fetchHkexAnnouncements(
   const slice = rawList.slice((page - 1) * pageSize, page * pageSize);
   return slice.map((item): StockAnnouncement => {
     const dt = parseHkexDateTime(item.DATE_TIME ?? '');
-    const firstCode = stripHtmlTags((item.STOCK_CODE ?? code5).split('<br')[0]).trim() || code5;
-    const firstName = stripHtmlTags((item.STOCK_NAME ?? '').split('<br')[0]).trim();
+    const split = (s: string) => s.split(/<br\s*\/?>/i).map((part) => stripHtmlTags(part).trim());
+    const index = split(item.STOCK_CODE || code5).findIndex((c) => c.padStart(5, '0') === code5);
+    if (index < 0) throw new UpstreamError('HKEXnews stock code mismatch', 'hkexnews', url);
+    const name = split(item.STOCK_NAME ?? '')[index] ?? '';
     const category = stripHtmlTags(item.SHORT_TEXT ?? '').trim() || null;
     const link = item.FILE_LINK
       ? item.FILE_LINK.startsWith('http')
@@ -516,8 +553,8 @@ async function fetchHkexAnnouncements(
       : null;
     return {
       id: String(item.NEWS_ID ?? ''),
-      code: firstCode,
-      name: firstName,
+      code: code5,
+      name,
       title: stripHtmlTags(item.TITLE ?? '').trim(),
       category,
       publishedAt: dt.publishedAt,

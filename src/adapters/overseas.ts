@@ -14,6 +14,9 @@ import {
   UpstreamEmptyError,
   UpstreamError,
 } from '../core';
+import type { DateRangeOptions } from '../dataTypes';
+import { valid } from '../research/common';
+import { secGet } from './research';
 import { retainDetails } from '../quoteIdentity';
 import { normalizeSymbol } from '../symbols';
 import type { SourceAdapter } from '../router';
@@ -41,7 +44,7 @@ import { createDividendActionAdapter } from './corporateActions';
  * 在 `StockNodeSDK({ overseas: false })` 时会自动加入路由器 `disabledProviders`。
  */
 export const OVERSEAS_PROVIDERS = [
-  'cnbc', 'nasdaq', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
+  'cnbc', 'nasdaq', 'cboe', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
 ] as const;
 
 export type OverseasProviderId = (typeof OVERSEAS_PROVIDERS)[number];
@@ -821,6 +824,7 @@ interface SecSubmissionsResponse {
   cik?: string;
   name?: string;
   filings?: {
+    files?: { name: string; filingFrom: string; filingTo: string }[];
     recent?: {
       accessionNumber?: string[];
       filingDate?: string[];
@@ -831,13 +835,17 @@ interface SecSubmissionsResponse {
   };
 }
 
-async function fetchSecAnnouncements(
+export async function fetchSecAnnouncements(
   client: NodeHttpClient,
-  options: AnnouncementQueryOptions,
+  options: AnnouncementQueryOptions & DateRangeOptions,
   signal?: AbortSignal
 ): Promise<StockAnnouncement[]> {
   if (!options.symbol) {
-    throw new UpstreamEmptyError('SEC announcements require a US symbol', 'sec', SEC_SUBMISSIONS_BASE);
+    throw new UpstreamEmptyError(
+      'SEC announcements require a US symbol',
+      'sec',
+      SEC_SUBMISSIONS_BASE
+    );
   }
   const code = normalizeSymbol(options.symbol, { market: 'US' }).code.toUpperCase();
   const company = await resolveSecCompany(client, code, signal);
@@ -852,46 +860,76 @@ async function fetchSecAnnouncements(
     },
   });
 
-  const rec = json?.filings?.recent;
-  const forms = rec?.form ?? [];
-  const dates = rec?.filingDate ?? [];
-  const accs = rec?.accessionNumber ?? [];
-  const docs = rec?.primaryDocument ?? [];
-  const descs = rec?.primaryDocDescription ?? [];
-  const companyName = json?.name ?? company.title;
-  const kw = options.keyword?.trim().toLowerCase();
-
+  const pages = [json?.filings?.recent];
   const matched: StockAnnouncement[] = [];
-  for (let i = 0; i < forms.length; i++) {
-    const form = forms[i] ?? '';
-    const desc = descs[i] ?? '';
-    const title = desc && desc.toUpperCase() !== form.toUpperCase() ? `${form} - ${desc}` : form;
-    if (kw && !title.toLowerCase().includes(kw) && !form.toLowerCase().includes(kw)) {
-      continue;
+  const seen = new Set<string>();
+  if (options.startDate && options.endDate) {
+    valid(
+      json?.filings?.recent &&
+        (json.cik == null || String(json.cik).padStart(10, '0') === company.cik10),
+      'Invalid SEC issuer'
+    );
+    for (const file of json.filings.files ?? []) {
+      if (file.filingTo < options.startDate || file.filingFrom > options.endDate) continue;
+      valid(
+        file.name.startsWith('CIK' + company.cik10 + '-') &&
+          /^CIK\d{10}-submissions-\d+\.json$/.test(file.name),
+        'Invalid SEC issuer archive'
+      );
+      pages.push(await secGet(client, 'submissions/' + file.name));
     }
-    const acc = accs[i] ?? '';
-    const doc = docs[i] ?? '';
-    const publishedAt = dates[i] ?? '';
-    const meta = buildTimeMeta(publishedAt, MARKET_TZ.US);
-    const accClean = acc.replace(/-/g, '');
-    const fileUrl =
-      accClean && doc
-        ? `https://www.sec.gov/Archives/edgar/data/${company.cikNum}/${accClean}/${doc}`
-        : null;
-    const ext = doc.includes('.') ? doc.slice(doc.lastIndexOf('.') + 1).toUpperCase() : null;
-    matched.push({
-      id: acc || `${code}-${i}`,
-      code,
-      name: companyName,
-      title,
-      category: form || null,
-      publishedAt,
-      timestamp: meta.timestamp,
-      url: fileUrl,
-      fileType: ext,
-      source: 'sec',
-    });
   }
+  for (const rec of pages) {
+    const forms = rec?.form ?? [];
+    const dates = rec?.filingDate ?? [];
+    const accs = rec?.accessionNumber ?? [];
+    const docs = rec?.primaryDocument ?? [];
+    const descs = rec?.primaryDocDescription ?? [];
+    const companyName = json?.name ?? company.title;
+    const kw = options.keyword?.trim().toLowerCase();
+
+    if (options.startDate)
+      valid(
+        Array.isArray(rec?.form) && dates.length === forms.length && accs.length === forms.length,
+        'Invalid SEC submission columns'
+      );
+    for (let i = 0; i < forms.length; i++) {
+      const form = forms[i] ?? '';
+      const desc = descs[i] ?? '';
+      const title = desc && desc.toUpperCase() !== form.toUpperCase() ? `${form} - ${desc}` : form;
+      if (kw && !title.toLowerCase().includes(kw) && !form.toLowerCase().includes(kw)) {
+        continue;
+      }
+      const acc = accs[i] ?? '';
+      const doc = docs[i] ?? '';
+      const publishedAt = dates[i] ?? '';
+      if (options.startDate && options.endDate) {
+        if (publishedAt < options.startDate || publishedAt > options.endDate || seen.has(acc))
+          continue;
+        seen.add(acc);
+      }
+      const meta = buildTimeMeta(publishedAt, MARKET_TZ.US);
+      const accClean = acc.replace(/-/g, '');
+      const fileUrl =
+        accClean && doc
+          ? `https://www.sec.gov/Archives/edgar/data/${company.cikNum}/${accClean}/${doc}`
+          : null;
+      const ext = doc.includes('.') ? doc.slice(doc.lastIndexOf('.') + 1).toUpperCase() : null;
+      matched.push({
+        id: acc || `${code}-${i}`,
+        code,
+        name: companyName,
+        title,
+        category: form || null,
+        publishedAt,
+        timestamp: meta.timestamp,
+        url: fileUrl,
+        fileType: ext,
+        source: 'sec',
+      });
+    }
+  }
+  if (options.startDate) matched.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.max(1, Math.min(options.pageSize ?? 20, 100));

@@ -62,6 +62,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
           : '按市场、周期、复权等条件判断本地能否路由，不请求上游',
       params: [
         { flag: 'market', type: 'string', desc: '市场，如 CN / HK / US' },
+        { flag: 'symbol', type: 'string', desc: '按证券检查可用来源，如 AAPL 或 HK:00700' },
         { flag: 'period', type: 'string', desc: '周期，如 daily 或 5' },
         { ...ADJUST, default: undefined, desc: '查询指定复权口径', mcpDesc: '查询指定复权口径' },
         START_DATE,
@@ -318,6 +319,37 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
     summary: 'A 股、港股和美股的交易所日历及半日市', argShape: 'options',
     params: [{ ...START_DATE, required: true }, END_DATE,
       { flag: 'market', type: 'enum', enum: SUPPORTED_MARKETS, upper: true, default: 'A', desc: '市场 A / HK / US' }],
+  },
+  {
+    path: ['batch', 'cnHistory'], toolName: 'get_cn_history_batch', tier: 'full', runtime: 'node',
+    summary: '按日期从通达信全市场日线压缩包读取 A 股不复权行情，调用时将下载大型文件', argShape: 'options',
+    params: [...REQUIRED_RANGE, CN_EXCHANGE,
+      { flag: 'symbols', type: 'string[]', desc: '最多 100 只 A 股，区间最多 366 天。不传则读取全市场，最多 31 天' }],
+  },
+  {
+    path: ['options', 'usChain'], toolName: 'get_us_option_chain', tier: 'full', runtime: 'node',
+    summary: '查询指定到期日的美股标准期权链，延时行情，权利金单位为美元每股', argShape: 'symbol+options',
+    positional: [{ name: 'symbol', required: true, desc: '美股代码，如 AAPL' }],
+    params: [
+      { flag: 'expiration', type: 'string', required: true, desc: '到期日 YYYY-MM-DD' },
+      { flag: 'side', type: 'enum', enum: ['call','put'], desc: '看涨或看跌，默认两者' },
+      { flag: 'minStrike', type: 'number', desc: '最低行权价（含）' },
+      { flag: 'maxStrike', type: 'number', desc: '最高行权价（含）' }],
+  },
+  {
+    path: ['company', 'disclosures'], toolName: 'get_company_disclosures', tier: 'full', runtime: 'node',
+    summary: '按上市地披露日期查询中美港公司公告、监管文件与原文链接，区间最多 366 天', argShape: 'symbol+options',
+    positional: [{ name: 'symbol', required: true, desc: '中美港股票代码，如 600519、AAPL 或 00700' }],
+    params: [...REQUIRED_RANGE, { flag: 'keyword', type: 'string', desc: '公告关键词或 SEC 表格类型' }, NODE_PAGE, NODE_PAGE_SIZE],
+  },
+  {
+    path: ['holdings', 'ccass'], toolName: 'get_ccass_holdings', tier: 'full', runtime: 'node',
+    summary: '查询港股 CCASS 参与者持股及两日变动，按参与者编号匹配', argShape: 'symbol+options',
+    positional: [{ name: 'symbol', required: true, desc: '港股代码，如 00700' }],
+    params: [
+      { flag: 'date', type: 'string', required: true, desc: '持股日期 YYYY-MM-DD' },
+      { flag: 'compareDate', type: 'string', desc: '更早的对比日期 YYYY-MM-DD' },
+      { flag: 'participantId', type: 'string', desc: '参与者编号，如 C00010' }],
   },
   {
     path: ['batch', 'cnDaily'], toolName: 'get_cn_daily_snapshot', runtime: 'node',

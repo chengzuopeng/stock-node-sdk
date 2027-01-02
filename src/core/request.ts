@@ -166,6 +166,8 @@ interface ProviderRuntimeState {
  * GET 请求选项
  */
 export interface GetOptions {
+  /** @internal Stream a large body within the request timeout and cancellation scope. */
+  consumeResponse?: (response: Response, signal: AbortSignal) => Promise<void>;
   responseType?: 'text' | 'json' | 'arraybuffer';
   provider?: ProviderName;
   /** 单次请求重试覆盖；未传时使用 provider / client 策略。 */
@@ -404,6 +406,7 @@ export class RequestClient {
     provider: ProviderName,
     responseType: GetOptions['responseType'] = 'text',
     perCall: {
+      consumeResponse?: GetOptions['consumeResponse'];
       fetchImpl?: FetchImpl;
       signal?: AbortSignal;
       headers?: Record<string, string>;
@@ -503,6 +506,10 @@ export class RequestClient {
         throw new HttpError(resp.status, resp.statusText, url, provider, retryAfterMs);
       }
 
+      if (perCall.consumeResponse) {
+        await perCall.consumeResponse(resp, signal ?? timeoutController.signal);
+        return undefined as T;
+      }
       switch (responseType) {
         case 'json':
           // 200 但响应体不是合法 JSON（如反爬 HTML / 验证码页）会让 resp.json() 抛 SyntaxError。
@@ -616,6 +623,7 @@ export class RequestClient {
     }
 
     const perCall = {
+      consumeResponse: options.consumeResponse,
       fetchImpl: options.fetchImpl,
       signal: externalSignal,
       headers: options.headers,

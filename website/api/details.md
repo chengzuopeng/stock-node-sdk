@@ -188,6 +188,49 @@ const basket = await sdk.indices.constituents('CN:CSI:000300', { weights: 'requi
 const rights = await sdk.corporate.actions('000001.SZ', { type: 'rights' });
 ```
 
+## 批量日线、期权链与披露查询
+
+以下入口随源码提供，均可不指定数据源。单只或少量股票的历史行情可用 `kline.history` 或 `kline.batch`。TickFlow 只访问免注册的历史接口，按交易所本地日期返回日、周、月线，盘中不实时更新。默认前复权，传 `adjust: ''` 取原始价格，传 `'hfq'` 取后复权。A 股成交量以手计，港美股以股计，成交额分别为人民币元、港元和美元。缺失字段保留 `null`。
+
+### 读取通达信历史日线
+
+`batch.cnHistory` 每次调用默认下载[通达信沪深京日线完整包](https://www.tdx.com.cn/article/vipdata.html)。即使指定少量股票也需要下载整包。SDK 将压缩包流式写入临时目录，逐个读取日线文件后删除临时目录。重复使用时，可在创建 SDK 实例时配置可信的本地文件。CLI 和 MCP 不接受文件路径。
+
+```ts
+import { StockNodeSDK } from 'stock-node-sdk'
+
+const local = new StockNodeSDK({ tdxArchivePath: '/data/hsjday.zip' })
+try {
+  const rows = await local.batch.cnHistory({
+    startDate: '2025-01-02', endDate: '2025-01-03',
+    symbols: ['600519.SH', '000001.SZ']
+  })
+  console.log(rows.map(r => [r.tradeDate, r.symbol, r.close, r.volume]))
+} finally {
+  await local.close()
+}
+```
+
+省略 `symbols` 时读取全市场，最多 31 个自然日。指定 1 至 100 只股票时最多 366 天。可用 `exchange` 限定 SSE、SZSE 或 BSE。日期含首尾，按交易日和代码升序返回文件中实际存在的记录。不复权价格和成交额单位为人民币元，成交量为股，昨收和估值等缺失字段为 `null`。历史范围与上市覆盖由压缩包决定。
+
+### 期权、公告与参与者
+
+```ts
+const chain = await sdk.options.usChain('AAPL', {
+  expiration: '2027-01-15', side: 'call', minStrike: 180, maxStrike: 220
+})
+const filings = await sdk.company.disclosures('US:AAPL', {
+  startDate: '2024-10-01', endDate: '2024-12-31', keyword: '10-K'
+})
+const positions = await sdk.holdings.ccass('00700', {
+  date: '2026-05-08', compareDate: '2026-05-07', participantId: 'C00010'
+})
+```
+
+- `options.usChain` 只返回指定到期日的标准美股期权。示例日期请换成仍挂牌的到期日。Cboe 无匹配记录或请求失败时尝试 Nasdaq。报价延时，行权价和权利金为美元每股，成交量和未平仓量为合约张数。隐含波动率用小数表示，Nasdaq 缺失的希腊值和隐含波动率保留 `null`。Cboe 美股行情也标记为 `delayed`。
+- `company.disclosures` 分别查询巨潮资讯、披露易或 SEC EDGAR，按披露日倒序返回原文链接。最长 366 天，每页 1 至 50 条，页码乘页长不超过 1000。只有日期时，`timePrecision` 为 `date`，`timestamp` 为 `null`。披露日可能晚于财务报告期末。
+- `holdings.ccass` 使用港交所公开的持股日期。以股计，`percent` 用百分数，`changeShares` 为查询日减对比日。只按参与者编号匹配，缺失任一日记录时差额为 `null`。托管参与者可能代表多个客户，持股差额不能直接解释为净买入额。
+
 ## 汇率与宏观数据
 
 `macro.fx({ base, quote, startDate, endDate }, route?)` 返回每单位 `base` 对应的 `quote` 数量。交叉汇率用 ECB 同日欧元基准数据计算，两侧数据齐备时才返回该日。`macro.series` 只返回当前修订值，内置源拒绝 `asOf`。日度 EFFR、SOFR 来自[纽约联储](https://markets.newyorkfed.org/static/docs/markets-api.html)，DGS2、DGS10 使用[美国财政部](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed)公布的 2 年、10 年期国债收益率。利率以百分比计。[BLS](https://www.bls.gov/developers/api_signature.htm) 的季调月度数据用月初标记，UNRATE 为失业率百分比，CPIAUCSL 是消费价格指数（1982–1984 年为 100），PAYEMS 为非农就业人数，单位为千人。默认从结束日前 365 天开始，单次最多跨 10 个自然年。
