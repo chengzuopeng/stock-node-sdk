@@ -76,6 +76,8 @@ export type CapabilityId =
   | 'macro.cnIndicator'
   | 'macro.fx'
   | 'macro.series'
+  | 'macro.indicators'
+  | 'fund.navHistory'
   | (string & {});
 
 /**

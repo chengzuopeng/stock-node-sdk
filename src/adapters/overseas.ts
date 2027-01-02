@@ -45,6 +45,7 @@ import { createDividendActionAdapter } from './corporateActions';
  */
 export const OVERSEAS_PROVIDERS = [
   'cnbc', 'nasdaq', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
+  'frankfurter', 'worldbank',
 ] as const;
 
 export type OverseasProviderId = (typeof OVERSEAS_PROVIDERS)[number];

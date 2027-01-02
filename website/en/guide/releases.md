@@ -2,7 +2,8 @@
 
 ::: info Unreleased
 
-- Built-in data providers now use public endpoints without user API keys. The source tree has 153 methods and 152 MCP tools. The 37 default tools are unchanged.
+- Built-in data providers now use public endpoints without user API keys. The source tree has 154 methods and 153 MCP tools. The 37 default tools are unchanged.
+- Added CSI A500 and STAR 50 constituents and weights, historical S&P 500 membership, fund NAV and ECB rate fallbacks, more US Treasury maturities and World Bank annual data via `macro.indicators`.
 - The venue-specific US daily feed and its CLI and MCP entries have been retired. Use `kline.us` or `kline.history` for general daily bars. A named venue or consolidated feed is no longer selectable.
 - Added TDX historical batches, Nasdaq US option chains, company disclosures and HK CCASS position changes. TickFlow provides a fallback for historical bars.
 - `batch.cnDaily` and CSI weights require the date of the available snapshot. Built-in macro series reject historical vintages. Refresh fund filing IDs with `holdings.filings` and inspect `weightBasis` before comparing weights.

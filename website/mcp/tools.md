@@ -1,6 +1,6 @@
 # 工具目录
 
-153 个 SDK 方法与 CLI 命令 · 152 个 MCP 工具 · 默认启用 37 个
+154 个 SDK 方法与 CLI 命令 · 153 个 MCP 工具 · 默认启用 37 个
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
@@ -11,8 +11,8 @@
 `research` | 43
 `technical` | 21
 `screening` | 36
-`macro` | 7
-`full` | 152
+`macro` | 8
+`full` | 153
 
 星号表示必填输入。full 包含所有工具。
 
@@ -140,8 +140,8 @@
 `get_holdings_by_security` | `holdings.bySecurity` | research | `symbol*, holderIds*, periodEnd*, asOf, pageSize, pageToken`
 `get_stock_news` | `news.stock` | research | `symbol*, startDate, endDate, language, kinds, mode, includeAnnouncements, limit, pageToken`
 `list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
-`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
-`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, indicator, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, indicator, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
 `get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, fields, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_kline_minute` | `kline.minute` | market, technical | `symbol*, market, period, adjust, startDate, endDate, ndays, extended`
@@ -170,3 +170,4 @@
 `get_cn_adjustment_factors` | `corporate.adjustmentFactors` | research | `symbol*, startDate, endDate`
 `get_fx_reference_rates` | `macro.fx` | macro | `base*, quote*, startDate*, endDate*`
 `get_macro_series` | `macro.series` | macro | `series*, startDate, endDate, asOf`
+`get_annual_indicators` | `macro.indicators` | macro | `economies*, indicator*, startYear*, endYear*`

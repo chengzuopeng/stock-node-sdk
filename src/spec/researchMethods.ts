@@ -134,7 +134,7 @@ export const RESEARCH_METHODS: MethodSpec[] = [
   method(
     'indices.constituents',
     'get_index_constituents',
-    '指数成员快照及百分数权重。只向前匹配，返回实际日期。',
+    '指数成员快照及百分数权重。标普 500 指定 on 按生效日回溯至 1996-01-02，不提供历史权重或公告时点 asOf。',
     [
       param('on', '成员有效日 YYYY-MM-DD'),
       asOf,

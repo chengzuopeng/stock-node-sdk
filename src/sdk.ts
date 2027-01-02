@@ -543,7 +543,7 @@ export class StockNodeSDK {
       const f = this.fundService;
       return {
         dividendList: f.getFundDividendList.bind(f),
-        navHistory: f.getFundNavHistory.bind(f),
+        navHistory: this.nodeDataService.fundNavHistory.bind(this.nodeDataService),
         rankHistory: f.getFundRankHistory.bind(f),
         profile: f.getFundProfile.bind(f),
         theme: f.theme,
@@ -687,6 +687,7 @@ export class StockNodeSDK {
     return this.memoNs('macro', () => ({
       fx: this.nodeDataService.fx.bind(this.nodeDataService),
       series: this.nodeDataService.series.bind(this.nodeDataService),
+      indicators: this.nodeDataService.indicators.bind(this.nodeDataService),
     }));
   }
 

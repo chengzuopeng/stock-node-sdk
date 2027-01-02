@@ -69,6 +69,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
         END_DATE,
         { flag: 'extended', type: 'boolean', desc: '需要美股盘前盘后时段' },
         { flag: 'series', type: 'string', desc: '宏观指标代码，如 SOFR' },
+        { flag: 'indicator', type: 'string', desc: '世界银行年度指标代码，如 SP.POP.TOTL' },
         { flag: 'exchange', type: 'enum', enum: ['SSE','SZSE','BSE'], desc: '证券名录所属交易所' },
         { flag: 'status', type: 'enum', enum: ['listed','delisted','suspended'], desc: '证券名录的上市状态' },
         { flag: 'indexId', type: 'string', desc: '限定指数，如 CN:CSI:000300' },
@@ -365,7 +366,7 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['reference', 'indexWeights'], toolName: 'get_index_constituent_weights', runtime: 'node',
-    summary: '沪深 300、中证 500 最新权重与深证成指定期权重，按文件实际日期过滤', argShape: 'symbol+options',
+    summary: '沪深 300、中证 500、中证 A500、科创 50 最新权重与深证成指定期权重，按文件实际日期过滤', argShape: 'symbol+options',
     positional: [{ name: 'index', required: true, desc: '完整指数代码，如 000300.SH' }], params: REQUIRED_RANGE,
   },
   {
@@ -382,14 +383,26 @@ export const NODE_METHOD_SPECS: MethodSpec[] = [
   },
   {
     path: ['macro', 'fx'], toolName: 'get_fx_reference_rates', runtime: 'node',
-    summary: 'ECB 日度参考汇率和欧元交叉汇率', argShape: 'options',
+    summary: 'ECB 日度参考汇率和欧元交叉汇率，Frankfurter 备用源也限定 ECB 口径', argShape: 'options',
     params: [{ flag: 'base', type: 'string', required: true, desc: '基准货币代码，如 EUR' },
       { flag: 'quote', type: 'string', required: true, desc: '报价货币代码，如 USD' }, ...REQUIRED_RANGE],
   },
   {
     path: ['macro', 'series'], toolName: 'get_macro_series', runtime: 'node',
     summary: '美国公开利率和月度就业、物价指标，仅当前修订值', argShape: 'symbol+options',
-    positional: [{ name: 'series', required: true, desc: 'EFFR、SOFR、DGS2、DGS10、UNRATE、CPIAUCSL 或 PAYEMS' }], params: [START_DATE, END_DATE, { ...AS_OF, desc: '仅用于支持历史版本的自定义源，内置源拒绝此参数' }],
+    positional: [{ name: 'series', required: true, desc: 'EFFR、SOFR、UNRATE、CPIAUCSL、PAYEMS 或美债收益率 DGS1MO/2MO/3MO/4MO/6MO、DGS1/2/3/5/7/10/20/30' }], params: [START_DATE, END_DATE, { ...AS_OF, desc: '仅用于支持历史版本的自定义源，内置源拒绝此参数' }],
+  },
+  {
+    path: ['macro', 'indicators'], toolName: 'get_annual_indicators', runtime: 'node', tier: 'full',
+    summary: '按经济体和年份查询世界银行年度指标，返回最新修订值、单位和数据集更新日期，缺失值为 null',
+    argShape: 'options',
+    params: [
+      { flag: 'economies', type: 'string[]', required: true, desc: '1–10 个三字母经济体代码，如 CHN、HKG、USA' },
+      { flag: 'indicator', type: 'enum', enum: ['NY.GDP.MKTP.CD', 'NY.GDP.MKTP.KD.ZG', 'FP.CPI.TOTL.ZG', 'SP.POP.TOTL'],
+        required: true, desc: '依次为现价美元 GDP、实际 GDP 年增长率 (%)、消费价格年涨幅 (%) 和人口（人）' },
+      { flag: 'startYear', type: 'number', required: true, desc: '起始年（含），最早 1960 年' },
+      { flag: 'endYear', type: 'number', required: true, desc: '结束年（含），最多查询 50 年' },
+    ],
   },
 
 ];

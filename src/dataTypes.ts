@@ -193,6 +193,27 @@ export interface MacroSeriesOptions extends DateRangeOptions {
   asOf?: string;
 }
 
+export type AnnualIndicator = 'NY.GDP.MKTP.CD' | 'NY.GDP.MKTP.KD.ZG' | 'FP.CPI.TOTL.ZG' | 'SP.POP.TOTL';
+
+/** World Development Indicators, current revision. Both years are inclusive. */
+export interface AnnualIndicatorsOptions {
+  economies: readonly string[];
+  indicator: AnnualIndicator;
+  startYear: number;
+  endYear: number;
+}
+
+export interface AnnualObservation {
+  economy: string;
+  indicator: AnnualIndicator;
+  year: number;
+  value: number | null;
+  unit: 'current USD' | 'percent' | 'persons';
+  /** Dataset update date, not the release date of an individual observation. */
+  updatedOn: string | null;
+  source: ProviderId;
+}
+
 export interface MacroObservation {
   series: string;
   date: string;

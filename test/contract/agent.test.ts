@@ -48,9 +48,10 @@ function fixture() {
 
 it('exposes consistent named profiles, allows explicit names and hides incomplete prompts', async () => {
   expect(NODE_MCP_TOOLS.filter((t) => t.tier === 'core')).toHaveLength(37);
-  expect(new Set(NODE_MCP_TOOLS.map((t) => t.name)).size).toBe(152);
+  expect(new Set(NODE_MCP_TOOLS.map((t) => t.name)).size).toBe(153);
   expect(resolveToolFilter(['search'])).toEqual(['search']);
   expect(profileTools('macro')).toContain('get_fx_reference_rates');
+  expect(profileTools('macro')).toContain('get_annual_indicators');
   expect(profileTools('screening')).toContain('screen_stocks');
   const sdk = fixture();
   const prompts = listPrompts('full');

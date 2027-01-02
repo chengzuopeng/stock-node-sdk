@@ -9,6 +9,7 @@ export interface CapabilityOptions extends RouteOptions {
   market?: string;
   symbol?: string;
   series?: string;
+  indicator?: string;
   exchange?: 'SSE' | 'SZSE' | 'BSE';
   status?: 'listed' | 'delisted' | 'suspended';
   period?: string;
@@ -213,6 +214,10 @@ export class CapabilityService {
             return false;
           }
         }
+        if (id === 'fund.navHistory')
+          return market.id === 'CN' && adapter.supports({ code: options.symbol ?? '110022' });
+        if (id === 'macro.indicators')
+          return !options.asOf && adapter.supports({ indicator: options.indicator ?? 'SP.POP.TOTL' });
         if (id === 'macro.series')
           return (
             market.id === 'US' &&

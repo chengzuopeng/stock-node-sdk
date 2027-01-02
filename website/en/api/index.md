@@ -1,6 +1,6 @@
 # API reference
 
-153 SDK methods and CLI commands · 152 MCP tools · 37 enabled by default
+154 SDK methods and CLI commands · 153 MCP tools · 37 enabled by default
 
 Append a command to `stock-node-sdk`. An asterisk marks a required flag. Use `--help` for options.
 
@@ -131,8 +131,8 @@ SDK | Purpose | CLI | MCP
 `sdk.holdings.bySecurity` | holdings by security | `holdings bySecurity <symbol> --holderIds* --periodEnd* --asOf --pageSize --pageToken` | `get_holdings_by_security`
 `sdk.news.stock` | stock news | `news stock <symbol> --startDate --endDate --language --kinds --mode --includeAnnouncements --limit --pageToken` | `get_stock_news`
 `sdk.capabilities.list` | list capabilities | `capabilities list` | `list_capabilities`
-`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
-`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
+`sdk.capabilities.describe` | describe capability | `capabilities describe <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --indicator --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `describe_capability`
+`sdk.capabilities.check` | check capability | `capabilities check <capability> --market --symbol --period --adjust --startDate --endDate --extended --series --indicator --exchange --status --indexId --weights --on --mode --kind --section --holderId --filingId --fields --asOf` | `check_capability`
 `sdk.quotes.get` | quotes | `quotes get <codes...> --fields --freshness --maxAge --allowStale` | `get_quotes`
 `sdk.kline.history` | kline history | `kline history --symbol* --market --exchange --period --adjust --startDate --endDate` | `get_kline_history`
 `sdk.kline.minute` | kline minute | `kline minute --symbol* --market --period --adjust --startDate --endDate --ndays --extended` | `get_kline_minute`
@@ -161,3 +161,4 @@ SDK | Purpose | CLI | MCP
 `sdk.corporate.adjustmentFactors` | cn adjustment factors | `corporate adjustmentFactors <symbol> --startDate --endDate` | `get_cn_adjustment_factors`
 `sdk.macro.fx` | fx reference rates | `macro fx --base* --quote* --startDate* --endDate*` | `get_fx_reference_rates`
 `sdk.macro.series` | macro series | `macro series <series> --startDate --endDate --asOf` | `get_macro_series`
+`sdk.macro.indicators` | annual indicators | `macro indicators --economies* --indicator* --startYear* --endYear*` | `get_annual_indicators`

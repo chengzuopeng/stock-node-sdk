@@ -10,7 +10,7 @@
 [简体中文](README.md) · [Quick start](#quick-start) · [MCP setup](#mcp-setup) · [Playground](#playground) · [Features](#features) · [API reference](website/en/api/index.md) · [Releases](website/en/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**Repository version 0.1.0-beta.5** · 153 SDK methods · 152 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
+**Repository version 0.1.0-beta.5** · 154 SDK methods · 153 MCP tools (37 enabled by default) · 3 built-in markets · ESM, CommonJS and TypeScript
 <!-- sdk-summary:end -->
 
 For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more public providers and retry missing quotes across eligible sources without API keys.
@@ -167,9 +167,10 @@ Built-in sources need no account or API key. The SDK selects eligible providers 
 | A shares | Exchange directories, Eastmoney valuations and events, and Sina cumulative factors. `batch.cnDaily` returns the latest verified close. `batch.cnHistory` reads historical prices from the TDX daily archive |
 | History and options | TickFlow adds a fallback for daily, weekly and monthly bars across all three markets. `options.usChain` queries delayed US equity option quotes from Nasdaq by expiration |
 | Filings and positions | `company.disclosures` finds filings by publication date in all three markets. `holdings.ccass` compares participant holdings in Hong Kong. See [examples and units](website/en/api/details.md) |
-| Indices and holdings | Latest CSI weights and constituents, current S&P 500 members, public fund disclosures and SEC 13F. Check scope and weight basis |
+| Indices and holdings | Latest CSI weights and constituents including CSI A500 and STAR 50, current and historical S&P 500 members, public fund disclosures and SEC 13F |
 | Hong Kong and US | Eastmoney and Nasdaq profiles, Yahoo split events and recent English news. Use `kline.us` or `kline.history` for US daily bars |
-| FX and macro | ECB, New York Fed, BLS and US Treasury. Built-in series provide current revisions only |
+| Fund NAV | `fund.navHistory` uses Eastmoney and falls back to Tencent for unit and cumulative NAV |
+| FX and macro | ECB daily reference rates with Frankfurter fallback, US rates, employment and prices, and World Bank annual GDP, inflation and population. Current revisions only |
 
 Set `SEC_USER_AGENT` to include valid contact information for SEC requests. Check provider terms before use, caching or redistribution. Examples are not investment advice. Build from source to try the new feeds.
 
@@ -188,7 +189,7 @@ pnpm test:pack
 
 [Issues](https://github.com/chengzuopeng/stock-node-sdk/issues) · [Design in Chinese](docs/design.md) · [Migration history in Chinese](docs/migration.md) · [Browser SDK](https://github.com/chengzuopeng/stock-sdk)
 
-Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Comparisons are marked as skipped when a required feed is unavailable.
+Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Select only `reference_coverage` to check indices, fund NAV, FX and macro data without downloading the TDX archive.
 
 ## License
 

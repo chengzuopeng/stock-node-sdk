@@ -52,10 +52,11 @@ Built-in providers require no user account or paid plan. Supply a valid SEC cont
 | US options | Nasdaq provides delayed option chains by expiration. Implied volatility, Greeks and last trade time are `null` |
 | Filings and CCASS | CNINFO, HKEXnews and SEC by local filing date. HKEX CCASS tracks participant positions. See [examples and units](/en/api/details) |
 | Securities and events | Exchange directories and Eastmoney. Beijing covers listed companies only. Listing suspensions cover Shenzhen only. Use `includeEstimated` for forecasts |
-| Indices | Latest CSI 300 and CSI 500 files and SZSE Component snapshots from CNI. The S&P 500 list and selected changes use community sources with limited history |
+| Indices | Latest CSI 300, CSI 500, CSI A500 and STAR 50 files and SZSE Component snapshots from CNI. Community S&P 500 history includes estimated dates for some early changes |
 | Fund holdings and 13F | Eastmoney fund disclosures and SEC. Obtain a filing ID from `holdings.filings` before calling `positions`. A `fund_nav` weight is a percentage of net assets |
 | Company profiles and news | Eastmoney, SEC, Nasdaq and Yahoo. Executive lists can be incomplete. English RSS for HK and US covers recent stories only |
-| FX and macro | ECB, New York Fed, BLS and Treasury. See [data definitions](/en/api/details) |
+| Fund NAV | Eastmoney with Tencent fallback for unit and cumulative NAV |
+| FX and macro | ECB, Frankfurter, New York Fed, BLS, Treasury and World Bank. See [data definitions](/en/api/details) |
 | US daily bars and splits | `kline.history` respects adjustments. Yahoo splits use US exchange dates and new shares per old share |
 
 

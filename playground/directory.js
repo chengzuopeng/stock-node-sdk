@@ -74,6 +74,7 @@ const labels = {
   get_index_constituent_weights: ['A 股指数权重', 'Index weights'],
   get_corporate_actions: ['公司行动', 'Corporate actions'],
   get_macro_series: ['美国宏观指标', 'US macro series'],
+  get_annual_indicators: ['世界银行年度指标', 'World Bank annual indicators'],
 };
 export const toolName = (tool) => {
   const [zh, en] = labels[tool.name] ?? [];

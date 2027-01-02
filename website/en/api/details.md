@@ -178,7 +178,7 @@ console.log(sessions, data, trace?.coverage);
 |---|---|
 | `batch.cnDaily({ tradeDate, exchange?, includeValuation? }, route?)` | Latest Eastmoney close, unadjusted OHLC, volume in shares and amounts in CNY. The trading date must match every traded row. Set `includeValuation: false` for prices only. |
 | `reference.securities(options?, route?)` | SSE, SZSE and BSE listings, Shanghai and Shenzhen delistings and Shenzhen listing suspensions. `activeOn` filters known listing intervals. Names and current statuses are not historical. |
-| `reference.indexWeights(index, { startDate, endDate }, route?)` | Latest CSI 300 and CSI 500 weights or published SZSE Component (399001.SZ) snapshots in percent. The requested bounds must include the actual file date. No history is inferred. |
+| `reference.indexWeights(index, { startDate, endDate }, route?)` | Latest CSI 300, CSI 500, CSI A500 (000510.SH) and STAR 50 (000688.SH) weights or published SZSE Component (399001.SZ) snapshots in percent. The requested bounds must include the actual file date. No history is inferred. |
 | `corporate.actions(symbol, { type, startDate?, endDate? }, route?)` | `dividend` reports per-share amounts across all three markets. `repurchase` and `shareChange` use Eastmoney's A-share disclosures. `rights` uses Sina's A-share table and `split` uses Yahoo Finance US splits. The split ratio is new shares per old share. Buybacks filter by announcement date. Other actions prefer the effective date. |
 | `corporate.adjustmentFactors(symbol, options?, route?)` | Sina cumulative backward-adjustment factors on actual trading dates, in ascending order. A valid preceding factor is required. |
 
@@ -231,13 +231,51 @@ const positions = await sdk.holdings.ccass('00700', {
 - `company.disclosures` queries CNINFO for A-shares, HKEXnews for Hong Kong stocks and SEC EDGAR for US stocks. Results include original document links in descending order of local publication date. A-share codes must match their exchange. Use `000001.SZ` for Ping An Bank. The Shanghai Composite index code `000001.SH` raises an argument error. Query up to 366 days, 1–50 items per page, with page times page size up to 1,000. CNINFO and SEC filings carry `timePrecision: 'date'` and a null timestamp. HKEXnews timestamps are UTC milliseconds when a publication time is available. A publication date can differ from a financial period end.
 - `holdings.ccass` compares HKEX participant records by ID. `percent` is a percentage of issued shares. `changeShares` subtracts the earlier share count from the later one and stays null when either observation is absent. Custodians may represent many investors. A change may include transfers.
 
+## Historical index members and fund NAV
+
+`indices.constituents('US:SPDJI:SPX')` reads the current list by default. Pass `on` to look up tickers in the [community interval file](https://github.com/fja05680/sp500). The start date is inclusive and the exit date exclusive. Coverage starts on 1996-01-02 and ends on the last recorded change. The initial members have unknown entry dates, and some early change dates are estimates. The file lacks weights and announcement timestamps. Requests for required weights or `asOf` are rejected. Backtests should account for retrospective revisions.
+
+Use `mode: 'observed'` to compare the opening snapshot with subsequent snapshots in the window. Each difference has `from`, `to`, `added` and `removed` fields. The default `announced` mode uses a separate, partial record of public changes. CSI membership and weight files can carry different dates. For weights, specify `weights: 'required'` and check `snapshotDate`.
+
+```ts
+const members = await sdk.indices.constituents('US:SPDJI:SPX', {
+  on: '2020-12-21', weights: 'omit', pageSize: 200
+})
+const changes = await sdk.indices.changes('US:SPDJI:SPX', {
+  startDate: '2020-12-18', endDate: '2020-12-21', mode: 'observed'
+})
+const nav = await sdk.fund.navHistory('110022')
+```
+
+`fund.navHistory(code, route?)` takes a six-digit code and returns NAV in ascending Shanghai date order. Tencent backs up Eastmoney with unit and cumulative NAV in the fund currency. Tencent timestamps use midnight in Shanghai. The fields `name` and `dailyReturn` are `null` and `unitMoney` is empty. Use `{ requiredFields: ['dailyReturn'] }` to select a source that supplies daily returns.
+
 ## FX and macroeconomic data
 
-`macro.fx({ base, quote, startDate, endDate }, route?)` returns quote currency units per base unit. Cross rates use the same day's ECB rates against the euro and require both observations. `macro.series` returns current revisions only. Built-in feeds reject `asOf`. Daily EFFR and SOFR come from the [New York Fed](https://markets.newyorkfed.org/static/docs/markets-api.html). DGS2 and DGS10 use [Treasury](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) daily par yields. Rates are percentages. [BLS](https://www.bls.gov/developers/api_signature.htm) monthly seasonally adjusted data uses the first day of the month. UNRATE is a percentage, CPIAUCSL an index (1982–84 = 100) and PAYEMS thousands of jobs. By default the window starts 365 days before the end date. Requests can span at most ten calendar years.
+`macro.fx({ base, quote, startDate, endDate }, route?)` returns quote currency units per base unit. Cross rates use the same day's ECB rates against the euro and require both observations. If the direct feed fails or returns no rows, [Frankfurter](https://frankfurter.dev/) supplies the same ECB series. Both legs always use one provider.
+
+`macro.series` returns current revisions only. Built-in feeds reject `asOf`. Daily EFFR and SOFR come from the [New York Fed](https://markets.newyorkfed.org/static/docs/markets-api.html). [Treasury](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) daily par yields cover 1, 2, 3, 4 and 6 months (e.g. DGS3MO) and 1, 2, 3, 5, 7, 10, 20 and 30 years (e.g. DGS30). Rates are percentages. [BLS](https://www.bls.gov/developers/api_signature.htm) monthly seasonally adjusted data uses the first day of the month. UNRATE is a percentage, CPIAUCSL an index (1982–84 = 100) and PAYEMS thousands of jobs. By default the window starts 365 days before the end date. Requests can span at most ten calendar years.
 
 ```ts
 const fx = await sdk.macro.fx({ base: 'USD', quote: 'CNY', startDate: '2024-11-25', endDate: '2024-11-29' });
 const daily = await sdk.macro.series('SOFR', { startDate: '2025-01-13', endDate: '2025-01-17' });
+```
+
+### World Bank annual indicators
+
+`macro.indicators` retrieves current revisions of [World Development Indicators](https://datahelpdesk.worldbank.org/knowledgebase/articles/889392-about-the-indicators-api-documentation). Each query accepts one series, 1–10 three-letter economy codes and up to 50 years from 1960 onward. Both endpoints are inclusive. Results sort by economy then year. Missing values remain `null`. The dataset update date is `updatedOn`. Historical vintages and `asOf` are unavailable.
+
+| Indicator | Meaning | Unit |
+|---|---|---|
+| `NY.GDP.MKTP.CD` | Nominal GDP | Current USD |
+| `NY.GDP.MKTP.KD.ZG` | Annual real GDP growth | % |
+| `FP.CPI.TOTL.ZG` | Annual consumer price inflation | % |
+| `SP.POP.TOTL` | Population | Persons |
+
+```ts
+const growth = await sdk.macro.indicators({
+  economies: ['CHN', 'HKG', 'USA'], indicator: 'NY.GDP.MKTP.KD.ZG',
+  startYear: 2020, endYear: 2023
+})
 ```
 
 ## `StockNodeSDKOptions` Summary
@@ -246,7 +284,7 @@ In addition to all `StockSDKOptions`, `new StockNodeSDK(options)` supports:
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `overseas` | Toggle overseas providers including SEC, Nasdaq, Yahoo, ECB, NY Fed, BLS, Treasury and S&P public datasets. |
+| `overseas` | `boolean` | `true` | Toggle overseas providers including SEC, Nasdaq, Yahoo, ECB, Frankfurter, World Bank, NY Fed, BLS, Treasury and S&P public datasets. |
 | `secUserAgent` | `string` | Built-in compliant UA | Custom compliant `User-Agent` header for SEC EDGAR requests |
 | `proxy` | `ProxyConfig` | — | Single proxy URL, rotating pool, or per-URL resolver |
 | `useEnvProxy` | `boolean` | `false` | Honor `HTTP_PROXY` / `HTTPS_PROXY` environment variables |
