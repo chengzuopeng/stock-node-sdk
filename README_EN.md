@@ -189,7 +189,7 @@ pnpm test:pack
 
 [Issues](https://github.com/chengzuopeng/stock-node-sdk/issues) · [Design in Chinese](docs/design.md) · [Migration history in Chinese](docs/migration.md) · [Browser SDK](https://github.com/chengzuopeng/stock-sdk)
 
-Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Select only `reference_coverage` to check indices, fund NAV, FX and macro data without downloading the TDX archive.
+Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Select only `reference_coverage` to check indices, fund NAV, FX and macro data without downloading the TDX archive. The full check runs daily prices, options and filings, and reference data as separate jobs. Use **Re-run failed jobs** to repeat only the affected checks.
 
 ## License
 
