@@ -363,7 +363,43 @@ it.each([
       symbol: members.items[0].nativeSecurityId,
       tradeDate: date,
     });
+    rows[0][9] = 100 / count + 'invalid';
+    await expect(sdk.reference.indexWeights(code, range)).rejects.toMatchObject({
+      code: 'UPSTREAM_ERROR',
+    });
+    rows[0][9] = 100 / count;
     rows[0][1] = '000300';
     await expect(sdk.indices.constituents(id, { on: date, weights: 'required' })).rejects.toThrow();
   }
 );
+
+it('uses the dated CSI member list for optional weights when the weight file is missing', async () => {
+  const sdk = client();
+  const id = 'CN:CSI:000688';
+  const base = 'https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/file/autofile/';
+  const rows = Array.from({ length: 50 }, (_, i) => [
+    '20250113',
+    '000688',
+    '',
+    '',
+    String(688001 + i),
+    '',
+    '',
+    '',
+    '',
+  ]);
+  const members = vi.fn(() => workbook([Array(9).fill('Header'), ...rows]));
+  server.use(
+    http.get(
+      base + 'closeweight/000688closeweight.xls',
+      () => new HttpResponse(null, { status: 404 })
+    ),
+    http.get(base + 'cons/000688cons.xls', members)
+  );
+  await expect(sdk.indices.constituents(id, { on: date, weights: 'required' })).rejects.toThrow();
+  expect(members).not.toHaveBeenCalled();
+  const page = await sdk.indices.constituents(id, { on: date });
+  expect(page.items).toHaveLength(50);
+  expect(page.items[0]).toMatchObject({ snapshotDate: date, weightPct: null, weightDate: null });
+  await expect(sdk.indices.constituents(id, { on: '2025-01-10' })).rejects.toThrow();
+});

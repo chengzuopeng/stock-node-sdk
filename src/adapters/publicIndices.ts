@@ -1,4 +1,4 @@
-import { toNumberSafe } from '../core';
+import { HttpError, toFiniteNumberOrNull } from '../core';
 import { isoDate } from '../dateRange';
 import type { IndexWeight, IndexWeightsOptions } from '../dataTypes';
 import { localDate, valid, check } from '../research/common';
@@ -50,7 +50,7 @@ async function csi(
       'Mixed CSI snapshot'
     );
     const stock = mainland(r[4]);
-    const weight = weighted ? toNumberSafe(r[9]?.replace(/%$/, '')) : null;
+    const weight = weighted ? toFiniteNumberOrNull(r[9]?.trim().replace(/%$/, '')) : null;
     valid(!weighted || (weight !== null && weight >= 0), 'Invalid CSI weight');
     return {
       security: {
@@ -101,7 +101,7 @@ async function shenzhenIndex(client: NodeHttpClient, startDate: string, endDate:
     valid(date, 'Invalid SZSE snapshot date');
     if (date < startDate || date > endDate) continue;
     const stock = mainland(r[c]);
-    const weight = toNumberSafe(r[w]?.replace(/%$/, ''));
+    const weight = toFiniteNumberOrNull(r[w]?.trim().replace(/%$/, ''));
     valid(stock.exchange === 'SZSE' && weight !== null && weight >= 0, 'Invalid SZSE component');
     const snapshot: IndexSnapshot = groups.get(date) ?? {
       indexId: cniId,
@@ -269,16 +269,21 @@ export function publicIndices(client: NodeHttpClient) {
         q.mode !== 'observed',
       async (q) => {
         const code = q.indexId!.split(':')[2];
-        const snapshot = await csi(client, code, q.weights !== 'omit');
-        // A membership file can cover a different day. Return it without weights
-        // if and only if the weighted file cannot satisfy this date range.
-        if (
-          q.weights === 'optional' &&
-          (snapshot.snapshotDate < q.startDate! || snapshot.snapshotDate > q.endDate!)
-        ) {
-          return [await csi(client, code, false)];
+        if (q.weights === 'omit') return [await csi(client, code, false)];
+        try {
+          const snapshot = await csi(client, code, true);
+          if (
+            q.weights === 'required' ||
+            (snapshot.snapshotDate >= q.startDate! && snapshot.snapshotDate <= q.endDate!)
+          )
+            return [snapshot];
+        } catch (error) {
+          // A missing publication can be covered by the membership list.
+          // Never hide a corrupt workbook, cancellation or a required weight.
+          if (q.weights !== 'optional' || !(error instanceof HttpError && error.status === 404))
+            throw error;
         }
-        return [snapshot];
+        return [await csi(client, code, false)];
       }
     ),
     adapter<IndexSnapshot>(

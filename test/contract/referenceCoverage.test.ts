@@ -111,6 +111,89 @@ const qq = 'https://stockjs.finance.qq.com/fundUnitNavAll/data/year_all/110022.j
 const nav = ['20250102', '1.21', '1.53'];
 const payload = (code: string, data: unknown) =>
   'var fundNavAllYearData = ' + JSON.stringify({ code, data }) + ';';
+
+const firstDay = Date.parse('2025-01-02T00:00:00+08:00');
+const nextDay = firstDay + 86400000;
+function primaryNav(points: object[], cumulative: number[][] = []) {
+  return HttpResponse.text(
+    [
+      'var fS_code = "110022";',
+      'var fS_name = "Fixture";',
+      'var Data_netWorthTrend = ' + JSON.stringify(points) + ';',
+      'var Data_ACWorthTrend = ' + JSON.stringify(cumulative) + ';',
+    ].join('\n')
+  );
+}
+
+it('checks NAV history metadata once and required point fields on every Shanghai date', async () => {
+  const sdk = client();
+  const rows = [
+    { x: nextDay, y: 1.23, equityReturn: 0.2 },
+    { x: firstDay, y: 1.21, equityReturn: 0 },
+  ];
+  server.use(http.get(em, () => primaryNav(rows)));
+  const get = () =>
+    sdk.fund.navHistory('110022', {
+      requiredFields: ['code', 'name', 'items', 'nav', 'date', 'dailyReturn'],
+    });
+  expect((await get()).items.map((p) => p.dailyReturn)).toEqual([0, 0.2]);
+  rows[0].equityReturn = NaN;
+  await expect(get()).rejects.toMatchObject({
+    code: 'UPSTREAM_ERROR',
+    details: {
+      missingFields: ['dailyReturn'],
+      rowIndex: 1,
+    },
+  });
+});
+
+it('uses a complete fallback series when one primary point lacks a required cumulative NAV', async () => {
+  const sdk = client();
+  server.use(
+    http.get(em, () =>
+      primaryNav(
+        [
+          { x: firstDay, y: 1.21 },
+          { x: nextDay, y: 1.23 },
+        ],
+        [[firstDay, 1.53]]
+      )
+    ),
+    http.get(qq, () => HttpResponse.text(payload('110022', [nav, ['20250103', '1.23', '1.55']])))
+  );
+  const r = await sdk.withMeta(() =>
+    sdk.fund.navHistory('110022', { requiredFields: ['code', 'nav', 'accNav'] })
+  );
+  expect(r.trace?.selectedProvider).toBe('tencent');
+  expect(r.data.items.map((p) => p.accNav)).toEqual([1.53, 1.55]);
+});
+
+it('rejects duplicate primary NAV days and recovers from malformed JSON on the preferred feed', async () => {
+  const sdk = client();
+  let stamp = firstDay;
+  server.use(
+    http.get(em, () =>
+      primaryNav([
+        { x: firstDay, y: 1.21 },
+        { x: stamp, y: 1.23 },
+      ])
+    ),
+    http.get(qq, () => HttpResponse.text('var fundNavAllYearData = {bad};'))
+  );
+  await expect(sdk.fund.navHistory('110022', { source: 'eastmoney' })).rejects.toMatchObject({
+    code: 'UPSTREAM_ERROR',
+  });
+  stamp = nextDay;
+  const result = await sdk.withMeta(() =>
+    sdk.fund.navHistory('110022', { source: ['tencent', 'eastmoney'] })
+  );
+  expect(result.trace?.selectedProvider).toBe('eastmoney');
+  expect(result.trace?.attempts[0]).toMatchObject({
+    provider: 'tencent',
+    status: 'failed',
+    errorCode: 'UPSTREAM_ERROR',
+  });
+});
 it.each(['error', 'empty', 'wrong code'])(
   'routes around an Eastmoney %s, returning the entire Tencent series and no invented returns',
   async (kind) => {
@@ -164,6 +247,16 @@ it('restricts NAV routing by code, market and source fields', async () => {
     sdk.fund.navHistory('110022', { source: 'tencent', requiredFields: ['dailyReturn'] })
   ).rejects.toThrow();
 });
+it('falls back on an invalid Eastmoney series shape instead of surfacing a TypeError', async () => {
+  server.use(
+    http.get(em, () => HttpResponse.text('var Data_netWorthTrend = {"error":true};')),
+    http.get(qq, () => HttpResponse.text(payload('110022', [nav])))
+  );
+  const sdk = client();
+  const r = await sdk.withMeta(() => sdk.fund.navHistory('110022'));
+  expect(r.trace?.attempts[0].errorCode).toBe('UPSTREAM_ERROR');
+  expect(r.trace?.selectedProvider).toBe('tencent');
+});
 it.each([
   payload('110023', [nav]),
   payload('110022', [nav, nav]),
@@ -182,6 +275,37 @@ const day = '2025-01-02';
 const range = { startDate: day, endDate: '2025-01-03' };
 const pair = { ...range, base: 'USD', quote: 'CNY' };
 const leg = { date: day, base: 'EUR', quote: 'USD', rate: 1.0321 };
+
+it.each([
+  ['CURRENCY,CURRENCY_DENOM', 'JPY,EUR'],
+  ['CURRENCY,CURRENCY_DENOM', 'USD,GBP'],
+  ['CURRENCY,FREQ', 'USD,M'],
+  ['CURRENCY,EXR_TYPE', 'USD,OTHER'],
+  ['CURRENCY,CURRENCY_DENOM', '"USD"oops,EUR'],
+])('rejects a mismatched or malformed ECB series (%s, %s) before crossing', async (header, row) => {
+  server.use(
+    http.get('https://data-api.ecb.europa.eu/service/data/EXR/*', () =>
+      HttpResponse.text(header + ',TIME_PERIOD,OBS_VALUE\n' + row + ',2025-01-02,1.0321')
+    )
+  );
+  await expect(
+    client().macro.fx({ ...pair, base: 'EUR', quote: 'USD' }, { source: 'ecb' })
+  ).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
+});
+
+it('never returns a non-finite FX cross rate when both legs are positive', async () => {
+  server.use(
+    http.get(fx, () =>
+      HttpResponse.json([
+        { ...leg, rate: 1e-310 },
+        { ...leg, quote: 'CNY', rate: 7.53 },
+      ])
+    )
+  );
+  await expect(client().macro.fx(pair, { source: 'frankfurter' })).rejects.toMatchObject({
+    code: 'UPSTREAM_ERROR',
+  });
+});
 it.each(['unavailable', 'empty'])(
   'uses only same-day ECB legs through Frankfurter when direct data is %s',
   async (kind) => {
@@ -242,6 +366,31 @@ const point = {
   date: '2022',
   value: 1412000000,
 };
+it('honors overseas=false and disabled providers with explicit, forced or ordered sources', async () => {
+  const fetchImpl = vi.fn(async () => new Response('', { status: 503 }));
+  const sdk = new StockNodeSDK({
+    overseas: false,
+    fetchImpl,
+    routing: { forcedSource: 'worldbank', disabledProviders: ['tencent'] },
+    retry: { maxRetries: 0 },
+  });
+  clients.push(sdk);
+  expect(sdk.capabilities.check('macro.indicators').available).toBe(false);
+  expect(sdk.capabilities.check('macro.fx', { source: ['ecb', 'frankfurter'] }).available).toBe(
+    false
+  );
+  expect(
+    sdk.capabilities.check('fund.navHistory', { source: ['tencent', 'eastmoney'] }).providers
+  ).toEqual(['eastmoney']);
+  await expect(sdk.macro.indicators(query)).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+  await expect(sdk.macro.fx(pair, { source: 'frankfurter' })).rejects.toMatchObject({
+    code: 'INVALID_ARGUMENT',
+  });
+  await expect(sdk.fund.navHistory('110022', { source: 'tencent' })).rejects.toMatchObject({
+    code: 'INVALID_ARGUMENT',
+  });
+  expect(fetchImpl).not.toHaveBeenCalled();
+});
 const meta = { page: 1, pages: 1, sourceid: '2', total: 2, lastupdated: '2026-01-01' };
 const wdi = 'https://api.worldbank.org/v2/country/*/indicator/*';
 it('requests one WDI series, deduplicates economies and keeps explicit nulls in a sorted panel', async () => {
@@ -280,12 +429,13 @@ it('rejects malformed, truncated and mixed WDI responses', async () => {
     [{ ...meta, pages: 2 }, [point, other]],
     [meta, [point]],
     [meta, [point, point]],
+    [meta, [point, null]],
     [meta, [point, { ...other, countryiso3code: 'USA' }]],
     [meta, [point, { ...other, value: '12' }]],
     [meta, [point, { ...other, indicator: { id: 'wrong' } }]],
     [meta, [point, { ...other, date: '2023' }]],
   ])
-    await expect(sdk.macro.indicators(query)).rejects.toThrow();
+    await expect(sdk.macro.indicators(query)).rejects.toMatchObject({ code: 'UPSTREAM_ERROR' });
 });
 it('enforces indicator, region and year limits before accessing World Bank', async () => {
   const sdk = client();

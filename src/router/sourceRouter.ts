@@ -5,7 +5,6 @@ import {
   getSdkErrorCode,
   type SdkErrorCode,
 } from '../core/errors';
-import { researchNames } from '../capabilities';
 import { raceWithAbort, throwIfAborted } from '../core/abort';
 import { SourceHealthTracker } from './healthTracker';
 import type {
@@ -65,8 +64,27 @@ function findMissingFields(row: unknown, requiredFields: readonly string[]): str
   });
 }
 
-function validateRequiredFields(output: unknown, fields: readonly string[] | undefined, provider: ProviderId): void {
+function validateRequiredFields(
+  output: unknown,
+  fields: readonly string[] | undefined,
+  provider: ProviderId,
+  itemFields?: ReadonlySet<string>
+): void {
   if (!fields?.length) return;
+  if (itemFields) {
+    const nested = fields.filter((field) => itemFields.has(field));
+    if (nested.length) {
+      if (!output || typeof output !== 'object' || !('items' in output) ||
+          !Array.isArray(output.items) || !output.items.length) {
+        throw new UpstreamError('Missing records for required fields', undefined, undefined, {
+          provider, missingFields: nested,
+        });
+      }
+      validateRequiredFields(output.items, nested, provider);
+      fields = fields.filter((field) => !itemFields.has(field));
+      if (!fields.length) return;
+    }
+  }
   const rows = Array.isArray(output) ? output : [output];
   for (const [rowIndex, row] of rows.entries()) {
     const missingFields = findMissingFields(row, fields);
@@ -176,11 +194,8 @@ export class SourceRouter {
     if (source !== undefined && !(typeof source === 'string' ? source === adapter.provider : source.includes(adapter.provider))) {
       return 'not_in_allowlist';
     }
-    if (
-      (source === undefined || researchNames.has(adapter.capability)) &&
-      this.disabledProviders.has(adapter.provider)
-    )
-      return 'disabled';
+    // An explicit selection narrows the allowed set. It cannot re-enable a disabled provider.
+    if (this.disabledProviders.has(adapter.provider)) return 'disabled';
     if (options.requiredFields?.some(field => !adapter.providedFields.has(field))) return 'missing_fields';
     if (probe && options.strictCapabilities !== false && !adapter.supports(probe.input)) return 'unsupported_input';
     return undefined;
@@ -212,7 +227,7 @@ export class SourceRouter {
     const source = options.source ?? this.forcedSource;
     return JSON.stringify([
       source ?? null,
-      source === undefined ? [...this.disabledProviders].sort() : [],
+      [...this.disabledProviders].sort(),
       source === undefined ? this.preferredSources[capability] ?? [] : [],
       options.strictCapabilities !== false,
     ]);
@@ -376,7 +391,7 @@ export class SourceRouter {
             firstContributor ??= adapter;
           }
         } else {
-          validateRequiredFields(output, options.requiredFields, adapter.provider);
+          validateRequiredFields(output, options.requiredFields, adapter.provider, adapter.itemFields);
         }
         const durationMs = Date.now() - attemptStart;
         this.health.recordSuccess(capability, adapter.provider, durationMs);

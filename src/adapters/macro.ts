@@ -29,8 +29,24 @@ async function fetchEcbCurrency(
   const value = columns.indexOf('OBS_VALUE');
   if (time === -1 || value === -1)
     throw new UpstreamError('Invalid ECB EXR CSV schema', 'ecb', url);
+  // ECB's compact exports can omit dimensions. When present, they must
+  // identify this exact daily series, including the direction of the quote.
+  const dimensions = Object.entries({
+    FREQ: 'D',
+    CURRENCY: code,
+    CURRENCY_DENOM: 'EUR',
+    EXR_TYPE: 'SP00',
+    EXR_SUFFIX: 'A',
+  })
+    .map(([key, expected]) => ({ index: columns.indexOf(key), expected }))
+    .filter((d) => d.index >= 0);
   for (const row of rows) {
     const cells = csvCells(row);
+    valid(
+      cells.length === columns.length &&
+        dimensions.every(({ index, expected }) => cells[index] === expected),
+      'Unexpected ECB reference series'
+    );
     const date = isoDate(cells[time]);
     const rate = toFiniteNumberOrNull(cells[value]);
     valid(date && !rates.has(date) && rate !== null && rate > 0, 'Invalid or duplicate ECB rate');
@@ -95,9 +111,10 @@ function crossRates(
   return dates.flatMap((date) => {
     const denominator = baseRates ? baseRates.get(date) : 1;
     const numerator = quoteRates ? quoteRates.get(date) : 1;
-    return denominator === undefined || numerator === undefined
-      ? []
-      : [{ date, base, quote, rate: numerator / denominator, source }];
+    if (denominator === undefined || numerator === undefined) return [];
+    const rate = numerator / denominator;
+    valid(Number.isFinite(rate) && rate > 0, 'Invalid cross rate');
+    return [{ date, base, quote, rate, source }];
   });
 }
 

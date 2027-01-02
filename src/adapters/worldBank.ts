@@ -79,6 +79,10 @@ export function worldBank(
       const seen = new Set<string>();
       return rows
         .map((row): AnnualObservation => {
+          valid(
+            row && typeof row === 'object' && typeof row.date === 'string',
+            'Invalid World Bank row'
+          );
           const { countryiso3code: economy, value } = row;
           const year = Number(row.date);
           const key = economy + ':' + year;

@@ -2,6 +2,7 @@ import { afterAll, expect, it } from 'vitest';
 import { StockNodeSDK } from '../../src/sdk';
 import { addDays, MARKET_TZ, todayInTz } from '../../src/core';
 import { getPublishedSession } from '../../src/adapters/exchangeSchedules';
+import { retryLiveRead } from './retryLiveRead';
 
 // Pin each feed. A successful fallback must not count as a successful probe.
 const sdk = new StockNodeSDK({ timeout: 15000, retry: { maxRetries: 0 } });
@@ -25,7 +26,9 @@ it.each(['AAPL', 'AMD', 'GOOGL'])(
       'US',
       addDays(first.toISOString().slice(0, 10), 14 + ((12 - first.getUTCDay()) % 7))
     );
-    const rows = await sdk.options.usChain(symbol, { expiration }, { source: 'nasdaq' });
+    const rows = await retryLiveRead(() =>
+      sdk.options.usChain(symbol, { expiration }, { source: 'nasdaq' })
+    );
     console.info('Nasdaq', symbol, expiration, 'contracts', rows.length);
     expect(rows.length).toBeGreaterThan(0);
     expect(new Set(rows.map((r) => r.side))).toEqual(new Set(['call', 'put']));
@@ -58,7 +61,7 @@ it.each(['AAPL', 'AMD', 'GOOGL'])(
         if (n !== null) expect(Number.isInteger(n) && n >= 0).toBe(true);
     }
   },
-  30000
+  60000
 );
 
 it.each([

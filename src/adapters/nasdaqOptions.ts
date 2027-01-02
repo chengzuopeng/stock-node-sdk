@@ -1,3 +1,4 @@
+import { UpstreamError } from '../core/errors';
 import type { UsChainOptions, UsOptionContract } from '../dataTypes';
 import { isoDate } from '../dateRange';
 import { valid } from '../research/common';
@@ -28,12 +29,25 @@ async function nasdaqChain(client: NodeHttpClient, q: Chain) {
     money: 'all',
     type: 'all',
   });
-  const result = await client.get<{ data?: { table?: { rows?: Raw[] } } }>(
-    'https://api.nasdaq.com/api/quote/' + q.symbol + '/option-chain?' + params,
-    { provider: 'nasdaq', responseType: 'json', hostFallback: false }
-  );
+  const result = await client.get<{
+    data?: { table?: { rows?: Raw[] | null } | null } | null;
+    status?: { rCode?: number };
+  }>('https://api.nasdaq.com/api/quote/' + q.symbol + '/option-chain?' + params, {
+    provider: 'nasdaq',
+    responseType: 'json',
+    hostFallback: false,
+  });
   const body = result?.data?.table?.rows;
-  valid(Array.isArray(body), 'Unexpected Nasdaq option chain');
+  if (!Array.isArray(body)) {
+    // Preserve diagnostics without exposing the response. An explicit null
+    // differs from a valid [] or an unrecognized schema.
+    const empty = result?.data === null || result?.data?.table === null || body === null;
+    const code = result?.status?.rCode;
+    throw new UpstreamError('Unexpected Nasdaq option chain', 'nasdaq', undefined, {
+      reason: empty ? 'null_option_chain' : 'invalid_option_chain',
+      ...(Number.isInteger(code) ? { upstreamCode: code } : {}),
+    });
+  }
   const rows: UsOptionContract[] = [];
   const root = q.symbol.padEnd(6, '-');
   for (const r of body) {

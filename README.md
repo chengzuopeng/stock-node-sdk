@@ -191,6 +191,8 @@ pnpm test:pack
 
 在 GitHub Actions 的 **Daily market data checks** 中手动勾选 `public_coverage`，可逐个检查免注册接口并对账。这会下载完整通达信日线包。定时巡检和普通 PR CI 均不下载该文件。单独勾选 `reference_coverage` 可只核对指数、基金净值、汇率和宏观指标，无需下载通达信数据包。完整联调分成日线、期权与披露、指数与宏观三组。某组出错时可在 Actions 中仅重跑失败的任务。
 
+手动联调时，通达信连接超时或 Nasdaq 期权链暂时返回 `null` 时最多再试两次。访问被拒、响应格式错误和字段对账不一致会直接报错。
+
 ## 许可证
 
 [ISC](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt)

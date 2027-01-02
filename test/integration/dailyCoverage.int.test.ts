@@ -1,6 +1,7 @@
 import { afterAll, expect, it } from 'vitest';
 import { StockNodeSDK } from '../../src/sdk';
 import { MARKET_TZ, parseMarketTime } from '../../src/core';
+import { retryLiveRead } from './retryLiveRead';
 
 // Pin each feed. A successful fallback must not count as a successful probe.
 const sdk = new StockNodeSDK({ timeout: 15000, retry: { maxRetries: 0 } });
@@ -71,7 +72,7 @@ it('TickFlow 600519 • forward and backward adjustments differ from raw prices'
 async function readArchive() {
   const history = new StockNodeSDK();
   try {
-    const rows = await history.batch.cnHistory(window, { source: 'tdx' });
+    const rows = await retryLiveRead(() => history.batch.cnHistory(window, { source: 'tdx' }));
     const exchanges = new Set(rows.map((r) => r.exchange));
     console.info('TDX', date, 'stocks', rows.length, 'exchanges', [...exchanges]);
     expect(exchanges).toEqual(new Set(['SSE', 'SZSE', 'BSE']));

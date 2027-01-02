@@ -191,6 +191,8 @@ pnpm test:pack
 
 Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Select only `reference_coverage` to check indices, fund NAV, FX and macro data without downloading the TDX archive. The full check runs daily prices, options and filings, and reference data as separate jobs. Use **Re-run failed jobs** to repeat only the affected checks.
 
+The manual checks retry up to twice if the TDX connection times out or Nasdaq returns a transient `null` option chain. Access denials, schema errors and field mismatches fail immediately.
+
 ## License
 
 [ISC](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)

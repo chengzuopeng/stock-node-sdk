@@ -1,4 +1,5 @@
 name: Daily market data checks
+run-name: ${{ inputs.public_coverage && 'Public feed reconciliation' || inputs.reference_coverage && 'Reference data reconciliation' || 'Market health check' }} · ${{ github.ref_name }}
 on:
   schedule:
     - cron: '23 9 * * 1-5'

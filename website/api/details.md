@@ -247,7 +247,7 @@ const changes = await sdk.indices.changes('US:SPDJI:SPX', {
 const nav = await sdk.fund.navHistory('110022')
 ```
 
-`fund.navHistory(code, route?)` 使用六位基金代码，按北京时间净值日升序返回。东财不可用时转向腾讯。腾讯的单位净值 `nav` 和累计净值 `accNav` 按基金计价币种计，时间戳取北京时间当日零点。`name`、`dailyReturn` 为 `null`，`unitMoney` 为空字符串。需要日增长率时可用 `{ requiredFields: ['dailyReturn'] }` 限定来源。两源覆盖的历史日期可能不同。SDK 保留所选来源实际提供的日期，不跨源拼接或补齐缺失日期。可通过 `sdk.withMeta(() => sdk.fund.navHistory('110022'))` 查看所用来源。
+`fund.navHistory(code, route?)` 使用六位基金代码，按北京时间净值日升序返回。东财不可用时转向腾讯。腾讯的单位净值 `nav` 和累计净值 `accNav` 按基金计价币种计，时间戳取北京时间当日零点。`name`、`dailyReturn` 为 `null`，`unitMoney` 为空字符串。需要日增长率时可用 `{ requiredFields: ['dailyReturn'] }` 限定来源。SDK 会逐条检查 `items` 中的必填字段，例如某一天的 `dailyReturn` 为 `null` 时，该来源就无法满足这次请求。两源覆盖的历史日期可能不同。SDK 保留所选来源实际提供的日期，不跨源拼接或补齐缺失日期。可通过 `sdk.withMeta(() => sdk.fund.navHistory('110022'))` 查看所用来源。
 
 ## 汇率与宏观数据
 

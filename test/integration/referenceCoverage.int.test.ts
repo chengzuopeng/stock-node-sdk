@@ -99,7 +99,8 @@ it('S&P 500 • TSLA replaces AIV at the 2020-12-21 boundary', async () => {
   ]);
 }, 130000);
 
-const nav = (source: string) => sdk.fund.navHistory('110022', { source });
+const nav = (source: string) =>
+  sdk.fund.navHistory('110022', { source, requiredFields: ['code', 'date', 'timestamp', 'nav'] });
 const histories = new Map<string, ReturnType<typeof nav>>();
 function history(source: string) {
   if (!histories.has(source)) histories.set(source, nav(source));

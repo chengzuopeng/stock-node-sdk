@@ -247,7 +247,7 @@ const changes = await sdk.indices.changes('US:SPDJI:SPX', {
 const nav = await sdk.fund.navHistory('110022')
 ```
 
-`fund.navHistory(code, route?)` takes a six-digit code and returns NAV in ascending Shanghai date order. Tencent backs up Eastmoney with unit and cumulative NAV in the fund currency. Tencent timestamps use midnight in Shanghai. The fields `name` and `dailyReturn` are `null` and `unitMoney` is empty. Use `{ requiredFields: ['dailyReturn'] }` to select a source that supplies daily returns. Dates can differ across providers. The SDK preserves the selected feed’s dates without merging histories or filling gaps. Inspect the provider with `sdk.withMeta(() => sdk.fund.navHistory('110022'))`.
+`fund.navHistory(code, route?)` takes a six-digit code and returns NAV in ascending Shanghai date order. Tencent backs up Eastmoney with unit and cumulative NAV in the fund currency. Tencent timestamps use midnight in Shanghai. The fields `name` and `dailyReturn` are `null` and `unitMoney` is empty. Use `{ requiredFields: ['dailyReturn'] }` to select a source that supplies daily returns. The SDK checks required fields on every entry in `items`. A single `null` daily return disqualifies the feed for that request. Dates can differ across providers. The SDK preserves the selected feed’s dates without merging histories or filling gaps. Inspect the provider with `sdk.withMeta(() => sdk.fund.navHistory('110022'))`.
 
 ## FX and macroeconomic data
 
