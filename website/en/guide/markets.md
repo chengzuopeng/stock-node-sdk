@@ -47,7 +47,10 @@ Built-in providers require no user account or paid plan. Supply a valid SEC cont
 
 | Capability | Sources and limits |
 |---|---|
-| A-share bars | Eastmoney and Tencent support selected adjustments. Sina supplies unadjusted daily bars. Market-wide snapshots require the exact latest close |
+| A-share bars | Eastmoney and Tencent support selected adjustments. Sina supplies unadjusted daily bars. `batch.cnDaily` requires the latest close. `batch.cnHistory` downloads the TDX archive for unadjusted history |
+| CN, HK and US bars | The registration-free TickFlow host supplies historical daily, weekly and monthly bars with the requested adjustment. No intraday updates |
+| US options | Nasdaq provides delayed option chains by expiration. Implied volatility, Greeks and last trade time are `null` |
+| Filings and CCASS | CNINFO, HKEXnews and SEC by local filing date. HKEX CCASS tracks participant positions. See [examples and units](/en/api/details) |
 | Securities and events | Exchange directories and Eastmoney. Beijing covers listed companies only. Listing suspensions cover Shenzhen only. Use `includeEstimated` for forecasts |
 | Indices | Latest CSI 300 and CSI 500 files and SZSE Component snapshots from CNI. The S&P 500 list and selected changes use community sources with limited history |
 | Fund holdings and 13F | Eastmoney fund disclosures and SEC. Obtain a filing ID from `holdings.filings` before calling `positions`. A `fund_nav` weight is a percentage of net assets |

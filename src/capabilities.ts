@@ -1,6 +1,8 @@
 import type { ResearchInput } from './research/types';
 import { resolveDateRange } from './dateRange';
-import type { MarketRegistry } from './markets';
+import { isAShareCode } from './symbols/infer';
+import type { MarketRegistry, MarketSymbol } from './markets';
+import { isDisclosureEquity, wireCode } from './markets/identity';
 import type { RouteOptions, SourceRouter } from './router';
 
 export interface CapabilityOptions extends RouteOptions {
@@ -101,15 +103,38 @@ export class CapabilityService {
           ? researchAliases[name]
           : name;
     const research = researchNames.has(researchId);
+    const publicQuery = [
+      'company.disclosures',
+      'holdings.ccass',
+      'options.usChain',
+      'batch.cnHistory',
+    ].includes(name);
+    const bySymbol = publicQuery || alias || (implicit && name.startsWith('kline.'));
+    let security: MarketSymbol | undefined;
+    if (bySymbol && options.symbol !== undefined) {
+      try {
+        security = this.markets.resolve({
+          market: options.market ?? (implicit ? implicit.id : undefined),
+          code: options.symbol,
+        });
+      } catch {
+        // Invalid symbols and conflicting prefixes cannot qualify any adapter.
+      }
+    }
     const hint = options.indexId ?? options.holderId ?? options.filingId ?? options.symbol;
     const market = this.markets.get(
       options.market ??
+        security?.market ??
         (research && hint?.includes(':') ? hint.split(':')[0] : undefined) ??
         (implicit
           ? implicit.id
-          : name === 'corporate.actions.split' || name === 'macro.series'
-            ? 'US'
-            : undefined) ??
+          : name === 'holdings.ccass'
+            ? 'HK'
+            : name === 'options.usChain' ||
+                name === 'corporate.actions.split' ||
+                name === 'macro.series'
+              ? 'US'
+              : undefined) ??
         'CN'
     );
     const tag = market.id.toLowerCase();
@@ -149,9 +174,10 @@ export class CapabilityService {
         ));
     const providers = adapters.map((adapter) => {
       const { provider } = adapter;
-      const symbol = options.symbol ?? samples[market.id];
+      const symbol = security ? wireCode(security) : (options.symbol ?? samples[market.id]);
       const input = (p = period, a = adjust, start = startDate) => ({
         symbol,
+        security,
         codes: [symbol],
         market: market.id === 'CN' ? 'A' : market.id,
         options: { period: p, adjust: a, startDate: start, endDate, extended: options.extended },
@@ -159,6 +185,7 @@ export class CapabilityService {
       const permits = (p = period, a = adjust, start = startDate) => {
         if (
           !belongs ||
+          (bySymbol && options.symbol !== undefined && !security) ||
           (options.extended && (!minute || market.id !== 'US' || a !== '')) ||
           (periods.length &&
             (!p ||
@@ -167,6 +194,25 @@ export class CapabilityService {
               (minute && p === '1' && a !== '')))
         )
           return false;
+        if (publicQuery) {
+          try {
+            const ref = security ?? this.markets.resolve({ market: market.id, code: symbol });
+            if (id === 'company.disclosures' && !isDisclosureEquity(ref)) return false;
+            if (
+              id === 'batch.cnHistory' &&
+              (!isAShareCode(ref.code, ref.exchange) ||
+                (security && options.exchange && options.exchange !== ref.exchange) ||
+                (options.adjust !== undefined && options.adjust !== '') ||
+                (options.period !== undefined && options.period !== 'daily'))
+            )
+              return false;
+            return (
+              ref.assetType === 'stock' && adapter.supports({ market: market.id, symbol: ref.code })
+            );
+          } catch {
+            return false;
+          }
+        }
         if (id === 'macro.series')
           return (
             market.id === 'US' &&
@@ -306,7 +352,8 @@ export class CapabilityService {
     return {
       id,
       name,
-      market: research || alias || implicit || options.market ? market.id : undefined,
+      market:
+        research || publicQuery || alias || implicit || options.market ? market.id : undefined,
       available: providers.some((p) => p.available),
       providers,
       range: { startDate, endDate, coverage: 'unverified' as const },

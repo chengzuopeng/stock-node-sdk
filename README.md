@@ -10,7 +10,7 @@
 [English](README_EN.md) · [快速开始](#快速开始) · [接入 MCP](#接入-mcp) · [Playground](#playground) · [功能一览](#功能一览) · [API 索引](website/api/index.md) · [版本记录](website/guide/releases.md)
 
 <!-- sdk-summary:start -->
-**仓库版本 0.1.0-beta.5** · 149 个 SDK 方法 · 148 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
+**仓库版本 0.1.0-beta.5** · 153 个 SDK 方法 · 152 个 MCP 工具（默认启用 37 个） · 3 个内置市场 · 支持 ESM、CommonJS 和 TypeScript
 <!-- sdk-summary:end -->
 
 网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的公开数据源，并按标的补查缺失行情。内置源无需申请密钥。
@@ -164,7 +164,9 @@ node dist/cli.js playground
 
 | 数据 | 主要来源与限制 |
 | --- | --- |
-| A 股 | 沪深北交易所名录、东方财富估值与事件、新浪后复权因子。全市场快照只支持最近一次已收盘且日期一致的数据 |
+| A 股 | 沪深北交易所名录、东方财富估值与事件、新浪后复权因子。`batch.cnDaily` 只返回最近收盘快照，`batch.cnHistory` 可从通达信日线包读取历史数据 |
+| 历史行情和期权 | TickFlow 为中美港日、周、月线提供备源。`options.usChain` 按到期日查询 Nasdaq 美股期权链，报价有延时 |
+| 披露与持股 | `company.disclosures` 按日期查询中美港公告及原文链接。`holdings.ccass` 按参与者编号比较港股两日持股。见[查询示例与数据口径](website/api/details.md) |
 | 指数与持仓 | 中证最新成分和权重、标普 500 当前名单、天天基金公开持仓及 SEC 13F。持仓范围和权重分母随报告返回 |
 | 港美股 | 东方财富和 Nasdaq 公司资料、Yahoo 美股拆股与港美股近期英文新闻。普通美股日线用 `kline.us` 或 `kline.history` |
 | 汇率与宏观 | ECB、纽约联储、美国劳工统计局及财政部。内置宏观序列仅提供当前修订值 |
@@ -185,6 +187,8 @@ pnpm test:pack
 `pnpm test` 使用离线样本。`pnpm test:integration` 和 `pnpm health:check` 会访问真实上游。修改 `src/spec` 后依次运行 `pnpm docs:generate`、`pnpm build:docs` 和 `pnpm test:playground`。后者需要 Chromium，可用 `CHROMIUM_PATH` 指定路径。运行 `pnpm dev:docs` 预览[文档站](website/index.md)。
 
 [贡献与反馈](https://github.com/chengzuopeng/stock-node-sdk/issues) · [设计](docs/design.md) · [迁移记录](docs/migration.md) · [浏览器端 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
+
+在 GitHub Actions 的 **Daily market data checks** 中手动勾选 `public_coverage`，可逐个检查免注册接口并对账。这会下载完整通达信日线包。定时巡检和普通 PR CI 均不下载该文件。若缺少某个来源，依赖它的跨源对账会标记为跳过。
 
 ## 许可证
 

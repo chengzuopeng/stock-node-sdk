@@ -64,6 +64,7 @@ function example(tool: ToolDef) {
     base: 'EUR',
     quote: 'USD',
     series: 'DGS10',
+    expiration: '2027-01-15',
     month: '2026-06',
     product: 'IO',
     contract: '2606',
@@ -77,6 +78,8 @@ function example(tool: ToolDef) {
   }
   if (name === 'get_index_constituent_weights')
     Object.assign(args, { index: '399001.SZ', startDate: '2025-01-01', endDate: '2025-12-31' });
+  if (name === 'get_ccass_holdings') Object.assign(args, { symbol:'00700', compareDate:'2026-05-07' });
+  if (name === 'get_cn_history_batch') args.symbols = ['600519', '000001'];
   if (name === 'get_index_changes')
     Object.assign(args, { indexId: 'US:SPDJI:SPX', startDate: '2025-01-01', endDate: '2025-12-31' });
   if (name === 'get_stock_boards' || name === 'get_stock_concepts') args.codes = ['600519'];

@@ -23,6 +23,7 @@ import { normalizeSymbol } from '../symbols';
 import type { SourceAdapter } from '../router';
 import type { HKHistoryKline, USHistoryKline } from '../types';
 import type { NodeHttpClient } from '../transport/nodeHttpClient';
+import { tickflow } from './tickflow';
 import { CnHistoryRequestGate } from '../transport/cnHistoryRequestGate';
 
 export type { HKHistoryKlineInput, USHistoryKlineInput };
@@ -315,18 +316,22 @@ async function fetchTencentUsHistoryKline(
 }
 
 /**
- * 创建全部多源 K 线适配器（A 股三源 + 港美股多源）。
+ * 创建全部多源 K 线适配器（中美港多源）。
  */
 export function createNodeKlineAdapters(
   client: NodeHttpClient
 ): SourceAdapter<unknown, unknown>[] {
-  const cnAdapters = createUniversalCnKlineAdapters(client).map((adapter) => {
+  const historical: SourceAdapter<unknown, unknown>[] = [
+    ...createUniversalCnKlineAdapters(client),
+    ...tickflow(client),
+  ];
+  const historyAdapters = historical.map((adapter) => {
     if (adapter.capability !== 'kline.cn.history') return adapter;
     const gate = new CnHistoryRequestGate();
     return {
       ...adapter,
       fetch: (input, context) => client.withRequestAttemptPolicy(
-        gate.forCall(adapter.provider === 'tencent'),
+        gate.forCall(adapter.provider === 'tencent' || adapter.provider === 'tickflow'),
         () => adapter.fetch(input, context)
       ),
     } satisfies SourceAdapter<unknown, unknown>;
@@ -403,7 +408,7 @@ export function createNodeKlineAdapters(
   };
 
   return [
-    ...cnAdapters,
+    ...historyAdapters,
     ...createForeignMinuteAdapters(client),
     ...createYahooMinuteAdapters(client),
     hkEastmoney as SourceAdapter<unknown, unknown>,

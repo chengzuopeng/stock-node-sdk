@@ -19,3 +19,17 @@ export function inferAShareExchange(code: string): Exchange {
   }
   return 'SZSE';
 }
+
+/** Equity code ranges in the public daily archives. A numeric index or fund can share a prefix. */
+export function isAShareCode(code: string, exchange: string): boolean {
+  switch (exchange) {
+    case 'SSE':
+      return /^(?:60\d|68[89])\d{3}$/.test(code);
+    case 'SZSE':
+      return /^(?:00|30)\d{4}$/.test(code) && code !== '000000';
+    case 'BSE':
+      return /^(?:43|83|87|88|92)\d{4}$/.test(code);
+    default:
+      return false;
+  }
+}

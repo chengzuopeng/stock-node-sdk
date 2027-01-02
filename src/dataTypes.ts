@@ -1,3 +1,4 @@
+import type { StockAnnouncement } from './types';
 import type { MarketTz } from './core';
 import type { ProviderId } from './router';
 import type { SupportedMarket } from './sdk/index';
@@ -166,7 +167,12 @@ export interface SplitAction extends CorporateActionBase {
   ratio: number;
 }
 
-export type CorporateAction = DividendAction | RepurchaseAction | RightsAction | ShareChangeAction | SplitAction;
+export type CorporateAction =
+  | DividendAction
+  | RepurchaseAction
+  | RightsAction
+  | ShareChangeAction
+  | SplitAction;
 
 /** Daily ECB rates in units of quote currency per unit of base currency. */
 export interface FxRatesOptions extends Required<DateRangeOptions> {
@@ -194,4 +200,79 @@ export interface MacroObservation {
   vintageStart: string | null;
   vintageEnd: string | null;
   source: ProviderId;
+}
+
+/** Inclusive unadjusted A-share bars. With no symbols, reads the whole exchange universe. */
+export interface CnHistoryOptions extends Required<DateRangeOptions> {
+  exchange?: CnEquityExchange;
+  symbols?: readonly string[];
+}
+
+/** Public filings by publication date in the issuer's market, most recent first. */
+export interface DisclosureOptions extends Required<DateRangeOptions> {
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}
+export interface CompanyDisclosure extends StockAnnouncement {
+  market: 'CN' | 'HK' | 'US';
+  /** Exchange-local date. A date without a time must not be treated as midnight. */
+  publishedDate: string;
+  timePrecision: 'date' | 'minute' | 'second';
+}
+
+/** HKEX CCASS holdings on a named disclosure date, optionally compared with an earlier date. */
+export interface CcassOptions {
+  date: string;
+  compareDate?: string;
+  participantId?: string;
+}
+export interface CcassPosition {
+  code: string;
+  date: string;
+  participantId: string | null;
+  participantName: string;
+  shares: number | null;
+  /** Percentage of issued shares, not of total CCASS holdings. */
+  percent: number | null;
+  compareDate: string | null;
+  previousShares: number | null;
+  /** Shares, null if either observation is missing or cannot be matched. */
+  changeShares: number | null;
+  source: 'hkexnews';
+}
+
+export interface UsChainOptions {
+  /** Exact US expiration date, YYYY-MM-DD. */
+  expiration: string;
+  side?: 'call' | 'put';
+  minStrike?: number;
+  maxStrike?: number;
+}
+export interface UsOptionContract {
+  symbol: string;
+  /** Compact OCC series identifier. */
+  contract: string;
+  expiration: string;
+  side: 'call' | 'put';
+  strike: number;
+  currency: 'USD';
+  /** Option premium per share. Missing observations are null. */
+  last: number | null;
+  bid: number | null;
+  ask: number | null;
+  /** Contracts, not underlying shares. */
+  volume: number | null;
+  openInterest: number | null;
+  /** Annualized decimal volatility. Nasdaq omits this and the Greeks below, so they return null. */
+  impliedVolatility: number | null;
+  delta: number | null;
+  gamma: number | null;
+  theta: number | null;
+  vega: number | null;
+  rho: number | null;
+  /** Last trade time in UTC milliseconds when the original time zone is known. */
+  timestamp: number | null;
+  feedStatus: 'delayed';
+  source: 'nasdaq';
 }

@@ -347,6 +347,7 @@ export class NodeHttpClient extends RequestClient {
       hooks: options.hooks,
       providerPolicies: {
         ...options.providerPolicies,
+        tdx: { timeout: options.timeout ?? 180_000, ...options.providerPolicies?.tdx },
         sec: {
           ...options.providerPolicies?.sec,
           rateLimit: resolveSecRateLimit(

@@ -1,18 +1,18 @@
 # 工具目录
 
-149 个 SDK 方法与 CLI 命令 · 148 个 MCP 工具 · 默认启用 37 个
+153 个 SDK 方法与 CLI 命令 · 152 个 MCP 工具 · 默认启用 37 个
 
 [JSON Schema](/tools.json) · [Playground](/playground/index.html)
 
 工具组 | 数量
 --- | ---
 `core` | 37
-`market` | 46
-`research` | 41
+`market` | 47
+`research` | 43
 `technical` | 21
-`screening` | 35
+`screening` | 36
 `macro` | 7
-`full` | 148
+`full` | 152
 
 星号表示必填输入。full 包含所有工具。
 
@@ -140,8 +140,8 @@
 `get_holdings_by_security` | `holdings.bySecurity` | research | `symbol*, holderIds*, periodEnd*, asOf, pageSize, pageToken`
 `get_stock_news` | `news.stock` | research | `symbol*, startDate, endDate, language, kinds, mode, includeAnnouncements, limit, pageToken`
 `list_capabilities` | `capabilities.list` | market, research, technical, screening, macro | —
-`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
-`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`describe_capability` | `capabilities.describe` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
+`check_capability` | `capabilities.check` | market, research, technical, screening, macro | `capability*, market, symbol, period, adjust, startDate, endDate, extended, series, exchange, status, indexId, weights, on, mode, kind, section, holderId, filingId, fields, asOf`
 `get_quotes` | `quotes.get` | market, research, technical, screening | `codes*, fields, freshness, maxAge, allowStale`
 `get_kline_history` | `kline.history` | market, technical | `symbol*, market, exchange, period, adjust, startDate, endDate`
 `get_kline_minute` | `kline.minute` | market, technical | `symbol*, market, period, adjust, startDate, endDate, ndays, extended`
@@ -159,6 +159,10 @@
 `get_shareholder_count` | `corporate.holderCount` | research | `symbol*, page, pageSize`
 `get_convertible_bond_list` | `bond.convertibleList` | full | `page, pageSize`
 `get_trading_sessions` | `calendar.sessions` | core, market, macro | `startDate*, endDate, market`
+`get_cn_history_batch` | `batch.cnHistory` | screening | `startDate*, endDate*, exchange, symbols`
+`get_us_option_chain` | `options.usChain` | market | `symbol*, expiration*, side, minStrike, maxStrike`
+`get_company_disclosures` | `company.disclosures` | research | `symbol*, startDate*, endDate*, keyword, page, pageSize`
+`get_ccass_holdings` | `holdings.ccass` | research | `symbol*, date*, compareDate, participantId`
 `get_cn_daily_snapshot` | `batch.cnDaily` | screening | `tradeDate*, exchange, includeValuation`
 `get_security_master` | `reference.securities` | research | `exchange, activeOn, status`
 `get_index_constituent_weights` | `reference.indexWeights` | research | `index*, startDate*, endDate*`

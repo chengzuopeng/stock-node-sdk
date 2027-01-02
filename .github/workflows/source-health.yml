@@ -3,12 +3,18 @@ on:
   schedule:
     - cron: '23 9 * * 1-5'
   workflow_dispatch:
+    inputs:
+      public_coverage:
+        description: Check public feeds and reconcile fields (downloads the full TDX archive)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: source-health-${{ github.ref }}
 jobs:
   check:
+    if: ${{ !inputs.public_coverage }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -38,3 +44,33 @@ jobs:
           path: .health/*.json
           include-hidden-files: true
           retention-days: 30
+
+  public-coverage:
+    if: github.event_name == 'workflow_dispatch' && inputs.public_coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check individual providers and reconcile public fields
+        env:
+          RUN_INTEGRATION: '1'
+          RUN_TDX_ARCHIVE: '1'
+        run: |
+          pnpm exec vitest run test/integration/publicCoverage.int.test.ts \
+            --reporter=verbose --reporter=json --outputFile.json="$RUNNER_TEMP/coverage.json"
+      - name: Report each result without publishing upstream payloads
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/coverage.json" ]]; then
+            jq -r '"## Public market data", "", "| Check | Result |", "| --- | --- |",
+              (.testResults[].assertionResults[] | "| \(.title) | \(.status) |")' \
+              "$RUNNER_TEMP/coverage.json" >> "$GITHUB_STEP_SUMMARY"
+          fi

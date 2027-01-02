@@ -188,6 +188,49 @@ const basket = await sdk.indices.constituents('CN:CSI:000300', { weights: 'requi
 const rights = await sdk.corporate.actions('000001.SZ', { type: 'rights' });
 ```
 
+## Historical batches, options and disclosures
+
+For individual symbols or small lists, use `kline.history` or `kline.batch`. The registration-free TickFlow host adds daily, weekly and monthly bars by exchange-local date, without intraday updates. The default is forward adjustment. Use `adjust: ''` for raw prices or `'hfq'` for backward adjustment. Volume is in lots for A shares and shares for HK and US equities. Turnover uses CNY, HKD or USD respectively. Missing observations stay null.
+
+### TDX daily archive
+
+By default each `batch.cnHistory` call downloads the [entire TDX archive](https://www.tdx.com.cn/article/vipdata.html), even when filtering symbols. The SDK streams the zip to temporary storage, reads one entry at a time and removes temporary files after use. Reuse a trusted copy through the SDK constructor. CLI and MCP arguments cannot select a filesystem path.
+
+```ts
+import { StockNodeSDK } from 'stock-node-sdk'
+
+const local = new StockNodeSDK({ tdxArchivePath: '/data/hsjday.zip' })
+try {
+  const rows = await local.batch.cnHistory({
+    startDate: '2025-01-02', endDate: '2025-01-03',
+    symbols: ['600519.SH', '000001.SZ']
+  })
+  console.log(rows.map(r => [r.tradeDate, r.symbol, r.close, r.volume]))
+} finally {
+  await local.close()
+}
+```
+
+The inclusive range is at most 31 calendar days for the whole market or 366 days for 1–100 symbols. Filter by `exchange` (SSE, SZSE or BSE). Rows are ordered by trading date and symbol. Prices are unadjusted, amounts are CNY, and volume is in shares. Previous close and valuations are null. Historical coverage depends on the contents of the archive.
+
+### Options, filings and participant positions
+
+```ts
+const chain = await sdk.options.usChain('AAPL', {
+  expiration: '2027-01-15', side: 'call', minStrike: 180, maxStrike: 220
+})
+const filings = await sdk.company.disclosures('US:AAPL', {
+  startDate: '2024-10-01', endDate: '2024-12-31', keyword: '10-K'
+})
+const positions = await sdk.holdings.ccass('00700', {
+  date: '2026-05-08', compareDate: '2026-05-07', participantId: 'C00010'
+})
+```
+
+- `options.usChain` queries Nasdaq for standard US equity options by expiration. Tickers must contain one to six letters. Results include only standard contracts whose root matches the ticker. Replace the sample expiry with a currently listed date. Quotes are delayed. Premiums and strikes are USD per share. Volume and open interest count contracts. The Nasdaq chain omits implied volatility, Greeks and last trade time, so these fields are `null`.
+- `company.disclosures` queries CNINFO for A-shares, HKEXnews for Hong Kong stocks and SEC EDGAR for US stocks. Results include original document links in descending order of local publication date. A-share codes must match their exchange. Use `000001.SZ` for Ping An Bank. The Shanghai Composite index code `000001.SH` raises an argument error. Query up to 366 days, 1–50 items per page, with page times page size up to 1,000. CNINFO and SEC filings carry `timePrecision: 'date'` and a null timestamp. HKEXnews timestamps are UTC milliseconds when a publication time is available. A publication date can differ from a financial period end.
+- `holdings.ccass` compares HKEX participant records by ID. `percent` is a percentage of issued shares. `changeShares` subtracts the earlier share count from the later one and stays null when either observation is absent. Custodians may represent many investors. A change may include transfers.
+
 ## FX and macroeconomic data
 
 `macro.fx({ base, quote, startDate, endDate }, route?)` returns quote currency units per base unit. Cross rates use the same day's ECB rates against the euro and require both observations. `macro.series` returns current revisions only. Built-in feeds reject `asOf`. Daily EFFR and SOFR come from the [New York Fed](https://markets.newyorkfed.org/static/docs/markets-api.html). DGS2 and DGS10 use [Treasury](https://home.treasury.gov/treasury-daily-interest-rate-xml-feed) daily par yields. Rates are percentages. [BLS](https://www.bls.gov/developers/api_signature.htm) monthly seasonally adjusted data uses the first day of the month. UNRATE is a percentage, CPIAUCSL an index (1982–84 = 100) and PAYEMS thousands of jobs. By default the window starts 365 days before the end date. Requests can span at most ten calendar years.

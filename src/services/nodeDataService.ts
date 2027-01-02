@@ -1,9 +1,20 @@
+import type { MarketRegistry } from '../markets';
+import { isDisclosureEquity } from '../markets/identity';
+import { check, count, range } from '../research/common';
 import { InvalidArgumentError } from '../core';
 import type { RouteOptions, SourceRouter } from '../router';
+import { isAShareCode } from '../symbols/infer';
 import { normalizeSymbol } from '../symbols';
 import type {
   AdjustmentFactor,
   CnDailySnapshot,
+  CnHistoryOptions,
+  CcassOptions,
+  CcassPosition,
+  CompanyDisclosure,
+  DisclosureOptions,
+  UsChainOptions,
+  UsOptionContract,
   CnDailySnapshotOptions,
   CnEquityExchange,
   CorporateAction,
@@ -51,7 +62,7 @@ function actionDate(action: CorporateAction): string | null {
 }
 
 function requiredRange(options: Required<DateRangeOptions>): Required<DateRangeOptions> {
-  const startDate = requireDate(options.startDate, 'startDate');
+  const startDate = requireDate(options?.startDate, 'startDate');
   const endDate = requireDate(options.endDate, 'endDate');
   if (startDate > endDate) throw new InvalidArgumentError('startDate must be on or before endDate');
   return { startDate, endDate };
@@ -59,7 +70,122 @@ function requiredRange(options: Required<DateRangeOptions>): Required<DateRangeO
 
 /** Historical closes, reference data, company actions and macro series. */
 export class NodeDataService {
-  constructor(private readonly router: SourceRouter) {}
+  constructor(
+    private readonly router: SourceRouter,
+    private readonly markets: MarketRegistry
+  ) {}
+
+  async cnHistory(options: CnHistoryOptions, route?: RouteOptions): Promise<CnDailySnapshot[]> {
+    const dates = requiredRange(options);
+    validateExchange(options.exchange);
+    // Untyped callers may pass K-line options to the archive API.
+    const { period, adjust } = options as CnHistoryOptions & { period?: unknown; adjust?: unknown };
+    check(
+      (period === undefined || period === 'daily') && (adjust === undefined || adjust === ''),
+      'The TDX archive contains only unadjusted daily bars'
+    );
+    const inputs = options.symbols;
+    check(
+      inputs === undefined || (Array.isArray(inputs) && inputs.length > 0 && inputs.length <= 100),
+      'Provide 1–100 symbols or omit symbols for the whole market'
+    );
+    const symbols = inputs?.map((input) => {
+      const ref = this.markets.resolve(input);
+      check(
+        ref.market === 'CN' &&
+          ref.assetType === 'stock' &&
+          isAShareCode(ref.code, ref.exchange) &&
+          (!options.exchange || options.exchange === ref.exchange),
+        'Expected a matching A-share symbol'
+      );
+      return ref.code + '.' + EXCHANGE_SUFFIX[ref.exchange as CnEquityExchange];
+    });
+    range(dates, symbols ? 366 : 31);
+    return this.router.execute(
+      'batch.cnHistory',
+      { ...dates, exchange: options.exchange, symbols },
+      { ...route, strictCapabilities: true }
+    );
+  }
+
+  async usChain(
+    symbol: string,
+    options: UsChainOptions,
+    route?: RouteOptions
+  ): Promise<UsOptionContract[]> {
+    const ref = this.markets.resolve(symbol);
+    check(
+      ref.market === 'US' && ref.assetType === 'stock' && /^[A-Z]{1,6}$/.test(ref.code),
+      'Expected a US equity ticker'
+    );
+    const expiration = requireDate(options?.expiration, 'expiration');
+    const { side, minStrike, maxStrike } = options;
+    check(side === undefined || side === 'call' || side === 'put', 'Invalid contract side');
+    check(
+      [minStrike, maxStrike].every((x) => x === undefined || (Number.isFinite(x) && x >= 0)) &&
+        (minStrike ?? 0) <= (maxStrike ?? Infinity),
+      'Invalid strike range'
+    );
+    return this.router.execute(
+      'options.usChain',
+      { symbol: ref.code, expiration, side, minStrike, maxStrike },
+      { ...route, strictCapabilities: true }
+    );
+  }
+
+  async ccass(
+    symbol: string,
+    options: CcassOptions,
+    route?: RouteOptions
+  ): Promise<CcassPosition[]> {
+    const ref = this.markets.resolve(symbol);
+    check(
+      ref.market === 'HK' && ref.assetType === 'stock' && /^\d{5}$/.test(ref.code),
+      'Expected a Hong Kong stock code'
+    );
+    const date = requireDate(options?.date, 'date');
+    const compareDate =
+      options.compareDate === undefined
+        ? undefined
+        : requireDate(options.compareDate, 'compareDate');
+    check(!compareDate || compareDate < date, 'compareDate must precede date');
+    check(
+      options.participantId === undefined || typeof options.participantId === 'string',
+      'Invalid participant ID'
+    );
+    const participantId = options.participantId?.trim().toUpperCase();
+    check(
+      participantId === undefined || /^[A-Z0-9]{3,12}$/.test(participantId),
+      'Invalid participant ID'
+    );
+    return this.router.execute(
+      'holdings.ccass',
+      { symbol: ref.code, date, compareDate, participantId },
+      { ...route, strictCapabilities: true }
+    );
+  }
+
+  async disclosures(
+    symbol: string,
+    options: DisclosureOptions,
+    route?: RouteOptions
+  ): Promise<CompanyDisclosure[]> {
+    const ref = this.markets.resolve(symbol);
+    check(isDisclosureEquity(ref), 'Expected an A-share, HK or US equity on its listing exchange');
+    const dates = requiredRange(options);
+    range(dates, 366);
+    const page = count(options.page, 1, 1000),
+      pageSize = count(options.pageSize, 20, 50);
+    check(page * pageSize <= 1000, 'Narrow the date range to view more filings');
+    check(options.keyword === undefined || typeof options.keyword === 'string', 'Invalid keyword');
+    const keyword = options.keyword?.trim();
+    check(!keyword || keyword.length <= 100, 'Keyword too long');
+    return this.router.execute(
+      'company.disclosures',
+      { symbol: ref.code, market: ref.market, ...dates, page, pageSize, keyword },
+      { ...route, strictCapabilities: true }
+    );
+  }
 
   async cnDaily(options: CnDailySnapshotOptions, route?: RouteOptions): Promise<CnDailySnapshot[]> {
     const tradeDate = requireDate(options.tradeDate, 'tradeDate');

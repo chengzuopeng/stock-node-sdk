@@ -91,6 +91,8 @@ export interface StockNodeSDKOptions extends NodeHttpClientOptions {
   cache?: NodeCacheConfig;
   /** Optional point-in-time resolver for licensed 13F security identifiers. */
   resolveHolding?: HoldingResolver;
+  /** Trusted local hsjday.zip for batch.cnHistory. Never accepted from a tool argument. */
+  tdxArchivePath?: string;
   /**
    * 注册自定义或第三方数据源适配器（可覆盖同 id 默认适配器，或接入自建数据源）。
    */
@@ -178,14 +180,14 @@ export class StockNodeSDK {
       },
     });
 
-    registerDefaultNodeAdapters(this.router, this.client, disabledProviders);
+    registerDefaultNodeAdapters(this.router, this.client, disabledProviders, options.tdxArchivePath);
     if (options.customAdapters?.length) {
       this.router.registerAll(options.customAdapters);
     }
 
     this.quoteService = new QuoteService(this.client);
     this.nodeQuoteService = new NodeQuoteService(this.router);
-    this.nodeDataService = new NodeDataService(this.router);
+    this.nodeDataService = new NodeDataService(this.router, this.markets);
     this.boardService = new BoardService(this.client);
     // Node 版默认开启 strictCapabilities: true（杜绝新浪不复权冒充 qfq/hfq）并共享统一多源 router
     this.klineService = new KlineService(
@@ -329,6 +331,7 @@ export class StockNodeSDK {
         us: (options: GetAllUSQuotesOptions = {}, route?: RouteOptions): Promise<USQuote[]> =>
           this.router.execute('batch.us', options, route),
         cnDaily: this.nodeDataService.cnDaily.bind(this.nodeDataService),
+        cnHistory: this.nodeDataService.cnHistory.bind(this.nodeDataService),
         byCodes: this.nodeQuoteService.byCodes.bind(this.nodeQuoteService),
         raw: s.batchRaw.bind(s),
       };
@@ -415,6 +418,7 @@ export class StockNodeSDK {
     return this.memoNs('options', () => {
       const o = this.optionsService;
       return {
+        usChain: this.nodeDataService.usChain.bind(this.nodeDataService),
         index: {
           spot: o.getIndexOptionSpot.bind(o),
           kline: o.getIndexOptionKline.bind(o),
@@ -551,7 +555,10 @@ export class StockNodeSDK {
   get company() {
     return this.memoNs('company', () => {
       const service = new CompanyService(this.research);
-      return { profile: bounded(service.profile.bind(service)) };
+      return {
+        profile: bounded(service.profile.bind(service)),
+        disclosures: bounded(this.nodeDataService.disclosures.bind(this.nodeDataService)),
+      };
     });
   }
 
@@ -580,6 +587,7 @@ export class StockNodeSDK {
     return this.memoNs('holdings', () => {
       const service = new HoldingsService(this.research, this.resolveHolding);
       return {
+        ccass: bounded(this.nodeDataService.ccass.bind(this.nodeDataService)),
         filings: bounded(service.filings.bind(service)),
         positions: bounded(service.positions.bind(service)),
         bySecurity: bounded(service.bySecurity.bind(service)),

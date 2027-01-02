@@ -96,6 +96,12 @@ const sample = await sdk.holdings.bySecurity('CN:600519', {
 
 `filings` 按公开日期筛选，最长三年。`positions` 只读指定版本。13F 的 SH、PRN、期权方向、原始金额及金额单位保留，无法确认单位时标准金额为空。`bySecurity` 限同一市场 1–20 个持有人，按报告期和截止日处理重述及新增行。样本内没有记录不能证明已卖出。美股反查需调用方通过构造参数 `resolveHolding(nativeId, periodEnd, securityClass)` 提供有权使用的历史映射，返回 `MarketSymbol` 或 `null`。没有映射时保留原行并报告未映射。
 
+## 按公告日期和持股日期查证
+
+`company.disclosures(symbol, { startDate, endDate })` 按上市地披露日期查询巨潮资讯、披露易或 SEC，返回公告编号和原文链接。发布时间只有日期时，`timestamp` 为 `null`。回测时应避免把当日披露内容视为开盘前已知。
+
+`holdings.ccass('00700', { date: '2026-05-08', compareDate: '2026-05-07' })` 按参与者编号匹配两张港交所持股表。持股单位为股，`percent` 是占已发行股份的百分比。缺少任一日数据时，持股差额为 `null`。参与者可能代表多个客户，持仓变动还可能来自转仓。
+
 ## 数据来源及限制
 
 | 来源 | 适用范围 | 使用条件 |
@@ -108,7 +114,7 @@ const sample = await sdk.holdings.bySecurity('CN:600519', {
 | Nasdaq、Yahoo Finance、百度股市通 | 美股资料、拆股、港美股英文新闻及美股历史市值 | RSS 覆盖近期，市值需确认美元单位，按交易日返回 |
 | [公开成分表](https://github.com/datasets/s-and-p-500-companies)与 [Wikipedia](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) | 标普 500 成分与部分变更 | 社区名单只支持当前查询，按份额类别保留证券。变更仅含所列事件，不推断公布日期。[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 
-新上游路径仍待生产网络逐项核验。恒生指数公司成分与权重、香港 CCASS 参与者数据和全市场机构反向索引没有内置可用源。可通过 `registerAdapter` 接入有权使用的数据。应用应自行确认数据展示、缓存及再分发权限。
+新上游路径仍待生产网络逐项核验。恒生指数公司成分与权重和全市场机构反向索引没有内置可用源。可通过 `registerAdapter` 接入有权使用的数据。应用应自行确认数据展示、缓存及再分发权限。
 
 ## 质量、分页和 Agent
 
