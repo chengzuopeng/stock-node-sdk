@@ -188,6 +188,8 @@ pnpm test:pack
 
 [贡献与反馈](https://github.com/chengzuopeng/stock-node-sdk/issues) · [设计](docs/design.md) · [迁移记录](docs/migration.md) · [浏览器端 stock-sdk](https://github.com/chengzuopeng/stock-sdk)
 
+在 GitHub Actions 的 **Daily market data checks** 中手动勾选 `public_coverage`，可逐个检查免注册接口并对账。这会下载完整通达信日线包。定时巡检和普通 PR CI 均不下载该文件。若缺少某个来源，依赖它的跨源对账会标记为跳过。
+
 ## 许可证
 
 [ISC](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.txt)

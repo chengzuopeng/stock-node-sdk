@@ -188,6 +188,8 @@ pnpm test:pack
 
 [Issues](https://github.com/chengzuopeng/stock-node-sdk/issues) · [Design in Chinese](docs/design.md) · [Migration history in Chinese](docs/migration.md) · [Browser SDK](https://github.com/chengzuopeng/stock-sdk)
 
+Select `public_coverage` when running **Daily market data checks** manually in GitHub Actions to verify each public feed and reconcile fields. This downloads the full TDX archive. Scheduled checks and regular PR CI do not download it. Comparisons are marked as skipped when a required feed is unavailable.
+
 ## License
 
 [ISC](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt)
