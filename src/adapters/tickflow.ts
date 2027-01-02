@@ -1,6 +1,7 @@
 import { formatInTz, MARKET_TZ, parseMarketTime } from '../core';
 import { resolveDateRange } from '../dateRange';
 import { valid } from '../research/common';
+import type { MarketSymbol } from '../markets';
 import type { SourceAdapter } from '../router';
 import type { HistoryKlineInput } from '../sdk/klineService';
 import { isAShareCode } from '../symbols/infer';
@@ -24,6 +25,7 @@ interface Columns {
 
 type Market = 'CN' | 'HK' | 'US';
 type Bar = HistoryKline | HKHistoryKline | USHistoryKline;
+type Query = HistoryKlineInput & { security?: MarketSymbol };
 
 function equity(input: string, market: Market) {
   try {
@@ -39,7 +41,7 @@ function equity(input: string, market: Market) {
   }
 }
 
-export function tickflow(client: NodeHttpClient): SourceAdapter<HistoryKlineInput, Bar[]>[] {
+export function tickflow(client: NodeHttpClient): SourceAdapter<Query, Bar[]>[] {
   return (['CN', 'HK', 'US'] as const).map((market) => {
     const tz = MARKET_TZ[market];
     const midnight = (day: string) => parseMarketTime(day + ' 00:00', tz);
@@ -53,6 +55,7 @@ export function tickflow(client: NodeHttpClient): SourceAdapter<HistoryKlineInpu
       capability: capability[market],
       provider: 'tickflow',
       priority: 50,
+      probeFallbackOnEmpty: true,
       providedFields: new Set([
         'open',
         'close',
@@ -64,7 +67,8 @@ export function tickflow(client: NodeHttpClient): SourceAdapter<HistoryKlineInpu
         'changePercent',
         'amplitude',
       ]),
-      supports: ({ symbol }) => !!equity(symbol, market),
+      supports: ({ symbol, security }) =>
+        (!security || security.assetType === 'stock') && !!equity(symbol, market),
       async fetch({ symbol, options }) {
         const ref = equity(symbol, market);
         valid(ref, 'Unsupported TickFlow symbol');

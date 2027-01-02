@@ -557,7 +557,7 @@ export class StockNodeSDK {
       const service = new CompanyService(this.research);
       return {
         profile: bounded(service.profile.bind(service)),
-        disclosures: this.nodeDataService.disclosures.bind(this.nodeDataService),
+        disclosures: bounded(this.nodeDataService.disclosures.bind(this.nodeDataService)),
       };
     });
   }
@@ -587,7 +587,7 @@ export class StockNodeSDK {
     return this.memoNs('holdings', () => {
       const service = new HoldingsService(this.research, this.resolveHolding);
       return {
-        ccass: this.nodeDataService.ccass.bind(this.nodeDataService),
+        ccass: bounded(this.nodeDataService.ccass.bind(this.nodeDataService)),
         filings: bounded(service.filings.bind(service)),
         positions: bounded(service.positions.bind(service)),
         bySecurity: bounded(service.bySecurity.bind(service)),

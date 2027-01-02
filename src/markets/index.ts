@@ -28,6 +28,7 @@ import type { MinuteRow } from './bars';
 import type { HistoryKlineRequestOptions } from '../providers/eastmoney/historyKlineFactory';
 import type { HistoryKline } from '../types/kline';
 import { MarketRegistry, type MarketInput, type MarketSymbol } from './registry';
+import { wireCode } from './identity';
 
 export * from './registry';
 export interface MarketQuoteRow extends QuoteClockInput, Omit<QuoteDetails, 'bid' | 'ask'> {
@@ -67,11 +68,6 @@ export type MarketBar = Omit<HistoryKline, 'tz'> & { tz: string; currency?: stri
 
 function identity(s: MarketSymbol): string {
   return JSON.stringify([s.market, s.exchange, s.assetType, s.code]);
-}
-
-function wireCode(s: MarketSymbol): string {
-  const prefixes: Record<string, string> = { SSE: 'sh', SZSE: 'sz', BSE: 'bj' };
-  return s.market === 'CN' && prefixes[s.exchange] ? prefixes[s.exchange] + s.code : s.code;
 }
 
 export class MarketService {

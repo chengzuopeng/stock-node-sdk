@@ -103,6 +103,92 @@ const data = zip({
   'sh/lday/sh510300.day': bar(20250102),
 });
 
+it('times out and cancels a stalled archive body even when fetch ignores the request signal', async () => {
+  let cancelled = false;
+  const sdk = new StockNodeSDK({
+    retry: { maxRetries: 0 },
+    timeout: 100,
+    fetchImpl: async () =>
+      new Response(
+        new ReadableStream({
+          cancel() {
+            cancelled = true;
+          },
+        })
+      ),
+  });
+  clients.push(sdk);
+  await expect(sdk.batch.cnHistory(days)).rejects.toMatchObject({ code: 'TIMEOUT' });
+  expect(cancelled).toBe(true);
+}, 3000);
+
+it('checks the same market and security as a history request', async () => {
+  const sdk = client();
+  for (const [symbol, market] of [
+    ['CN:600519', 'cn'],
+    ['HK:00700', 'hk'],
+    ['US:AAPL', 'us'],
+    ['AAPL', 'us'],
+  ]) {
+    const query = { symbol, source: 'tickflow' };
+    expect(sdk.capabilities.check('kline.history', query)).toMatchObject({
+      id: 'kline.' + market + '.history',
+      providers: ['tickflow'],
+    });
+  }
+  expect(
+    sdk.capabilities.check('kline.history', {
+      symbol: 'HK:00700',
+      market: 'US',
+    }).available
+  ).toBe(false);
+  expect(
+    sdk.capabilities.check('batch.cnHistory', {
+      symbol: '600519',
+      exchange: 'SZSE',
+    }).available
+  ).toBe(false);
+  expect(sdk.capabilities.check('batch.cnHistory', { exchange: 'SZSE' }).available).toBe(true);
+  expect(sdk.capabilities.check('batch.cnHistory', { adjust: 'qfq' }).available).toBe(false);
+  await expect(
+    sdk.kline.history({ symbol: 'US:AAPL', assetType: 'index', ...days }, { source: 'tickflow' })
+  ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+});
+
+it('continues to the next eligible source on an empty TickFlow response', async () => {
+  const sdk = client();
+  server.use(
+    http.get(free, () =>
+      HttpResponse.json({
+        data: {
+          symbol: '600519.SH',
+          timestamp: [],
+          open: [],
+          high: [],
+          low: [],
+          close: [],
+          volume: [],
+        },
+      })
+    )
+  );
+  sdk.registerAdapter({
+    id: 'test:history',
+    provider: 'test',
+    capability: 'kline.cn.history',
+    priority: 100,
+    supports: () => true,
+    providedFields: new Set(['close']),
+    fetch: async () => [{ code: '600519', date: days.startDate, close: 10 }],
+  });
+  const result = await sdk.withMeta(() =>
+    sdk.kline.cn('600519', days, { source: ['tickflow', 'test'] })
+  );
+  expect(result.trace?.selectedProvider).toBe('test');
+  expect(result.data).toHaveLength(1);
+  await expect(sdk.kline.cn('600519', days, { source: 'tickflow' })).resolves.toEqual([]);
+});
+
 it('downloads a single zip for the inclusive market window and excludes funds and indices', async () => {
   let calls = 0;
   server.use(
@@ -152,6 +238,8 @@ it('bounds whole-market reads and validates security filters before downloading'
   const sdk = client();
   for (const q of [
     { ...days, endDate: '2025-02-02' },
+    { ...days, adjust: 'qfq' },
+    { ...days, period: 'monthly' },
     { ...days, symbols: ['AAPL'] },
     { ...days, symbols: ['510300.SH'] },
     { ...days, symbols: ['sh000001'] },

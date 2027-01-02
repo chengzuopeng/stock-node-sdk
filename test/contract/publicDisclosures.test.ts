@@ -14,6 +14,58 @@ afterEach(async () => {
 });
 const dates = { startDate: '2024-10-01', endDate: '2024-12-31' };
 
+it('keeps the exchange when checking mainland issuer identity before any lookup', async () => {
+  const sdk = client();
+  for (const symbol of ['000001.SH', 'sh000001', '600519.SZ', '510300.SH']) {
+    expect(sdk.capabilities.check('company.disclosures', { symbol }).available).toBe(false);
+    await expect(sdk.company.disclosures(symbol, dates)).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+  }
+  expect(sdk.capabilities.check('company.disclosures', { symbol: '000001.SZ' }).providers).toEqual([
+    'cninfo',
+  ]);
+});
+
+it('does not offer disclosure fields that are always null for the selected market', async () => {
+  const sdk = client();
+  for (const [symbol, field] of [
+    ['600519', 'timestamp'],
+    ['600519', 'category'],
+    ['AAPL', 'timestamp'],
+  ]) {
+    const route = { requiredFields: [field] };
+    expect(sdk.capabilities.check('company.disclosures', { ...route, symbol }).available).toBe(
+      false
+    );
+    await expect(sdk.company.disclosures(symbol, dates, route)).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+  }
+  expect(
+    sdk.capabilities.check('company.disclosures', {
+      symbol: 'HK:00700',
+      requiredFields: ['timestamp'],
+    }).providers
+  ).toEqual(['hkexnews']);
+});
+
+it('distinguishes an explicit empty CNINFO result from a missing announcement table', async () => {
+  const sdk = client();
+  const url = 'https://www.cninfo.com.cn/new/hisAnnouncement/query';
+  server.use(
+    http.get('https://www.cninfo.com.cn/new/data/szse_stock.json', () =>
+      HttpResponse.json({ stockList: [{ code: '000001', orgId: 'bank' }] })
+    ),
+    http.post(url, () => HttpResponse.json({ totalAnnouncement: 0, announcements: null }))
+  );
+  await expect(sdk.company.disclosures('000001.SZ', dates)).resolves.toEqual([]);
+  server.use(
+    http.post(url, () => HttpResponse.json({ totalAnnouncement: 1, announcements: null }))
+  );
+  await expect(sdk.company.disclosures('000001.SZ', dates)).rejects.toThrow();
+});
+
 it('sends the inclusive CNINFO date window and keeps only the issuer’s published dates', async () => {
   const sdk = client();
   expect(sdk.capabilities.check('company.disclosures', { symbol: '600519' }).providers).toEqual([
@@ -151,6 +203,36 @@ it('reads only matching SEC archive pages, deduplicates accessions and filters b
   expect(
     (await sdk.company.disclosures('AAPL', { ...dates, page: 2, pageSize: 1 }))[0]?.category
   ).toBe('10-K');
+});
+
+it('does not substitute the requested HK issuer or a generated SEC accession for missing identifiers', async () => {
+  const sdk = client();
+  server.use(
+    http.get('https://www1.hkexnews.hk/search/prefix.do', () =>
+      HttpResponse.text('callback({"stockInfo":[{"code":"00700","stockId":456}]});')
+    ),
+    http.get('https://www1.hkexnews.hk/search/titleSearchServlet.do', () =>
+      HttpResponse.json({
+        result: JSON.stringify([{ NEWS_ID: '12', TITLE: 'Report', DATE_TIME: '31/12/2024 17:15' }]),
+      })
+    ),
+    http.get('https://www.sec.gov/files/company_tickers.json', () =>
+      HttpResponse.json({ '0': { cik_str: 320193, ticker: 'AAPL' } })
+    ),
+    http.get('https://data.sec.gov/submissions/CIK0000320193.json', () =>
+      HttpResponse.json({
+        filings: {
+          recent: {
+            form: ['10-K'],
+            filingDate: ['2024-11-01'],
+            accessionNumber: [''],
+          },
+        },
+      })
+    )
+  );
+  await expect(sdk.company.disclosures('00700', dates)).rejects.toThrow('Missing HKEXnews issuer');
+  await expect(sdk.company.disclosures('AAPL', dates)).rejects.toThrow('Invalid SEC accession');
 });
 
 const url = 'https://www3.hkexnews.hk/sdw/search/searchsdw.aspx';

@@ -35,17 +35,18 @@ async function nasdaqChain(client: NodeHttpClient, q: Chain) {
   const body = result?.data?.table?.rows;
   valid(Array.isArray(body), 'Unexpected Nasdaq option chain');
   const rows: UsOptionContract[] = [];
+  const root = q.symbol.padEnd(6, '-');
   for (const r of body) {
     if (r?.strike == null) continue;
     // Nasdaq packs the OCC root, expiry and strike for both sides in the detail link.
     // Only accept the requested standard root. Adjusted contracts have a different deliverable.
-    const m = /(?:^|\/)([A-Z]{1,6})--(\d{6})[CP](\d{8})(?:[?#].*)?$/.exec(
+    const m = /(?:^|\/)([A-Z-]{6})(\d{6})[CP](\d{8})(?:[?#].*)?$/.exec(
       String(r.drillDownURL).toUpperCase()
     );
-    if (!m || m[1] !== q.symbol || isoDate('20' + m[2]) !== q.expiration) continue;
+    if (!m || m[1] !== root || isoDate('20' + m[2]) !== q.expiration) continue;
     const strike = Number(m[3]) / 1000;
     if (strike < (q.minStrike ?? 0) || strike > (q.maxStrike ?? Infinity)) continue;
-    valid(strike === numeric(r.strike), 'Nasdaq strike mismatch');
+    valid(strike > 0 && strike === numeric(r.strike), 'Nasdaq strike mismatch');
     for (const side of ['call', 'put'] as const) {
       if (q.side && q.side !== side) continue;
       const letter = side === 'call' ? 'C' : 'P';
@@ -56,6 +57,11 @@ async function nasdaqChain(client: NodeHttpClient, q: Chain) {
         volume = get('Volume'),
         openInterest = get('Openinterest');
       if ([last, bid, ask, volume, openInterest].every((x) => x === null)) continue;
+      valid(
+        [last, bid, ask].every((x) => x === null || x >= 0) &&
+          [volume, openInterest].every((x) => x === null || (Number.isSafeInteger(x) && x >= 0)),
+        'Invalid Nasdaq option price or contract count'
+      );
       rows.push({
         symbol: q.symbol,
         contract: q.symbol + m[2] + letter + m[3],

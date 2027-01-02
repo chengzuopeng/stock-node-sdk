@@ -227,8 +227,8 @@ const positions = await sdk.holdings.ccass('00700', {
 })
 ```
 
-- `options.usChain` queries Nasdaq for standard US equity options by expiration. Replace the sample expiry with a currently listed date. Quotes are delayed. Premiums and strikes are USD per share. Volume and open interest count contracts. The Nasdaq chain omits implied volatility, Greeks and last trade time, so these fields are `null`.
-- `company.disclosures` selects CNINFO, HKEXnews or SEC EDGAR and returns original document links by descending local publication date. Query up to 366 days, 1–50 items per page, with page times page size up to 1,000. A date-only filing carries `timePrecision: 'date'` and a null timestamp. A publication date can differ from a financial period end.
+- `options.usChain` queries Nasdaq for standard US equity options by expiration. Tickers must contain one to six letters. Results include only standard contracts whose root matches the ticker. Replace the sample expiry with a currently listed date. Quotes are delayed. Premiums and strikes are USD per share. Volume and open interest count contracts. The Nasdaq chain omits implied volatility, Greeks and last trade time, so these fields are `null`.
+- `company.disclosures` queries CNINFO for A-shares, HKEXnews for Hong Kong stocks and SEC EDGAR for US stocks. Results include original document links in descending order of local publication date. A-share codes must match their exchange. Use `000001.SZ` for Ping An Bank. The Shanghai Composite index code `000001.SH` raises an argument error. Query up to 366 days, 1–50 items per page, with page times page size up to 1,000. CNINFO and SEC filings carry `timePrecision: 'date'` and a null timestamp. HKEXnews timestamps are UTC milliseconds when a publication time is available. A publication date can differ from a financial period end.
 - `holdings.ccass` compares HKEX participant records by ID. `percent` is a percentage of issued shares. `changeShares` subtracts the earlier share count from the later one and stays null when either observation is absent. Custodians may represent many investors. A change may include transfers.
 
 ## FX and macroeconomic data

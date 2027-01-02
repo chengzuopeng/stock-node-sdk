@@ -59,44 +59,69 @@ it.each(references)(
   30000
 );
 
-it('Nasdaq AAPL • expiry, OCC strike, side and market fields', async () => {
-  const now = new Date(todayInTz(MARKET_TZ.US));
-  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  const expiration = onOrBefore(
-    'US',
-    addDays(first.toISOString().slice(0, 10), 14 + ((12 - first.getUTCDay()) % 7))
-  );
-  const rows = await sdk.options.usChain('AAPL', { expiration }, { source: 'nasdaq' });
-  console.info('Nasdaq', expiration, 'contracts', rows.length);
-  expect(rows.length).toBeGreaterThan(0);
-  expect(new Set(rows.map((r) => r.side))).toEqual(new Set(['call', 'put']));
-  expect(rows.some((r) => r.bid !== null && r.ask !== null && r.openInterest !== null)).toBe(true);
-  for (const r of rows) {
-    const occ =
-      'AAPL' +
-      expiration.replaceAll('-', '').slice(2) +
-      (r.side === 'call' ? 'C' : 'P') +
-      String(Math.round(r.strike * 1000)).padStart(8, '0');
-    expect(r).toMatchObject({
-      source: 'nasdaq',
-      impliedVolatility: null,
-      delta: null,
-      gamma: null,
-      theta: null,
-      vega: null,
-      rho: null,
-      timestamp: null,
-      expiration,
-      symbol: 'AAPL',
-      currency: 'USD',
-      contract: occ,
-      feedStatus: 'delayed',
-    });
-    expect(r.strike).toBeGreaterThan(0);
-    for (const n of [r.openInterest, r.volume])
-      if (n !== null) expect(Number.isInteger(n) && n >= 0).toBe(true);
-  }
-}, 30000);
+it('TickFlow 600519 • forward and backward adjustments differ from raw prices', async () => {
+  // Kweichow Moutai paid cash dividends both before and after this date.
+  const [raw] = await cnDay();
+  const adjusted = async (adjust: 'qfq' | 'hfq') => {
+    const rows = await sdk.kline.history(
+      { symbol: '600519', ...window, adjust },
+      { source: 'tickflow' }
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].date).toBe(date);
+    return rows[0].close;
+  };
+  const forward = await adjusted('qfq');
+  const backward = await adjusted('hfq');
+  console.info('TickFlow', date, 'raw', raw.close, 'qfq', forward, 'hfq', backward);
+  expect(forward).toBeLessThan(raw.close!);
+  expect(backward).toBeGreaterThan(raw.close!);
+}, 45000);
+
+it.each(['AAPL', 'AMD', 'GOOGL'])(
+  'Nasdaq %s • expiry, OCC strike, side and market fields',
+  async (symbol) => {
+    const now = new Date(todayInTz(MARKET_TZ.US));
+    const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+    const expiration = onOrBefore(
+      'US',
+      addDays(first.toISOString().slice(0, 10), 14 + ((12 - first.getUTCDay()) % 7))
+    );
+    const rows = await sdk.options.usChain(symbol, { expiration }, { source: 'nasdaq' });
+    console.info('Nasdaq', symbol, expiration, 'contracts', rows.length);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((r) => r.side))).toEqual(new Set(['call', 'put']));
+    expect(rows.some((r) => r.bid !== null && r.ask !== null && r.openInterest !== null)).toBe(
+      true
+    );
+    for (const r of rows) {
+      const occ =
+        symbol +
+        expiration.replaceAll('-', '').slice(2) +
+        (r.side === 'call' ? 'C' : 'P') +
+        String(Math.round(r.strike * 1000)).padStart(8, '0');
+      expect(r).toMatchObject({
+        source: 'nasdaq',
+        impliedVolatility: null,
+        delta: null,
+        gamma: null,
+        theta: null,
+        vega: null,
+        rho: null,
+        timestamp: null,
+        expiration,
+        symbol,
+        currency: 'USD',
+        contract: occ,
+        feedStatus: 'delayed',
+      });
+      expect(r.strike).toBeGreaterThan(0);
+      for (const n of [r.openInterest, r.volume])
+        if (n !== null) expect(Number.isInteger(n) && n >= 0).toBe(true);
+    }
+  },
+  30000
+);
 
 it.each([
   {
@@ -164,10 +189,14 @@ it('HKEX CCASS • participant ID, share counts and two-session changes', async 
 async function readArchive() {
   const history = new StockNodeSDK();
   try {
-    const [row] = await history.batch.cnHistory(
-      { ...window, symbols: ['600519'] },
-      { source: 'tdx' }
-    );
+    const rows = await history.batch.cnHistory(window, { source: 'tdx' });
+    const exchanges = new Set(rows.map((r) => r.exchange));
+    console.info('TDX', date, 'stocks', rows.length, 'exchanges', [...exchanges]);
+    expect(exchanges).toEqual(new Set(['SSE', 'SZSE', 'BSE']));
+    expect(rows.every((r) => r.tradeDate === date)).toBe(true);
+    expect(new Set(rows.map((r) => r.symbol)).size).toBe(rows.length);
+    const row = rows.find((r) => r.symbol === '600519.SH');
+    if (!row) throw Error('TDX missing 600519.SH');
     return row;
   } finally {
     await history.close();
@@ -176,7 +205,7 @@ async function readArchive() {
 let tdx: ReturnType<typeof readArchive> | undefined;
 const tdxDay = () => (tdx ??= readArchive());
 it.runIf(archive)(
-  'TDX 600519 • unadjusted CNY close, shares and turnover',
+  'TDX SSE, SZSE and BSE • daily snapshot and 600519 close, shares and turnover',
   async () => {
     const row = await tdxDay();
     expect(row).toMatchObject({

@@ -1,4 +1,5 @@
 import type { MarketRegistry } from '../markets';
+import { isDisclosureEquity } from '../markets/identity';
 import { check, count, range } from '../research/common';
 import { InvalidArgumentError } from '../core';
 import type { RouteOptions, SourceRouter } from '../router';
@@ -77,6 +78,12 @@ export class NodeDataService {
   async cnHistory(options: CnHistoryOptions, route?: RouteOptions): Promise<CnDailySnapshot[]> {
     const dates = requiredRange(options);
     validateExchange(options.exchange);
+    // Untyped callers may pass K-line options to the archive API.
+    const { period, adjust } = options as CnHistoryOptions & { period?: unknown; adjust?: unknown };
+    check(
+      (period === undefined || period === 'daily') && (adjust === undefined || adjust === ''),
+      'The TDX archive contains only unadjusted daily bars'
+    );
     const inputs = options.symbols;
     check(
       inputs === undefined || (Array.isArray(inputs) && inputs.length > 0 && inputs.length <= 100),
@@ -164,10 +171,7 @@ export class NodeDataService {
     route?: RouteOptions
   ): Promise<CompanyDisclosure[]> {
     const ref = this.markets.resolve(symbol);
-    check(
-      ['CN', 'HK', 'US'].includes(ref.market) && ref.assetType === 'stock',
-      'Expected a CN, HK or US equity'
-    );
+    check(isDisclosureEquity(ref), 'Expected an A-share, HK or US equity on its listing exchange');
     const dates = requiredRange(options);
     range(dates, 366);
     const page = count(options.page, 1, 1000),

@@ -25,11 +25,11 @@ export function disclosures(client: NodeHttpClient): SourceAdapter<Query, Compan
       'code',
       'name',
       'title',
-      'category',
+      ...(market === 'CN' ? [] : ['category']),
       'publishedAt',
       'publishedDate',
       'timePrecision',
-      'timestamp',
+      ...(market === 'HK' ? ['timestamp'] : []),
       'url',
       'fileType',
       'source',
@@ -46,6 +46,7 @@ export function disclosures(client: NodeHttpClient): SourceAdapter<Query, Compan
         );
         if (publishedDate < q.startDate || publishedDate > q.endDate) continue;
         const timed = market === 'HK' && row.publishedAt.length > 10;
+        valid(!timed || Number.isFinite(row.timestamp), 'Invalid filing publication time');
         if (row.url) {
           const link = new URL(row.url);
           const host = { CN: 'static.cninfo.com.cn', HK: 'www1.hkexnews.hk', US: 'www.sec.gov' }[

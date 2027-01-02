@@ -86,6 +86,22 @@ it('requests Nasdaq directly and retains the delayed chain with explicit nulls',
   });
 });
 
+it.each(['F', 'GE', 'AMD', 'GOOGL', 'ABCDEF'])(
+  'reads the six-character Nasdaq OCC root for %s without changing the compact contract',
+  async (symbol) => {
+    server.use(
+      http.get(nasdaq.replace('AAPL', symbol), () =>
+        optionsResponse({
+          ...option,
+          drillDownURL: '/options/' + symbol.toLowerCase().padEnd(6, '-') + '270115c00200500',
+        })
+      )
+    );
+    const rows = await client().options.usChain(symbol, { expiration, side: 'call' });
+    expect(rows.map((r) => r.contract)).toEqual([symbol + '270115C00200500']);
+  }
+);
+
 it('selects the exact root, expiry, inclusive strike and side on Nasdaq', async () => {
   server.use(
     http.get(nasdaq, () =>
@@ -121,6 +137,14 @@ it('keeps a valid empty response distinct from duplicate or inconsistent option 
     'Nasdaq strike mismatch'
   );
 });
+
+it.each([{ c_Ask: '-1' }, { c_Volume: '2.5' }, { c_Openinterest: '-10' }])(
+  'rejects impossible option prices or contract counts %o',
+  async (bad) => {
+    server.use(http.get(nasdaq, () => optionsResponse({ ...option, ...bad })));
+    await expect(client().options.usChain('AAPL', { expiration })).rejects.toThrow();
+  }
+);
 
 it('lists only the built-in providers and rejects unavailable option fields before fetching', async () => {
   const sdk = client();

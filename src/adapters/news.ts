@@ -94,6 +94,7 @@ interface CninfoAnnouncementItem {
 }
 
 interface CninfoAnnouncementResponse {
+  totalAnnouncement?: number;
   announcements?: CninfoAnnouncementItem[] | null;
 }
 
@@ -354,6 +355,7 @@ export async function fetchCninfoAnnouncements(
     }
   );
   const list = json?.announcements;
+  if (list === null && json.totalAnnouncement === 0) return [];
   if (!Array.isArray(list)) {
     throw new UpstreamEmptyError(
       'CNINFO announcement response is empty',
@@ -541,6 +543,9 @@ export async function fetchHkexAnnouncements(
   const slice = rawList.slice((page - 1) * pageSize, page * pageSize);
   return slice.map((item): StockAnnouncement => {
     const dt = parseHkexDateTime(item.DATE_TIME ?? '');
+    if (options.startDate && !item.STOCK_CODE) {
+      throw new UpstreamError('Missing HKEXnews issuer code', 'hkexnews', url);
+    }
     const split = (s: string) => s.split(/<br\s*\/?>/i).map((part) => stripHtmlTags(part).trim());
     const index = split(item.STOCK_CODE || code5).findIndex((c) => c.padStart(5, '0') === code5);
     if (index < 0) throw new UpstreamError('HKEXnews stock code mismatch', 'hkexnews', url);

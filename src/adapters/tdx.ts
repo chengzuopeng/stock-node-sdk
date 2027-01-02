@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { raceWithAbort } from '../core/abort';
 import { isoDate } from '../dateRange';
 import type { CnHistoryOptions, CnDailySnapshot } from '../dataTypes';
 import { valid } from '../research/common';
@@ -26,26 +27,31 @@ async function download(client: NodeHttpClient, path: string) {
     hostFallback: false,
     retry: { maxRetries: 0 },
     async consumeResponse(response, signal) {
-      valid(
-        response.body && Number(response.headers.get('content-length')) <= maxBytes,
-        'Invalid TDX download size'
-      );
+      valid(response.body, 'Missing TDX archive');
       const reader = response.body.getReader();
       async function* chunks() {
         let bytes = 0;
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            bytes += value.byteLength;
-            valid(bytes <= maxBytes, 'Oversized TDX download');
-            yield value;
-          }
-        } finally {
-          await reader.cancel();
+        while (true) {
+          const { done, value } = await raceWithAbort(signal, reader.read());
+          if (done) break;
+          bytes += value.byteLength;
+          valid(bytes <= maxBytes, 'Oversized TDX download');
+          yield value;
         }
       }
-      await pipeline(chunks(), createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal });
+      try {
+        valid(
+          Number(response.headers.get('content-length')) <= maxBytes,
+          'Invalid TDX download size'
+        );
+        await pipeline(chunks(), createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal });
+      } catch (error) {
+        // pipeline wraps aborts. Preserve the client's original timeout or cancellation reason.
+        signal.throwIfAborted();
+        throw error;
+      } finally {
+        void reader.cancel().catch(() => {});
+      }
     },
   });
 }
@@ -62,7 +68,7 @@ function readDays(
   let previous = 0;
   for (let off = 0; off < data.length; off += 32) {
     const key = data.readUInt32LE(off);
-    valid(key > previous, 'Unordered TDX dates');
+    valid(key > previous, 'Unordered TDX dates for ' + ref.symbol);
     previous = key;
     if (key < first || key > last) continue;
     const tradeDate = isoDate(String(key));
@@ -79,7 +85,7 @@ function readDays(
         high >= Math.max(open, close) &&
         Number.isFinite(amount) &&
         amount >= 0,
-      'Invalid TDX trading day'
+      'Invalid TDX trading day for ' + ref.symbol + ' on ' + key
     );
     out.push({
       ...ref,

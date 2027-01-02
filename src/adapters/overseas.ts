@@ -890,7 +890,11 @@ export async function fetchSecAnnouncements(
 
     if (options.startDate)
       valid(
-        Array.isArray(rec?.form) && dates.length === forms.length && accs.length === forms.length,
+        Array.isArray(rec?.form) &&
+          Array.isArray(rec?.filingDate) &&
+          Array.isArray(rec?.accessionNumber) &&
+          dates.length === forms.length &&
+          accs.length === forms.length,
         'Invalid SEC submission columns'
       );
     for (let i = 0; i < forms.length; i++) {
@@ -906,6 +910,7 @@ export async function fetchSecAnnouncements(
       if (options.startDate && options.endDate) {
         if (publishedAt < options.startDate || publishedAt > options.endDate || seen.has(acc))
           continue;
+        valid(/^\d{10}-\d{2}-\d{6}$/.test(acc), 'Invalid SEC accession number');
         seen.add(acc);
       }
       const meta = buildTimeMeta(publishedAt, MARKET_TZ.US);
