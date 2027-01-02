@@ -184,16 +184,16 @@ it('checks reporting frequency, core fields and known page totals', async () => 
   const empty = await sdk.withQuality(async () => []);
   expect(empty.meta).toMatchObject({ status: 'empty', partial: false });
 });
-it('introspects active router constraints, credentials and live health without hitting the network', async () => {
-  const sdk = client({ tushare: { token: '' }, routing: { disabledProviders: ['eastmoney'] } });
+it('introspects active router constraints and live health without hitting the network', async () => {
+  const sdk = client({ routing: { disabledProviders: ['eastmoney', 'csindex', 'cnindex'] } });
   expect(sdk.capabilities.list()).toContainEqual(expect.objectContaining({ id: 'quotes.cn' }));
   expect(sdk.capabilities.check('reference.indexWeights')).toMatchObject({
     available: false,
-    reason: 'missing_credentials',
+    reason: 'no_eligible_provider',
   });
   await expect(
     sdk.reference.indexWeights('000300', { startDate: '2026-01-02', endDate: '2026-03-02' })
-  ).rejects.toMatchObject({ details: { reason: 'missing_credentials' } });
+  ).rejects.toMatchObject({ details: { reason: 'unsupported' } });
   expect(sdk.capabilities.describe('kline.history', { market: 'US' }).providers).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ provider: 'eastmoney', reason: 'disabled' }),
@@ -216,10 +216,9 @@ it('introspects active router constraints, credentials and live health without h
     sdk.capabilities.describe('quotes.get').providers.find((p) => p.provider === 'primary')?.health
       ?.successRate
   ).toBe(1);
-  const authorized = client({ tushare: { token: 'never-return-me' } });
-  const detail = authorized.capabilities.describe('reference.indexWeights');
+  const detail = client().capabilities.describe('reference.indexWeights');
   expect(detail.available).toBe(true);
-  expect(JSON.stringify(detail)).not.toContain('never-return-me');
+  expect(detail.providers.map(p => p.provider)).toEqual(['csindex', 'cnindex']);
 });
 it('rejects invalid calendar renewals', () => {
   const notice = 'https://www.sse.com.cn/disclosure/test.shtml';

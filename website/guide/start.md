@@ -1,6 +1,6 @@
 # 快速开始
 
-网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的数据源，将密钥留在服务端，并按标的补查缺失行情。
+网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的公开数据源，并按标的补查缺失行情。内置源无需申请密钥。
 
 需要 Node.js 18.17+。先安装 npm 的 `beta` 版本，再查询一个已知的美股半日市。这个例子无需访问行情源。
 
@@ -24,7 +24,7 @@ pnpm build
 node dist/cli.js playground
 ```
 
-从终端打开打印出的回环地址。选择 `get_trading_sessions`，运行预设的美股半日市查询。按 Ctrl+C 退出。本地服务使用当前进程环境，不需要把授权信息填入网页。
+从终端打开打印出的回环地址。选择 `get_trading_sessions`，运行预设的美股半日市查询。按 Ctrl+C 退出。真实请求由本地 Node.js 进程发起。
 
 ## 查询三地报价
 

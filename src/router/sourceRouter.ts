@@ -5,7 +5,7 @@ import {
   getSdkErrorCode,
   type SdkErrorCode,
 } from '../core/errors';
-import { missingCredentials, researchNames } from '../capabilities';
+import { researchNames } from '../capabilities';
 import { raceWithAbort, throwIfAborted } from '../core/abort';
 import { SourceHealthTracker } from './healthTracker';
 import type {
@@ -296,24 +296,12 @@ export class SourceRouter {
         totalDurationMs: Date.now() - startedAt,
       };
       notify(trace);
-      const research = researchNames.has(capability);
-      const market = research ? (input as { market?: string })?.market : undefined;
-      const missing = missingCredentials(capability, registered, market).filter(
-        (o) =>
-          !research ||
-          ((!explicitList || explicitList.includes(o.provider)) &&
-            !this.disabledProviders.has(o.provider))
-      );
       throw new SdkError({
         code: 'INVALID_ARGUMENT',
         message: `No qualified data source available for capability "${capability}"`,
         details: {
           capability,
-          ...((research || !registered.length) && missing.length
-            ? { reason: 'missing_credentials', providers: missing.map((o) => o.provider) }
-            : research
-              ? { reason: 'unsupported' }
-              : {}),
+          reason: 'unsupported',
           source: options.source,
           requiredFields: options.requiredFields,
           attempts,

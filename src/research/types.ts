@@ -299,6 +299,8 @@ export interface HoldingFiling extends Publication {
   amendment?: 'restatement' | 'additional' | 'unknown';
 }
 export interface HoldingPosition extends Publication {
+  /** Scope of the reporting source, when known. */
+  scope?: HoldingFiling['scope'];
   periodEnd?: string;
   confidential?: boolean;
   filingId: string;
@@ -377,6 +379,7 @@ export interface ResearchInput {
   fields?: readonly string[];
   periodEnd?: string;
   dateRole?: EventsOptions['dateRole'];
+  includeEstimated?: boolean;
   limit?: number;
   mode?: string;
 }

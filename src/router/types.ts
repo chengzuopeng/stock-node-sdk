@@ -50,7 +50,6 @@ export type CapabilityId =
   | 'kline.us.minute'
   | 'kline.hk.history'
   | 'kline.us.history'
-  | 'kline.usBars'
   | 'financial.income'
   | 'financial.balance'
   | 'financial.cashflow'

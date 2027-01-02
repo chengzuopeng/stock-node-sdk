@@ -39,14 +39,13 @@ try {
         },
       ],
     ];
-    if (process.env.FMP_API_KEY)
-      probes.push([
-        'US.company.fmp',
-        async () => {
-          const r = await sdk.company.profile('US:AAPL', { sections: ['identity'] }, { source: 'fmp' });
-          return r.item?.legalName ? r.evidence[0].fetchedAt : null;
-        },
-      ]);
+    probes.push([
+      'US.rates.nyfed',
+      async () => {
+        const rows = await sdk.macro.series('SOFR', { startDate: from, endDate: to });
+        return rows.length === 5 && rows.every(r => r.value !== null) ? rows[4].date : null;
+      },
+    ]);
     for (const [key, load] of probes) {
       const start = Date.now();
       try {

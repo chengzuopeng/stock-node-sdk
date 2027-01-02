@@ -30,7 +30,7 @@ features:
 
 <!--@include: ./guide/counts.md-->
 
-网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的数据源，将密钥留在服务端，并按标的补查缺失行情。
+网页需要直接取行情、无需部署后端时，推荐 [stock-sdk](https://github.com/chengzuopeng/stock-sdk)。开发 Agent、定时任务或服务端应用时，推荐 **stock-node-sdk**。Node.js 能接入更多受浏览器跨域等限制的公开数据源，并按标的补查缺失行情。内置源无需申请密钥。
 
 用这条命令检查纽约交易所半日市。结果中的 `kind` 应为 `half_day`，当地收盘时间为 13:00。
 

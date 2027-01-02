@@ -38,6 +38,10 @@ function holder(id: string) {
   return id.split(':')[0];
 }
 function effective(files: (HoldingFiling & Referenced)[]) {
+  // When both a quarterly summary and a subsequent annual/interim report
+  // exist, select the latter only after its publication passed the cutoff.
+  if (files.some((f) => f.holderType === 'fund' && ['annual', 'interim'].includes(f.form)))
+    files = files.filter((f) => f.form !== 'quarterly');
   const ordered = files
     .filter((f) => f.scope !== 'notice')
     .sort((a, b) => (a.version ?? 0) - (b.version ?? 0));
@@ -110,7 +114,12 @@ export class HoldingsService {
       return report.finish(items);
     });
   }
-  private async readFile(filingId: string, report: Report, route?: RouteOptions, periodEnd?: string) {
+  private async readFile(
+    filingId: string,
+    report: Report,
+    route?: RouteOptions,
+    periodEnd?: string
+  ) {
     check(/^[A-Z]{2,}:[A-Za-z0-9_.:-]{2,180}$/.test(filingId), 'Invalid filingId');
     const market = this.ctx.markets.get(filingId.split(':')[0]).id;
     const { provider, rows } = await this.ctx.read<HoldingPosition>(
@@ -120,7 +129,8 @@ export class HoldingsService {
       (rows) =>
         valid(
           rows.every(
-            (r) => r.filingId === filingId && (!periodEnd || !r.periodEnd || r.periodEnd === periodEnd)
+            (r) =>
+              r.filingId === filingId && (!periodEnd || !r.periodEnd || r.periodEnd === periodEnd)
           ),
           'Filing or period mismatch'
         )
@@ -151,6 +161,8 @@ export class HoldingsService {
       async () => {
         const report = new Report('filing'),
           rows = await this.readFile(filingId, report, route);
+        if (rows.some((r) => r.scope === 'top10' || r.scope === 'unknown'))
+          report.warn('limited_scope', filingId);
         if (rows.some((r) => r.mappingStatus === 'unmapped'))
           report.warn('mapping_unavailable', filingId, 'warning');
         const items = rows.filter((r) => !q.securityClass || r.securityClass === q.securityClass);

@@ -43,18 +43,20 @@ const breadth = await sdk.agent.marketOverview({ snapshotId: snapshot.id })
 
 选股时，`coverage.observed`、`matched` 和 `returned` 分别表示观测到的去重有效报价数、筛选命中数和本页实际返回数。排名只覆盖已获得的有效报价，每页最多 50 条。
 
-## 能力与授权
+## 公开数据源
 
-| 能力 | 来源与前提 |
+内置源无需注册或购买套餐。SEC 请求请通过 `secUserAgent` 提供有效联系信息。使用前请核实提供方的频率限制、缓存和再分发条件。
+
+| 能力 | 来源与限制 |
 |---|---|
-| A 股日线 | 东方财富和腾讯支持相应复权口径，新浪仅用于不复权 |
-| 公告 | 东方财富、巨潮、港交所披露易、SEC，按市场与输入选择 |
-| 指数权重和 A 股基金持仓 | Tushare Pro 需要 `TUSHARE_TOKEN` 和相应账户权限 |
-| 公司资料、新闻和美股历史市值 | Financial Modeling Prep 需要 `FMP_API_KEY` 和相应套餐 |
-| 汇率与宏观 | ECB 参考汇率，FRED 序列需要 `FRED_API_KEY` |
-| 美股指定行情源 | Alpaca 需要 `APCA_API_KEY_ID` 和 `APCA_API_SECRET_KEY` |
+| A 股行情 | 东财和腾讯提供相应复权口径，新浪补充不复权日线。全市场日终快照仅支持交易日匹配的最新收盘数据 |
+| 证券名录和事件 | 沪深北交易所、东财。北交所仅在市，暂停上市仅深市。预约、预计复牌及拟解禁需开启 `includeEstimated` |
+| 指数 | 中证提供沪深 300 和中证 500 的最新文件，国证提供深证成指定期快照。标普 500 当前名单和公开调样记录来自社区，调样历史可能不完整 |
+| 公募持仓和 13F | 天天基金及 SEC。先通过 `holdings.filings` 获取报告 ID，再查 `positions`。基金表的 `fund_nav` 表示占基金净值百分比 |
+| 公司资料与新闻 | 东方财富、SEC、Nasdaq 和 Yahoo。高管取公开列出的人员，港美股英文 RSS 仅覆盖近期 |
+| 汇率与宏观 | ECB、纽约联储、美国劳工统计局和财政部。详见[口径说明](/api/details) |
+| 普通美股日线和拆股 | `kline.history` 按复权条件选源。Yahoo 拆股按美东交易日返回每旧股对应的新股数 |
 
-SEC 请求请提供有效的 `secUserAgent` 联系信息。按来源核实许可、时效和频率限制。传入自定义 `fetchImpl` 或代理时，避免记录含凭据的请求。
 
 ## 扩展市场
 

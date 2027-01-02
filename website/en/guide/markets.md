@@ -41,18 +41,20 @@ const breadth = await sdk.agent.marketOverview({ snapshotId: snapshot.id })
 
 For screening, `coverage.observed`, `matched` and `returned` count the distinct valid quotes observed, the matches and the rows on this page. A ranking only covers the observed set. The maximum page size is 50.
 
-## Coverage and credentials
+## Public sources
 
-| Capability | Sources and requirements |
+Built-in providers require no user account or paid plan. Supply a valid SEC contact in `secUserAgent`. Check licensing, retention, redistribution and rate limits.
+
+| Capability | Sources and limits |
 |---|---|
-| CN daily bars | Eastmoney and Tencent support adjustments. Sina provides unadjusted history |
-| Announcements | Eastmoney, CNINFO, HKEXnews and SEC depending on inputs |
-| Index weights and A-share fund holdings | Tushare Pro requires `TUSHARE_TOKEN` and the relevant account entitlements |
-| Company data, news and historical US market cap | Financial Modeling Prep requires `FMP_API_KEY` and an eligible plan |
-| FX and macro | ECB reference rates. FRED observations require `FRED_API_KEY` |
-| US feed-specific bars | Alpaca requires APCA_API_KEY_ID and APCA_API_SECRET_KEY |
+| A-share bars | Eastmoney and Tencent support selected adjustments. Sina supplies unadjusted daily bars. Market-wide snapshots require the exact latest close |
+| Securities and events | Exchange directories and Eastmoney. Beijing covers listed companies only. Listing suspensions cover Shenzhen only. Use `includeEstimated` for forecasts |
+| Indices | Latest CSI 300 and CSI 500 files and SZSE Component snapshots from CNI. The S&P 500 list and selected changes use community sources with limited history |
+| Fund holdings and 13F | Eastmoney fund disclosures and SEC. Obtain a filing ID from `holdings.filings` before calling `positions`. A `fund_nav` weight is a percentage of net assets |
+| Company profiles and news | Eastmoney, SEC, Nasdaq and Yahoo. Executive lists can be incomplete. English RSS for HK and US covers recent stories only |
+| FX and macro | ECB, New York Fed, BLS and Treasury. See [data definitions](/en/api/details) |
+| US daily bars and splits | `kline.history` respects adjustments. Yahoo splits use US exchange dates and new shares per old share |
 
-Provide a valid contact in `secUserAgent` for SEC requests. Observe provider licensing, delay and rate limits. Keep credentials out of logs when using custom fetch or proxies.
 
 ## Add a market
 

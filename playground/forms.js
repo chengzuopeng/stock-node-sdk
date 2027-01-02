@@ -13,6 +13,7 @@ const names = {
   startDate: '开始日期',
   endDate: '结束日期',
   date: '日期',
+  tradeDate: '最近收盘交易日',
   indicators: '指标配置',
   keyword: '关键词',
   type: '类型',

@@ -25,7 +25,7 @@ interface ChartResponse {
   };
 }
 
-function ticker(market: Market, symbol: string) {
+export function yahooTicker(market: Market, symbol: string) {
   const { code, assetType } = normalizeSymbol(symbol, { market });
   if (assetType === 'index') return;
   if (market === 'HK')
@@ -39,7 +39,7 @@ function canQuery(market: Market, { symbol, options }: ForeignMinuteInput) {
   const period = options.period ?? '1';
   if ((period !== '1' && options.adjust !== '') || (options.extended && market !== 'US')) return false;
   try {
-    if (!ticker(market, symbol)) return false;
+    if (!yahooTicker(market, symbol)) return false;
   } catch {
     return false;
   }
@@ -59,7 +59,7 @@ async function fetchChart(
   signal?: AbortSignal
 ) {
   const { options } = input;
-  const { code, key } = ticker(market, input.symbol)!;
+  const { code, key } = yahooTicker(market, input.symbol)!;
   const period = options.period ?? '1';
   const tz = MARKET_TZ[market],
     currency = market === 'HK' ? 'HKD' : 'USD';

@@ -152,6 +152,10 @@ export class IndexService {
       const items: (IndexChange & Referenced)[] = [];
       if (mode === 'announced') {
         const { rows, provider } = await this.ctx.read<IndexChange>('indices.changes', request, route);
+        if ('sourceTruncated' in rows && rows.sourceTruncated) {
+          report.warn('limited_scope', indexId);
+          report.coverage.truncated = true;
+        }
         for (const row of rows) {
           const d = row.effectiveDate;
           if (

@@ -1,10 +1,14 @@
+import { directory } from './researchMarkets';
+import { directoryAdapter } from './exchangeFiles';
+import { publicIndices } from './publicIndices';
+import { closeAdapter, factorAdapter } from './publicPrices';
+import { publicMacro } from './publicMacro';
+import { publicOverseas } from './publicOverseas';
 import { companyAdapters } from './research';
 import { eventAdapters, dividendEvents } from './researchEvents';
-import { directory, tushareResearch, fmpResearch } from './researchMarkets';
 import { newsAdapter } from './researchNews';
 import { secHoldings } from './secHoldings';
 import { fundHoldings } from './fundHoldings';
-import { TushareClient } from './tushareClient';
 import type { ActionInput } from './corporateActions';
 import type { DividendAction } from '../dataTypes';
 import { createStockResearchAdapters } from './stockResearch';
@@ -19,9 +23,7 @@ import { createNodeCorporateAdapters } from './corporate';
 import { createCalendarAdapters } from './calendar';
 import { createSecFinancialAdapters } from './secFinancial';
 import { createAdditionalActionAdapters } from './corporateActions';
-import { createTushareAdapters } from './tushare';
 import { createMacroAdapters } from './macro';
-import { createAlpacaAdapters, type AlpacaOptions } from './alpaca';
 import { createOverseasAdapters, OVERSEAS_PROVIDERS, type OverseasProviderId } from './overseas';
 
 export { createNodeQuoteAdapters, type QuoteBatchInput } from './quotes';
@@ -38,12 +40,6 @@ export { createOverseasAdapters, OVERSEAS_PROVIDERS, type OverseasProviderId };
 export function registerDefaultNodeAdapters(
   router: SourceRouter,
   client: NodeHttpClient,
-  credentials: {
-    tushareToken?: string;
-    fmpApiKey?: string;
-    fredApiKey?: string;
-    alpaca?: AlpacaOptions;
-  } = {},
   disabledProviders: readonly ProviderId[] = []
 ): SourceAdapter<unknown, unknown>[] {
   const all: SourceAdapter<unknown, unknown>[] = [
@@ -57,12 +53,16 @@ export function registerDefaultNodeAdapters(
     ...createCalendarAdapters(client),
     ...createSecFinancialAdapters(client),
     ...createAdditionalActionAdapters(client),
-    ...(credentials.tushareToken ? createTushareAdapters(client, credentials.tushareToken) : []),
-    ...createMacroAdapters(client, credentials.fredApiKey),
-    ...(credentials.alpaca ? createAlpacaAdapters(client, credentials.alpaca) : []),
+    ...createMacroAdapters(client),
+    ...publicMacro(client),
+    ...publicOverseas(client),
+    ...publicIndices(client),
+    directoryAdapter(client),
+    closeAdapter(client),
+    factorAdapter(client, router),
+    ...fundHoldings(client),
     ...createOverseasAdapters(client),
   ];
-  const api = credentials.tushareToken ? new TushareClient(client, credentials.tushareToken) : undefined;
   const dividends = all.filter((a) => a.capability === 'corporate.actions.dividend') as SourceAdapter<
     ActionInput,
     DividendAction[]
@@ -70,12 +70,10 @@ export function registerDefaultNodeAdapters(
   all.push(
     ...companyAdapters(client),
     directory,
-    ...eventAdapters(client, api),
+    ...eventAdapters(client),
     ...dividends.map(dividendEvents),
     newsAdapter(client),
-    ...secHoldings(client),
-    ...(api ? [...tushareResearch(api), ...fundHoldings(api)] : []),
-    ...(credentials.fmpApiKey ? fmpResearch(client, credentials.fmpApiKey) : [])
+    ...secHoldings(client)
   );
   for (const adapter of all) {
     router.register({

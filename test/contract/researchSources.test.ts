@@ -12,55 +12,9 @@ afterEach(async () => {
   await Promise.all(clients.splice(0).map((c) => c.close()));
 });
 const range = { startDate: '2025-01-13', endDate: '2025-01-13' };
-it('reads a single-security Tushare interval, scales market cap and preserves negative denominator gaps', async () => {
-  const sdk = client({ tushare: { token: 'fixture-token' } });
-  const calls: string[] = [];
-  server.use(
-    http.post('https://api.tushare.pro/', async ({ request }) => {
-      const req = (await request.json()) as any;
-      calls.push(req.api_name);
-      expect(req.params).toEqual({ ts_code: '600519.SH', start_date: '20250113', end_date: '20250113' });
-      return HttpResponse.json({
-        code: 0,
-        data: { fields: req.fields.split(','), items: [['600519.SH', '20250113', -1, 1.2, 3, 54321]] },
-      });
-    })
-  );
-  const res = await sdk.withQuality(() => sdk.valuation.history('CN:600519', range));
-  expect(calls).toEqual(['daily_basic']);
-  expect(res.data.items[0]).toMatchObject({
-    marketCap: 543210000,
-    pb: 1.2,
-    peTTM: null,
-    psTTM: 3,
-    currency: 'CNY',
-  });
-  expect(res.meta.status).toBe('partial');
-  expect(JSON.stringify(res)).not.toContain('fixture-token');
-});
-it('keeps FMP credentials out of evidence and handles the overseas switch and capability probes', async () => {
-  let count = 0;
-  server.use(
-    http.get('https://financialmodelingprep.com/stable/profile', ({ request }) => {
-      count++;
-      expect(new URL(request.url).searchParams.get('apikey')).toBe('fixture-fmp-key');
-      return HttpResponse.json([
-        {
-          symbol: 'AAPL',
-          companyName: 'Apple Inc',
-          description: 'Company',
-          website: 'https://example.org/?apikey=fixture-fmp-key',
-        },
-      ]);
-    })
-  );
-  const sdk = client({ fmpApiKey: 'fixture-fmp-key' });
-  const profile = await sdk.withQuality(() =>
-    sdk.company.profile('US:AAPL', { sections: ['identity'] }, { source: 'fmp' })
-  );
-  expect(profile.data.item?.legalName).toBe('Apple Inc');
-  expect(JSON.stringify(profile)).not.toContain('fixture-fmp-key');
-  const off = client({ fmpApiKey: 'fixture-fmp-key', overseas: false });
+it('respects the overseas switch and exposes only available fields', async () => {
+  const sdk = client();
+  const off = client({ overseas: false });
   expect(off.capabilities.check('news.stock', { market: 'US' }).available).toBe(false);
   await expect(off.company.profile('US:AAPL', { sections: ['identity'] })).rejects.toMatchObject({
     code: 'INVALID_ARGUMENT',
@@ -71,7 +25,6 @@ it('keeps FMP credentials out of evidence and handles the overseas switch and ca
   expect(
     sdk.capabilities.check('indices.constituents', { market: 'US', weights: 'optional' }).available
   ).toBe(true);
-  expect(count).toBe(1);
 });
 it('extracts independent SEC earnings versions without mixing in another filing or taxonomy', async () => {
   const sdk = client();
@@ -237,33 +190,6 @@ it('applies incremental and restatement amendments only after publication', asyn
   expect(await get('2025-02-28')).toEqual([100, 30]);
   expect(await get('2025-04-01')).toEqual([90]);
 });
-it('reads CN portfolio rows without promoting reported weights to percentages of NAV', async () => {
-  const sdk = client({ tushare: { token: 'fixture' } });
-  server.use(
-    http.post('https://api.tushare.pro/', async ({ request }) => {
-      const req = (await request.json()) as any;
-      return HttpResponse.json({
-        code: 0,
-        data: {
-          fields: req.fields.split(','),
-          items: [['000001.OF', '20250422', '20250331', '600519.SH', 20000, 100, 7]],
-        },
-      });
-    })
-  );
-  const res = await sdk.holdings.bySecurity('CN:600519', {
-    periodEnd: '2025-03-31',
-    holderIds: ['CN:FUND:000001'],
-    asOf: '2025-05-01',
-  });
-  expect(res.items[0]).toMatchObject({
-    scope: 'top10',
-    quantity: 100,
-    marketValue: 20000,
-    weightBasis: 'fund_equity_value',
-  });
-});
-
 it('reads a public single-stock valuation series and rejects hidden paging gaps', async () => {
   const sdk = client();
   let total = 1,
@@ -321,58 +247,4 @@ it('parses JSONP as text and drops keyword-only search results', async () => {
   const data = await sdk.news.stock('CN:600519', range);
   expect(data.items).toHaveLength(1);
   expect(data.items[0]).toMatchObject({ kind: 'dividend', publishedAt: '2025-01-13T02:00:00.000Z' });
-});
-
-it('checks the complete CSI membership snapshot and returns a page only after validating the full weight', async () => {
-  const sdk = client({ tushare: { token: 'fixture' } });
-  server.use(
-    http.post('https://api.tushare.pro/', async ({ request }) => {
-      const req = (await request.json()) as any;
-      expect(req.api_name).toBe('index_weight');
-      return HttpResponse.json({
-        code: 0,
-        data: {
-          fields: req.fields.split(','),
-          items: Array.from({ length: 300 }, (_, i) => [
-            '000300.SH',
-            600001 + i + '.SH',
-            '20250113',
-            1 / 3,
-          ]),
-        },
-      });
-    })
-  );
-  const result = await sdk.indices.constituents('CN:CSI:000300', {
-    on: '2025-01-13',
-    weights: 'required',
-    pageSize: 100,
-  });
-  expect(result.coverage).toMatchObject({
-    expected: 300,
-    observed: 300,
-    returned: 100,
-    partial: false,
-    hasNext: true,
-  });
-  expect(result.items[0].weightPct).toBeCloseTo(1 / 3);
-});
-it('reports missing opt-in providers and never calls disabled overseas routes', async () => {
-  const sdk = client({ tushare: { token: '' }, fmpApiKey: '', overseas: false });
-  await expect(sdk.holdings.filings('CN:FUND:000001', range)).rejects.toMatchObject({
-    details: { reason: 'missing_credentials' },
-  });
-  await expect(sdk.holdings.filings(manager, range, { source: 'sec' })).rejects.toMatchObject({
-    details: { reason: 'unsupported' },
-  });
-});
-it('reads an authorized source of published S&P changes with no synthetic snapshot date', async () => {
-  const sdk = client({ fmpApiKey: 'fixture-key' });
-  server.use(
-    http.get('https://financialmodelingprep.com/stable/historical-sp500-constituent', () =>
-      HttpResponse.json([{ date: '2025-01-13', symbol: 'AA', removedTicker: 'BB' }])
-    )
-  );
-  const { items } = await sdk.indices.changes('US:SPDJI:SPX', range);
-  expect(items[0]).toMatchObject({ effectiveDate: '2025-01-13', added: ['AA'], removed: ['BB'] });
 });

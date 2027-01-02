@@ -23,11 +23,16 @@ export type ProviderName =
   | 'nasdaq'
   | 'yahoo'
   | 'sec'
-  | 'tushare'
+  | 'exchanges'
+  | 'csindex'
+  | 'cnindex'
+  | 'sp500'
+  | 'wikipedia'
+  | 'nyfed'
+  | 'treasury'
+  | 'bls'
+  | 'baidu'
   | 'ecb'
-  | 'fred'
-  | 'fmp'
-  | 'alpaca'
   | 'xueqiu'
   | 'linkdiary'
   | 'unknown';
@@ -216,14 +221,19 @@ export function inferProviderFromUrl(
     if (host.includes('cninfo.com.cn')) return 'cninfo';
     if (host.includes('hkexnews.hk')) return 'hkexnews';
     if (host.includes('cnbc.com')) return 'cnbc';
-    if (host === 'query1.finance.yahoo.com') return 'yahoo';
+    if (host === 'query1.finance.yahoo.com' || host === 'feeds.finance.yahoo.com') return 'yahoo';
+    if (host === 'finance.baidu.com') return 'baidu';
+    if (host === 'markets.newyorkfed.org') return 'nyfed';
+    if (host === 'api.bls.gov') return 'bls';
+    if (host === 'home.treasury.gov') return 'treasury';
+    if (host === 'en.wikipedia.org') return 'wikipedia';
+    if (host === 'raw.githubusercontent.com' && new URL(url).pathname.startsWith('/datasets/s-and-p-500-companies/')) return 'sp500';
+    if (host === 'www.cnindex.com.cn') return 'cnindex';
+    if (host === 'oss-ch.csindex.com.cn') return 'csindex';
+    if (['query.sse.com.cn', 'www.szse.cn', 'www.bse.cn'].includes(host)) return 'exchanges';
     if (host.includes('nasdaq.com')) return 'nasdaq';
     if (host.includes('sec.gov')) return 'sec';
-    if (host === 'financialmodelingprep.com') return 'fmp';
-    if (host === 'api.tushare.pro') return 'tushare';
     if (host === 'data-api.ecb.europa.eu') return 'ecb';
-    if (host === 'api.stlouisfed.org') return 'fred';
-    if (host === 'data.alpaca.markets') return 'alpaca';
     if (host.includes('xueqiu.com')) return 'xueqiu';
     if (host.includes('linkdiary.cn')) return 'linkdiary';
   } catch {

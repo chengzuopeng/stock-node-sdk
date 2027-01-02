@@ -34,29 +34,21 @@ describe('Node historical data real upstream', () => {
     expect(entries.every((row) => row.rate > 5 && row.rate < 10 && row.source === 'ecb')).toBe(true);
   });
 
-  it.skipIf(!process.env.TUSHARE_TOKEN)('reads Tushare daily tables, listing dates, index weights and factors', async () => {
-    const [prices, securities, weights, factors] = await Promise.all([
-      sdk.batch.cnDaily({ tradeDate: '2024-11-29', exchange: 'SSE' }),
-      sdk.reference.securities({ activeOn: '2024-11-29', exchange: 'SSE', status: 'listed' }),
-      sdk.reference.indexWeights('000300.SH', { startDate: '2024-11-01', endDate: '2024-11-30' }),
-      sdk.corporate.adjustmentFactors('600519.SH', range),
-    ]);
-    expect(prices.find((row) => row.code === '600519')?.totalMarketCap).toBeGreaterThan(10_000_000_000);
-    expect(securities.some((row) => row.symbol === '600519.SH' && row.listDate !== null)).toBe(true);
-    expect(weights.some((row) => row.symbol === '600519.SH' && row.weight > 0)).toBe(true);
-    expect(factors.length).toBeGreaterThan(0);
-    expect(factors.every((row) => row.factor > 0)).toBe(true);
+  it('matches Shanghai listing dates and daily factors on real trading days', async () => {
+    const securities=await sdk.reference.securities({ activeOn:'2024-11-29',exchange:'SSE',status:'listed' });
+    expect(securities.find(r=>r.symbol==='600519.SH')?.listDate).toBe('2001-08-27');
+    const factors=await sdk.corporate.adjustmentFactors('600519.SH',range);
+    expect(factors).toHaveLength(5);
+    expect(factors.every(r=>r.factor>0)).toBe(true);
+  },30000);
+  it('checks public overnight rates and their New York dates', async () => {
+    for(const series of ['EFFR','SOFR']){
+      const data=await sdk.macro.series(series,{startDate:'2025-01-13',endDate:'2025-01-17'});
+      expect(data.map(r=>r.date)).toEqual([13,14,15,16,17].map(d=>'2025-01-'+d));
+      expect(data.every(r=>r.value!==null&&r.value>4&&r.value<5)).toBe(true);
+    }
   });
-
-  it.skipIf(!process.env.FRED_API_KEY)('reads a FRED vintage', async () => {
-    const data = await sdk.macro.series('GDP', { startDate: '2023-10-01', endDate: '2023-10-01', asOf: '2024-01-26' });
-    expect(data[0]?.value).toBeGreaterThan(10_000);
-  });
-
-  it.skipIf(!process.env.APCA_API_KEY_ID || !process.env.APCA_API_SECRET_KEY)('reads Alpaca IEX bars and the AAPL split', async () => {
-    const bars = await sdk.kline.usBars('AAPL', { ...range, feed: 'iex' });
-    expect(bars.length).toBeGreaterThan(0);
-    expect(bars[0]).toMatchObject({ feed: 'iex', adjustment: 'raw', source: 'alpaca' });
+  it('reads the Apple split on the first adjusted trading day',async()=>{
     const splits = await sdk.corporate.actions('AAPL', { type: 'split', startDate: '2020-08-31', endDate: '2020-08-31' });
     expect(splits.some((row) => row.type === 'split' && row.ratio === 4)).toBe(true);
   });

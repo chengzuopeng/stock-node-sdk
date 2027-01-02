@@ -40,7 +40,9 @@ import { createDividendActionAdapter } from './corporateActions';
  * 归属于海外增强包的数据源标识列表。
  * 在 `StockNodeSDK({ overseas: false })` 时会自动加入路由器 `disabledProviders`。
  */
-export const OVERSEAS_PROVIDERS = ['cnbc', 'nasdaq', 'sec', 'alpaca', 'ecb', 'fred','yahoo','fmp'] as const;
+export const OVERSEAS_PROVIDERS = [
+  'cnbc', 'nasdaq', 'sec', 'ecb', 'yahoo', 'nyfed', 'bls', 'treasury', 'sp500', 'wikipedia',
+] as const;
 
 export type OverseasProviderId = (typeof OVERSEAS_PROVIDERS)[number];
 

@@ -1,6 +1,6 @@
 # Get started
 
-For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more providers, keep API keys on the server and retry missing quotes across eligible sources.
+For a browser-only site that needs quotes without a backend, use [stock-sdk](https://github.com/chengzuopeng/stock-sdk). Choose **stock-node-sdk** for agents, scheduled jobs or services. Node.js can access more public providers and retry missing quotes across eligible sources without API keys.
 
 Use Node.js 18.17+ and select the npm `beta` tag. Check the version and query a US half-day session without contacting a market data provider.
 
@@ -24,7 +24,7 @@ pnpm build
 node dist/cli.js playground
 ```
 
-Open the loopback URL printed by the CLI. Select `get_trading_sessions` and run the preset US half-day example. Stop with Ctrl+C. The local service reads its process environment. Never paste credentials into the form.
+Open the loopback URL printed by the CLI. Select `get_trading_sessions` and run the preset US half-day example. Stop with Ctrl+C. The local Node.js process queries providers directly.
 
 ## Query three markets
 

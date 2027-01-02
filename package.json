@@ -153,6 +153,8 @@
     "node": ">=18.17.0"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
+    "htmlparser2": "10.0.0",
     "saxes": "^6.0.0",
     "undici": "^6.29.1"
   },
